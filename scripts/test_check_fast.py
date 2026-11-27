@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-14
-# Revision: r7
+# Updated: 2026-11-27
+# Revision: r8
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -212,6 +212,16 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         self.assertFalse(plan.go or plan.python or plan.database)
         self.assertTrue(plan.web)
         self.assertTrue(plan.web_build)
+
+    def test_migration_and_catalog_select_restore_inventory_guard(self):
+        for path in (
+            "internal/store/migrations/0052_future.sql",
+            "internal/store/table_catalog.json",
+        ):
+            with self.subTest(path=path):
+                plan = self.plan(check_fast.Change("A", path))
+                self.assertTrue(plan.python)
+                self.assertIn("deployments/scripts/test_restore_inventory.py", plan.python_tests)
 
     def test_python_module_selects_only_related_tests(self):
         plan = self.plan(check_fast.Change("M", "scripts/tool.py"))
