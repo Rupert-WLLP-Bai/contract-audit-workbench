@@ -12,6 +12,7 @@
       "cmd/qccmcpdemo/main.go",
       "cmd/worker/authority.go",
       "cmd/worker/authority_test.go",
+      "deployments/scripts/test_restore_inventory.py",
       "docs-site/README.md",
       "docs-site/bun.lock",
       "docs-site/docusaurus.config.js",
@@ -7263,15 +7264,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-27",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "958e3e5d09c6be22911922d57ce386975cc24f2e",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
           "path": "deployments/scripts/restore-local.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -8874,15 +8875,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-27",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "59883ce3dcc2c1f7d1ffd63bc14837d9d937ae5d",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
           "path": "docs/operations/deployment.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -9210,15 +9211,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-12",
+        "value": "2026-11-27",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "98eaafe4cce08465924c1af45dcef2da722ca90b",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
           "path": "docs/operations/tenant-restore.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65198,15 +65199,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-27",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "61d0d19ba4cb14f59b737c6e980bed6b0960419c",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65684,7 +65685,7 @@
           "reason": "The manifest cannot embed the commit/blob identity of its own current update; retain this exact-path self-reference exception."
         }
       },
-      "revision": "r109",
+      "revision": "r110",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -66863,15 +66864,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-27",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "61d0d19ba4cb14f59b737c6e980bed6b0960419c",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -97069,6 +97070,54 @@
           "kind": "git-last-content-change",
           "commit": "c9f1e6b84192d306885838815c017840fee15fb0",
           "path": "web/src/components/review-readiness-panel.css",
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "revision": "r1",
+      "copyright": [
+        {
+          "holder": "Bai Junhao",
+          "notice": "See LICENSE",
+          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
+          "verbatim": false
+        }
+      ],
+      "handling": "header-and-manifest",
+      "header_state": "pending-header-application"
+    },
+    "deployments/scripts/test_restore_inventory.py": {
+      "purpose": "Guards local restore verification coverage for migration tables and legacy captures.",
+      "authors": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321",
+          "role": "project-author",
+          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
+        }
+      ],
+      "maintainers": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321"
+        }
+      ],
+      "created": {
+        "value": "2026-11-27",
+        "source": {
+          "kind": "git-first-introduction",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
+          "path": "deployments/scripts/test_restore_inventory.py",
+          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "updated": {
+        "value": "2026-11-27",
+        "source": {
+          "kind": "git-last-content-change",
+          "commit": "fc07c6ef048893beddd4b10340d10e411bb5ff15",
+          "path": "deployments/scripts/test_restore_inventory.py",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
