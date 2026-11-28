@@ -11,7 +11,11 @@
 // Package contracts maintains the Go schemas used to generate OpenAPI.
 package contracts
 
-import "reflect"
+import (
+	"reflect"
+
+	"contractaudit/internal/platform/administration"
+)
 
 type SupportGrant struct {
 	Id           string   `json:"id" openapi:"{\"type\":\"string\"}"`
@@ -5201,29 +5205,29 @@ func Types() map[string]reflect.Type {
 		"LLMEndpointProbeResult":                 reflect.TypeFor[LLMEndpointProbeResult](),
 		"LLMEndpointInput":                       reflect.TypeFor[LLMEndpointInput](),
 		"LLMModelSelectionInput":                 reflect.TypeFor[LLMModelSelectionInput](),
-		"TenantMoneyWindow":                      reflect.TypeFor[TenantMoneyWindow](),
-		"TenantMoneyPolicy":                      reflect.TypeFor[TenantMoneyPolicy](),
-		"TenantMoneyPolicyInput":                 reflect.TypeFor[TenantMoneyPolicyInput](),
-		"PlatformModelPriceInput":                reflect.TypeFor[PlatformModelPriceInput](),
-		"PlatformModelMoneyPolicyInput":          reflect.TypeFor[PlatformModelMoneyPolicyInput](),
-		"PlatformModelMoneyPolicyResult":         reflect.TypeFor[PlatformModelMoneyPolicyResult](),
-		"PlatformModelMoneyPolicyView":           reflect.TypeFor[PlatformModelMoneyPolicyView](),
-		"TenantMoneyAdjustmentInput":             reflect.TypeFor[TenantMoneyAdjustmentInput](),
-		"TenantMoneyAdjustmentResult":            reflect.TypeFor[TenantMoneyAdjustmentResult](),
+		"TenantMoneyWindow":                      reflect.TypeFor[administration.TenantMoneyWindow](),
+		"TenantMoneyPolicy":                      reflect.TypeFor[administration.TenantMoneyPolicy](),
+		"TenantMoneyPolicyInput":                 reflect.TypeFor[administration.TenantMoneyPolicyInput](),
+		"PlatformModelPriceInput":                reflect.TypeFor[administration.TrustedModelPriceInput](),
+		"PlatformModelMoneyPolicyInput":          reflect.TypeFor[administration.PlatformMoneyPolicyInput](),
+		"PlatformModelMoneyPolicyResult":         reflect.TypeFor[administration.PlatformMoneyPolicyResult](),
+		"PlatformModelMoneyPolicyView":           reflect.TypeFor[administration.PlatformMoneyPolicyView](),
+		"TenantMoneyAdjustmentInput":             reflect.TypeFor[administration.TenantMoneyAdjustmentInput](),
+		"TenantMoneyAdjustmentResult":            reflect.TypeFor[administration.TenantMoneyAdjustmentResult](),
 	}
-	types["TenantProvisionOperation"] = reflect.TypeFor[TenantProvisionOperation]()
-	types["TenantProvisionStepView"] = reflect.TypeFor[TenantProvisionStepView]()
-	types["TenantProvisionOperationsView"] = reflect.TypeFor[TenantProvisionOperationsView]()
-	types["TenantProvisionInput"] = reflect.TypeFor[TenantProvisionInput]()
-	types["TenantProvisionOperationResult"] = reflect.TypeFor[TenantProvisionOperationResult]()
-	types["TenantProvisionStepInput"] = reflect.TypeFor[TenantProvisionStepInput]()
-	types["JurisdictionOperationsView"] = reflect.TypeFor[JurisdictionOperationsView]()
-	types["JurisdictionOperationsSummary"] = reflect.TypeFor[JurisdictionOperationsSummary]()
-	types["TenantOperationsSummary"] = reflect.TypeFor[TenantOperationsSummary]()
-	types["OperationsMetricSummary"] = reflect.TypeFor[OperationsMetricSummary]()
-	types["OperationsCostView"] = reflect.TypeFor[OperationsCostView]()
-	types["OperationsQuotaView"] = reflect.TypeFor[OperationsQuotaView]()
-	types["OperationsPoolView"] = reflect.TypeFor[OperationsPoolView]()
+	types["TenantProvisionOperation"] = reflect.TypeFor[administration.TenantProvisionOperation]()
+	types["TenantProvisionStepView"] = reflect.TypeFor[administration.TenantProvisionStepView]()
+	types["TenantProvisionOperationsView"] = reflect.TypeFor[administration.TenantProvisionOperationsView]()
+	types["TenantProvisionInput"] = reflect.TypeFor[administration.TenantProvisionInput]()
+	types["TenantProvisionOperationResult"] = reflect.TypeFor[administration.TenantProvisionOperationResult]()
+	types["TenantProvisionStepInput"] = reflect.TypeFor[administration.TenantProvisionStepInput]()
+	types["JurisdictionOperationsView"] = reflect.TypeFor[administration.JurisdictionOperationsView]()
+	types["JurisdictionOperationsSummary"] = reflect.TypeFor[administration.JurisdictionOperationsSummary]()
+	types["TenantOperationsSummary"] = reflect.TypeFor[administration.TenantOperationsSummary]()
+	types["OperationsMetricSummary"] = reflect.TypeFor[administration.OperationsMetricSummary]()
+	types["OperationsCostView"] = reflect.TypeFor[administration.OperationsCostView]()
+	types["OperationsQuotaView"] = reflect.TypeFor[administration.OperationsQuotaView]()
+	types["OperationsPoolView"] = reflect.TypeFor[administration.OperationsPoolView]()
 	types["ClauseProposal"] = reflect.TypeFor[ClauseProposal]()
 	types["ClauseProposalCreate"] = reflect.TypeFor[ClauseProposalCreate]()
 	types["ClauseProposalDecision"] = reflect.TypeFor[ClauseProposalDecision]()

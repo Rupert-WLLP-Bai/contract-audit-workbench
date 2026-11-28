@@ -15,7 +15,7 @@ import (
 	"strconv"
 
 	"contractaudit/internal/fault"
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/administration"
 )
 
 func (h *handler) platformTenantProvisionOperations(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +51,7 @@ func (h *handler) startPlatformTenantProvisionOperation(w http.ResponseWriter, r
 		writeErr(w, err)
 		return
 	}
-	var input store.TenantProvisionInput
+	var input administration.TenantProvisionInput
 	if err := readJSON(w, r, &input); err != nil {
 		writeErr(w, err)
 		return
@@ -89,7 +89,7 @@ func (h *handler) advancePlatformTenantProvisionOperation(w http.ResponseWriter,
 	if !ok {
 		return
 	}
-	var input store.TenantProvisionStepInput
+	var input administration.TenantProvisionStepInput
 	if err := readJSON(w, r, &input); err != nil {
 		writeErr(w, err)
 		return

@@ -69,7 +69,6 @@
   ],
   "ratchet": {
     "legacy_store_importers": [
-      "internal/apidocs/contracts",
       "internal/bootstrap",
       "internal/documentservice",
       "internal/httpapi",
@@ -94,6 +93,7 @@
       {
         "id": "platform",
         "app": [
+          "internal/platform/administration",
           "internal/platform/postgres",
           "internal/platform/outbox"
         ],

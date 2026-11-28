@@ -22,6 +22,7 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/platform/administration"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -96,41 +97,41 @@ func (s *Store) beginPlatformTenantControl(ctx context.Context, user accounts.Us
 	return tx, current, nil
 }
 
-func decodeTenantOperation(raw []byte) (TenantProvisionOperationResult, error) {
-	var out TenantProvisionOperationResult
+func decodeTenantOperation(raw []byte) (administration.TenantProvisionOperationResult, error) {
+	var out administration.TenantProvisionOperationResult
 	if err := json.Unmarshal(raw, &out); err != nil || out.Operation.ID == "" {
-		return TenantProvisionOperationResult{}, errors.New("tenant provision operation response is invalid")
+		return administration.TenantProvisionOperationResult{}, errors.New("tenant provision operation response is invalid")
 	}
 	return out, nil
 }
 
-func (s *Store) ListTenantProvisionOperations(ctx context.Context, user accounts.User, cursor string, limit int) (TenantProvisionOperationsView, error) {
+func (s *Store) ListTenantProvisionOperations(ctx context.Context, user accounts.User, cursor string, limit int) (administration.TenantProvisionOperationsView, error) {
 	if limit == 0 {
 		limit = 50
 	}
 	if limit < 1 || limit > 100 {
-		return TenantProvisionOperationsView{}, fault.Invalid("租户操作分页上限无效")
+		return administration.TenantProvisionOperationsView{}, fault.Invalid("租户操作分页上限无效")
 	}
 	tx, current, err := s.beginPlatformTenantControl(ctx, user, false)
 	if err != nil {
-		return TenantProvisionOperationsView{}, err
+		return administration.TenantProvisionOperationsView{}, err
 	}
 	defer tx.Rollback(ctx)
 	var raw []byte
 	if err := tx.QueryRow(ctx, `SELECT tenant_provision_operations_list($1,$2,$3)`, current.ID, cursor, limit).Scan(&raw); err != nil {
-		return TenantProvisionOperationsView{}, err
+		return administration.TenantProvisionOperationsView{}, err
 	}
-	var out TenantProvisionOperationsView
+	var out administration.TenantProvisionOperationsView
 	if err := json.Unmarshal(raw, &out); err != nil || out.SchemaVersion != "tenant-provision-operations/v1" {
-		return TenantProvisionOperationsView{}, errors.New("tenant provision operation list response is invalid")
+		return administration.TenantProvisionOperationsView{}, errors.New("tenant provision operation list response is invalid")
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return TenantProvisionOperationsView{}, err
+		return administration.TenantProvisionOperationsView{}, err
 	}
 	return out, nil
 }
 
-func (s *Store) StartTenantProvisionOperation(ctx context.Context, user accounts.User, input TenantProvisionInput) (TenantProvisionOperationResult, error) {
+func (s *Store) StartTenantProvisionOperation(ctx context.Context, user accounts.User, input administration.TenantProvisionInput) (administration.TenantProvisionOperationResult, error) {
 	input.IdempotencyKey = strings.TrimSpace(input.IdempotencyKey)
 	input.TenantID = strings.TrimSpace(input.TenantID)
 	input.TenantName = strings.TrimSpace(input.TenantName)
@@ -142,133 +143,76 @@ func (s *Store) StartTenantProvisionOperation(ctx context.Context, user accounts
 	if input.IdempotencyKey == "" || len(input.IdempotencyKey) > 160 || !oneOf(input.Kind, "provision", "deactivate", "reactivate") || input.TenantID == "" ||
 		(input.Kind != "deactivate" && (input.TenantName == "" || input.JurisdictionID == "" || input.AdminPrincipalID == "" ||
 			input.AdminOrgUnitID == "" || input.AdminOrgUnitName == "" || input.TenantConfigVersion == "")) {
-		return TenantProvisionOperationResult{}, fault.Invalid("租户开通操作字段无效")
+		return administration.TenantProvisionOperationResult{}, fault.Invalid("租户开通操作字段无效")
 	}
 	payload, err := json.Marshal(input)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	digest := sha256.Sum256(payload)
 	tx, current, err := s.beginPlatformTenantControl(ctx, user, true)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	defer tx.Rollback(ctx)
 	var raw []byte
 	err = tx.QueryRow(ctx, `SELECT tenant_provision_operation_start($1,$2,$3::jsonb,$4,$5)`, current.ID, input.IdempotencyKey, payload, hex.EncodeToString(digest[:]), current.ID).Scan(&raw)
 	if err != nil {
-		return TenantProvisionOperationResult{}, mapTenantProvisionError(err)
+		return administration.TenantProvisionOperationResult{}, mapTenantProvisionError(err)
 	}
 	out, err := decodeTenantOperation(raw)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	return out, nil
 }
 
-func (s *Store) ReadTenantProvisionOperation(ctx context.Context, user accounts.User, operationID string) (TenantProvisionOperationResult, error) {
+func (s *Store) ReadTenantProvisionOperation(ctx context.Context, user accounts.User, operationID string) (administration.TenantProvisionOperationResult, error) {
 	tx, current, err := s.beginPlatformTenantControl(ctx, user, false)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	defer tx.Rollback(ctx)
 	var raw []byte
 	if err := tx.QueryRow(ctx, `SELECT tenant_provision_operation_read($1,$2)`, current.ID, operationID).Scan(&raw); err != nil {
-		return TenantProvisionOperationResult{}, mapTenantProvisionError(err)
+		return administration.TenantProvisionOperationResult{}, mapTenantProvisionError(err)
 	}
 	out, err := decodeTenantOperation(raw)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	return out, nil
 }
 
-func (s *Store) AdvanceTenantProvisionOperation(ctx context.Context, user accounts.User, operationID string, input TenantProvisionStepInput) (TenantProvisionOperationResult, error) {
+func (s *Store) AdvanceTenantProvisionOperation(ctx context.Context, user accounts.User, operationID string, input administration.TenantProvisionStepInput) (administration.TenantProvisionOperationResult, error) {
 	expected, err := strconv.ParseInt(input.ExpectedRevision, 10, 64)
 	if err != nil || expected < 1 || !oneOf(input.State, "complete", "external_unknown", "failed", "reconciled") ||
 		!oneOf(input.Reconciliation, "", "confirmed_complete", "confirmed_not_applied", "requires_operator") ||
 		(input.ReceiptSHA256 != nil && !lifecycleDigestRE.MatchString(*input.ReceiptSHA256)) ||
 		((input.State == "complete" || input.State == "reconciled") && input.ReceiptSHA256 == nil) {
-		return TenantProvisionOperationResult{}, fault.Invalid("租户操作步骤字段无效")
+		return administration.TenantProvisionOperationResult{}, fault.Invalid("租户操作步骤字段无效")
 	}
 	tx, current, err := s.beginPlatformTenantControl(ctx, user, true)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	defer tx.Rollback(ctx)
 	var raw []byte
 	if err := tx.QueryRow(ctx, `SELECT tenant_provision_operation_advance($1,$2,$3,$4,$5,$6,$7)`, current.ID, operationID, expected, input.State, input.ReceiptSHA256, input.Reconciliation, current.ID).Scan(&raw); err != nil {
-		return TenantProvisionOperationResult{}, mapTenantProvisionError(err)
+		return administration.TenantProvisionOperationResult{}, mapTenantProvisionError(err)
 	}
 	out, err := decodeTenantOperation(raw)
 	if err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return TenantProvisionOperationResult{}, err
+		return administration.TenantProvisionOperationResult{}, err
 	}
 	return out, nil
-}
-
-// TenantProvisionOperation is the durable, operator-visible record for one
-// tenant onboarding or recovery attempt. Step state is a receipt, not proof
-// that an external system performed the claimed action.
-type TenantProvisionOperation struct {
-	ID                     string                    `json:"operation_id"`
-	TenantID               string                    `json:"tenant_id"`
-	Kind                   string                    `json:"kind"`
-	Status                 string                    `json:"status"`
-	CurrentStep            string                    `json:"current_step"`
-	PayloadSHA256          string                    `json:"payload_sha256"`
-	Revision               string                    `json:"revision"`
-	ReconciliationRequired bool                      `json:"reconciliation_required"`
-	Steps                  []TenantProvisionStepView `json:"steps"`
-	CreatedAt              string                    `json:"created_at"`
-	UpdatedAt              string                    `json:"updated_at"`
-}
-
-type TenantProvisionStepView struct {
-	Name          string  `json:"name"`
-	State         string  `json:"state"`
-	ReceiptSHA256 *string `json:"receipt_sha256"`
-	UpdatedAt     *string `json:"updated_at"`
-}
-
-type TenantProvisionOperationsView struct {
-	SchemaVersion string                     `json:"schema_version"`
-	Operations    []TenantProvisionOperation `json:"operations"`
-	NextCursor    *string                    `json:"next_cursor"`
-}
-
-// TenantProvisionInput is explicit desired state. Principal identifiers must
-// already resolve through the trusted identity directory; the API never
-// creates credentials or passwords.
-type TenantProvisionInput struct {
-	IdempotencyKey      string `json:"idempotency_key"`
-	Kind                string `json:"kind"`
-	TenantID            string `json:"tenant_id"`
-	TenantName          string `json:"tenant_name"`
-	JurisdictionID      string `json:"jurisdiction_id"`
-	AdminPrincipalID    string `json:"admin_principal_id"`
-	AdminOrgUnitID      string `json:"admin_org_unit_id"`
-	AdminOrgUnitName    string `json:"admin_org_unit_name"`
-	TenantConfigVersion string `json:"tenant_config_version"`
-}
-
-type TenantProvisionOperationResult struct {
-	SchemaVersion string                   `json:"schema_version"`
-	Operation     TenantProvisionOperation `json:"operation"`
-}
-
-type TenantProvisionStepInput struct {
-	ExpectedRevision string  `json:"expected_revision"`
-	State            string  `json:"state"`
-	ReceiptSHA256    *string `json:"receipt_sha256"`
-	Reconciliation   string  `json:"reconciliation"`
 }
