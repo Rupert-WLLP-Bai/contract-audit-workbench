@@ -38,6 +38,7 @@ export default defineConfig(
           patterns: [
             {
               regex: "(?:^|/)governed-knowledge(?:\\.[cm]?[jt]sx?)?$",
+              allowTypeImports: true,
               message:
                 "Governed versions may use legal metadata. Keep the dependency in that direction.",
             },
