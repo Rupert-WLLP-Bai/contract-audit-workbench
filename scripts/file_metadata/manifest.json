@@ -1554,7 +1554,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "09aa48a977f699684ea127a5755095445fa9609a",
+          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
           "path": "Makefile",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -8260,15 +8260,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-04",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "eac4f387e19fd85fcedc86c11e4dbe7cd8cc750b",
+          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
           "path": "docs/engineering/file-metadata.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65729,15 +65729,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "958e3e5d09c6be22911922d57ce386975cc24f2e",
+          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
           "path": "scripts/file_metadata/manifest_tool.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -66083,15 +66083,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "958e3e5d09c6be22911922d57ce386975cc24f2e",
+          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
           "path": "scripts/file_metadata/test_manifest_tool.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
