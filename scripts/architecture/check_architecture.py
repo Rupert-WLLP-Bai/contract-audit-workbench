@@ -22,6 +22,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -487,6 +488,33 @@ def inspect_policies(records: list[dict], config: dict, report: dict) -> None:
     }
 
 
+def inspect_gateway_reachability(module: str, imports: dict[str, list[str]], report: dict) -> None:
+    gateway = module + "internal/modelgateway"
+    forbidden = (module + "internal/store", module + "internal/agentflow")
+    queue = deque([(gateway,)])
+    visited = {gateway}
+    while queue:
+        path = queue.popleft()
+        for target in imports.get(path[-1], []):
+            if target in visited:
+                continue
+            visited.add(target)
+            if any(target == root or target.startswith(root + "/") for root in forbidden):
+                if len(path) > 1:  # Direct edges already have their own checks.
+                    report["violations"].append(
+                        {
+                            "policy_id": "domain-ratchet",
+                            "check_id": "modelgateway-no-transitive-store-or-agentflow",
+                            "rule": "modelgateway-no-transitive-store-or-agentflow",
+                            "from": gateway,
+                            "to": target,
+                            "path": [*path, target],
+                        }
+                    )
+            elif target in imports:
+                queue.append((*path, target))
+
+
 def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
     module = config["module"] + "/"
     legacy = set(config["ratchet"]["legacy_store_importers"])
@@ -507,18 +535,22 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
         return max(matches, key=lambda item: len(item[0]))[1] if matches else None
 
     seen = set()
+    production_imports = {}
     for record in records:
         name = record.get("ImportPath")
         if not isinstance(name, str) or name in seen:
             raise Blocked("duplicate or invalid GoList package")
         seen.add(name)
-        if not name.startswith(module + "internal/"):
+        if not name.startswith(module):
             continue
         imports = record.get("Imports", [])
         if not isinstance(imports, list) or any(
             not isinstance(item, str) or not item for item in imports
         ):
             raise Blocked(f"{name}: invalid production imports")
+        production_imports[name] = imports
+        if not name.startswith(module + "internal/"):
+            continue
         for target in imports:
             rule = None
             if target == module + "internal/store" or target.startswith(module + "internal/store/"):
@@ -553,6 +585,16 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
     missing = set(owners) - seen
     if missing:
         raise Blocked(f"registered domain packages missing from GoList: {sorted(missing)}")
+    if "internal/modelgateway" not in legacy:
+        inspect_gateway_reachability(module, production_imports, report)
+        if "scope" in report:
+            report["scope"]["imports"] = (
+                "production Imports with targeted Model Gateway reachability"
+            )
+            report["scope"]["transitive_dependencies_included"] = True
+            report["scope"]["modelgateway_store_indirect_path_policy"] = (
+                "Model Gateway cannot reach Store or agentflow through production imports"
+            )
     report["ratchet"] = {
         "status": "FAIL"
         if any(v["policy_id"] == "domain-ratchet" for v in report["violations"])
@@ -745,7 +787,7 @@ def main() -> int:
             "imports": "direct production Imports only",
             "test_imports_included": False,
             "transitive_dependencies_included": False,
-            "modelgateway_store_indirect_path_policy": "direct store import is allowed; its transitive agentflow edge is not traversed",
+            "modelgateway_store_indirect_path_policy": "the configured Store ratchet checks direct imports",
             "build_context": "fixture only"
             if fixture_mode
             else "current GOOS/GOARCH/CGO_ENABLED/GOFLAGS only",

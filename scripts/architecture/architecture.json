@@ -23,7 +23,7 @@
     },
     {
       "id": "advisory-contract-boundary",
-      "description": "Forbid direct modelgateway imports of agentflow and the old advisory facade; keep advisorycontract standard-library-only. The existing modelgateway to store to agentflow path is outside this direct-import rule.",
+      "description": "Forbid direct modelgateway imports of agentflow and the old advisory facade; keep advisorycontract standard-library-only.",
       "checks": [
         {
           "id": "modelgateway-no-orchestration-or-facade",
@@ -72,7 +72,6 @@
       "internal/bootstrap",
       "internal/documentservice",
       "internal/httpapi",
-      "internal/modelgateway",
       "internal/toolgateway"
     ],
     "domains": [
@@ -94,6 +93,7 @@
         "id": "platform",
         "app": [
           "internal/platform/administration",
+          "internal/platform/modelbudget",
           "internal/platform/postgres",
           "internal/platform/outbox"
         ],

@@ -52,6 +52,9 @@
 | `internal/auditext` | 外部观察、证据及评估契约；横跨 Operator、Fulfillment、Evidence，非单一领域存储。 |
 | `internal/decision` | 决策建议输入、结果和校验契约；不替代人工决定历史。 |
 | `internal/platform/administration` | 定义租户开通、运营投影和模型金额预算的请求与响应，供 Store、HTTP 和 OpenAPI 共用。授权、事务与金额计算继续由原服务流程执行。 |
+| `internal/platform/modelbudget` | 定义模型 Gateway 与预算账本共用的预留、租约、结算和错误。Gateway 与健康检查共用容量响应，OpenAPI 复用容量值并保留已发布的常量字段写法。模型 Gateway 通过窄后端接口进行派发前授权、预留和结算，事务与服务角色继续由 PostgreSQL 适配实现。 |
+| `internal/llmendpoint` | 拥有运行时模型端点设置、有效性判断和凭据解封机制。模型 Gateway 通过后端接口读取已选端点。 |
+| `internal/modelgateway` | 负责调用外部模型。架构守卫检查其生产依赖是否能到达 Store 或 `agentflow`；两条边都被禁止。 |
 | `internal/platform/outbox` | 拥有审查通知和 CLM 中继的投递租约契约。两类消息仍分别演进。PostgreSQL 执行领取、释放和确认，中继通过窄契约交付通知。 |
 | `internal/clmoutbox` | CLM 事件中继及消费接口；Outbox 仍依赖 PG，非独立业务真相源。 |
 | `internal/knowledge/app` | 定义 Worker 向 Core 投递经验提炼结果的工作身份与接纳接口。Core 按现有事务复核租户、租约和结果身份。 |

@@ -1522,7 +1522,7 @@ class CliBoundaryTests(unittest.TestCase):
             '"Imports":["errors","fmt","math/big","strconv","strings"]}\' '
             '\'{"ImportPath":"contractaudit/internal/modelgateway",'
             '"Name":"modelgateway","GoFiles":["jev.go"],'
-            '"Imports":["contractaudit/internal/store"]}\' '
+            '"Imports":["contractaudit/internal/platform/modelbudget"]}\' '
             '\'{"ImportPath":"contractaudit/internal/advisorycontract",'
             '"Name":"advisorycontract","GoFiles":["contract.go"],'
             '"Imports":["time"]}\' '

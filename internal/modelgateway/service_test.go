@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/modelbudget"
 	"contractaudit/internal/store"
 )
 
@@ -177,7 +179,7 @@ func TestHandlerRejectsDisallowedModelsAndFullQueues(t *testing.T) {
 
 func TestChatHandlerReportsReservationFailureBeforeDispatch(t *testing.T) {
 	service := &Service{
-		store: &store.Store{},
+		backend: &store.Store{},
 		config: Config{
 			Mode: "fixture", ChatModel: "fixture-chat", OCRModel: "fixture-ocr",
 			WorkerCredential: tokenFor("worker"), DocumentCredential: tokenFor("document"),
@@ -194,6 +196,85 @@ func TestChatHandlerReportsReservationFailureBeforeDispatch(t *testing.T) {
 	service.Handler().ServeHTTP(response, request)
 	if response.Code != http.StatusServiceUnavailable || gatewayErrorCode(t, response.Body.Bytes()) != "model_budget_unavailable" {
 		t.Fatalf("reservation failure response=%d %s", response.Code, response.Body)
+	}
+}
+
+type recordingModelBackend struct {
+	Backend
+	denyOn     int
+	authChecks int
+	calls      []string
+	settled    modelbudget.Lease
+	result     modelbudget.Result
+}
+
+func (*recordingModelBackend) HasDatabase() bool { return false }
+
+func (b *recordingModelBackend) ReserveModelChatCall(context.Context, string, model.DelegatedScope, string, int, int64, int64, modelbudget.Limits, string) (modelbudget.Lease, error) {
+	b.calls = append(b.calls, "reserve")
+	return modelbudget.Lease{ID: "lease-1"}, nil
+}
+
+func (b *recordingModelBackend) ReauthorizeModelScope(context.Context, string, model.DelegatedScope) error {
+	b.calls = append(b.calls, "authorize")
+	b.authChecks++
+	if b.authChecks == b.denyOn {
+		return fmt.Errorf("grant revoked: %w", modelbudget.ErrScopeUnavailable)
+	}
+	return nil
+}
+
+func (b *recordingModelBackend) FinishModelCall(_ context.Context, lease modelbudget.Lease, result modelbudget.Result) error {
+	b.calls = append(b.calls, "settle")
+	b.settled, b.result = lease, result
+	return nil
+}
+
+type modelRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f modelRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestChatBackendFencesDispatchAndResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		denyOn      int
+		wantStatus  int
+		wantCalls   string
+		wantPreSend bool
+	}{
+		{"before dispatch", 1, http.StatusForbidden, "reserve,authorize,settle", true},
+		{"before response", 2, http.StatusForbidden, "reserve,authorize,dispatch,settle,authorize", false},
+		{"allow", 0, http.StatusOK, "reserve,authorize,dispatch,settle,authorize", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend := &recordingModelBackend{denyOn: tc.denyOn}
+			service, err := New(backend, gatewayTestConfig("openai-compatible", "https://provider.example/v1"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			service.client.Transport = modelRoundTripper(func(*http.Request) (*http.Response, error) {
+				backend.calls = append(backend.calls, "dispatch")
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"provider fixture"}}],"usage":{"prompt_tokens":4,"completion_tokens":1}}`)),
+				}, nil
+			})
+			request := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"fixture-chat","max_tokens":1,"messages":[]}`))
+			request.Header.Set("X-Contract-Service-Key", tokenFor("worker"))
+			request.Header.Set("X-Audit-Execution-Scope", `{}`)
+			response := httptest.NewRecorder()
+			service.Handler().ServeHTTP(response, request)
+			if response.Code != tc.wantStatus || strings.Join(backend.calls, ",") != tc.wantCalls {
+				t.Fatalf("status=%d calls=%v body=%s", response.Code, backend.calls, response.Body)
+			}
+			if backend.settled.ID != "lease-1" || backend.result.PreDispatchFailure != tc.wantPreSend {
+				t.Fatalf("settled=%+v result=%+v", backend.settled, backend.result)
+			}
+			visible := strings.Contains(response.Body.String(), "provider fixture")
+			if visible != (tc.wantStatus == http.StatusOK) {
+				t.Fatalf("provider content visibility disagrees with authorization: %s", response.Body)
+			}
+		})
 	}
 }
 
@@ -381,11 +462,11 @@ func TestReservationAndAdvisoryProviderErrorResponses(t *testing.T) {
 		status int
 		code   string
 	}{
-		{store.ErrModelBudgetExceeded, false, http.StatusTooManyRequests, "model_budget_exhausted"},
-		{store.ErrModelScopeUnavailable, false, http.StatusForbidden, "model_scope_unavailable"},
+		{modelbudget.ErrExceeded, false, http.StatusTooManyRequests, "model_budget_exhausted"},
+		{modelbudget.ErrScopeUnavailable, false, http.StatusForbidden, "model_scope_unavailable"},
 		{errors.New("storage"), false, http.StatusServiceUnavailable, "model_budget_unavailable"},
-		{store.ErrModelBudgetExceeded, true, http.StatusTooManyRequests, "jev_budget_exhausted"},
-		{store.ErrModelScopeUnavailable, true, http.StatusForbidden, "model_scope_unavailable"},
+		{modelbudget.ErrExceeded, true, http.StatusTooManyRequests, "jev_budget_exhausted"},
+		{modelbudget.ErrScopeUnavailable, true, http.StatusForbidden, "model_scope_unavailable"},
 		{errors.New("storage"), true, http.StatusServiceUnavailable, "jev_budget_unavailable"},
 	} {
 		response := httptest.NewRecorder()
@@ -418,17 +499,32 @@ func TestReservationAndAdvisoryProviderErrorResponses(t *testing.T) {
 }
 
 func TestReadyHandlerFailsClosedWithoutDatabase(t *testing.T) {
-	service := &Service{store: &store.Store{}}
-	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		request := httptest.NewRequest(method, "/ready", nil)
-		response := httptest.NewRecorder()
-		service.Handler().ServeHTTP(response, request)
-		if method == http.MethodGet && response.Code != http.StatusServiceUnavailable {
-			t.Fatalf("readiness without database status=%d", response.Code)
+	for _, backend := range []Backend{nil, &store.Store{}} {
+		handler := (&Service{backend: backend}).Handler()
+		for method, want := range map[string]int{
+			http.MethodGet: http.StatusServiceUnavailable, http.MethodPost: http.StatusMethodNotAllowed,
+		} {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(method, "/ready", nil))
+			if response.Code != want {
+				t.Fatalf("backend=%T method=%s status=%d, want %d", backend, method, response.Code, want)
+			}
 		}
-		if method == http.MethodPost && (response.Code != http.StatusMethodNotAllowed) {
-			t.Fatalf("readiness method response=%d allow=%q", response.Code, response.Header().Get("Allow"))
-		}
+	}
+}
+
+func TestModelBudgetHealthKeepsWireFormat(t *testing.T) {
+	service, err := New(&store.Store{}, gatewayTestConfig("openai-compatible", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	service.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health/model-budget", nil))
+	const want = `{"schema_version":"model-budget/v1","revision":"534f23bf601881068208a741ad119cfb349beebeaf107841bd3bfa2e0308a95d",` +
+		`"mode":"openai-compatible","window_seconds":60,"tenant":{"max_in_flight":8,"calls_per_minute":100,"tokens_per_minute":4000000},` +
+		`"global":{"max_in_flight":8,"calls_per_minute":100,"tokens_per_minute":4000000}}`
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-store" || response.Body.String() != want {
+		t.Fatalf("status=%d headers=%v body=%s", response.Code, response.Header(), response.Body)
 	}
 }
 

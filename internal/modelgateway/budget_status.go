@@ -16,20 +16,20 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"contractaudit/internal/systemhealth"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 // Configuration is immutable for this gateway process; encode and hash once.
 func encodeModelBudgetStatus(config Config) []byte {
 	limits := config.Budget
-	status := systemhealth.ModelBudgetGatewayStatus{
-		SchemaVersion: systemhealth.ModelBudgetSchemaVersion,
+	status := modelbudget.GatewayStatus{
+		SchemaVersion: modelbudget.SchemaVersion,
 		Mode:          config.Mode,
-		WindowSeconds: 60,
-		Tenant: systemhealth.ModelBudgetCapacity{
+		WindowSeconds: modelbudget.WindowSeconds,
+		Tenant: modelbudget.Capacity{
 			MaxInFlight: int64(limits.TenantMaxInFlight), CallsPerMinute: int64(limits.TenantCallsPerMinute), TokensPerMinute: limits.TenantTokensPerMinute,
 		},
-		Global: systemhealth.ModelBudgetCapacity{
+		Global: modelbudget.Capacity{
 			MaxInFlight: int64(limits.GlobalMaxInFlight), CallsPerMinute: int64(limits.GlobalCallsPerMinute), TokensPerMinute: limits.GlobalTokensPerMinute,
 		},
 	}

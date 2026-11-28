@@ -28,7 +28,7 @@ import (
 	"contractaudit/internal/advisorycontract"
 	"contractaudit/internal/jev"
 	"contractaudit/internal/model"
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 const (
@@ -128,7 +128,7 @@ func applyJevTimingOverrides(config *JevConfig) {
 
 // normalizeJev keeps an advisory misconfiguration local to the Jev route. It
 // never blocks chat/OCR readiness and never makes the gateway fail to start.
-func normalizeJev(config *JevConfig, budget store.ModelBudgetLimits) (status, reason string, client *jev.Client) {
+func normalizeJev(config *JevConfig, budget modelbudget.Limits) (status, reason string, client *jev.Client) {
 	if config.Mode == advisorycontract.ModeOff {
 		return "off", "disabled", nil
 	}
@@ -147,7 +147,7 @@ func normalizeJev(config *JevConfig, budget store.ModelBudgetLimits) (status, re
 	return "unavailable", "invalid_mode", nil
 }
 
-func jevConfigurationProblem(config *JevConfig, budget store.ModelBudgetLimits) string {
+func jevConfigurationProblem(config *JevConfig, budget modelbudget.Limits) string {
 	if config.Mode != advisorycontract.ModeAdvisory && config.Mode != advisorycontract.ModeFixture {
 		return "invalid_mode"
 	}
@@ -405,7 +405,7 @@ func (s *Service) completeSystemOne(w http.ResponseWriter, ctx context.Context, 
 	s.executeReservedSystemOne(w, ctx, caller, request, probe, lease)
 }
 
-func (s *Service) executeReservedSystemOne(w http.ResponseWriter, ctx context.Context, caller string, request systemOneRequest, probe circuitProbe, lease store.ModelCallLease) {
+func (s *Service) executeReservedSystemOne(w http.ResponseWriter, ctx context.Context, caller string, request systemOneRequest, probe circuitProbe, lease modelbudget.Lease) {
 	if !s.authorizeReservedDispatch(w, ctx, caller, request.scope, lease) {
 		return
 	}
@@ -427,21 +427,21 @@ func (s *Service) respondSystemOne(w http.ResponseWriter, ctx context.Context, c
 }
 
 func (s *Service) writeAuthorizedSystemOneResponse(w http.ResponseWriter, ctx context.Context, caller string, request systemOneRequest, response []byte) {
-	if err := s.store.ReauthorizeModelScope(ctx, caller, request.scope); err != nil {
+	if err := s.backend.ReauthorizeModelScope(ctx, caller, request.scope); err != nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "current model scope is unavailable", "code": "model_scope_unavailable"})
 		return
 	}
 	writeSystemOneResponse(w, s.jevStatus, response)
 }
 
-func (s *Service) settleSystemOne(lease store.ModelCallLease, usage *model.TokenUsage, requestErr error) error {
+func (s *Service) settleSystemOne(lease modelbudget.Lease, usage *model.TokenUsage, requestErr error) error {
 	modelStatus, errorCode := "completed", ""
 	if requestErr != nil {
 		modelStatus, errorCode = "failed", jevErrorCode(requestErr)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	return s.store.FinishModelCall(ctx, lease, store.ModelCallResult{
+	return s.backend.FinishModelCall(ctx, lease, modelbudget.Result{
 		Status: modelStatus, ErrorCode: errorCode, Usage: usage, OccurredAt: time.Now().UTC(),
 	})
 }
@@ -468,8 +468,8 @@ func writeSystemOneResponse(w http.ResponseWriter, status string, response []byt
 	_, _ = w.Write(response)
 }
 
-func (s *Service) reserveSystemOne(ctx context.Context, caller string, request systemOneRequest) (store.ModelCallLease, error) {
-	return s.store.ReserveModelCall(ctx, caller, request.scope, "typesafe/"+s.jev.Model, 1,
+func (s *Service) reserveSystemOne(ctx context.Context, caller string, request systemOneRequest) (modelbudget.Lease, error) {
+	return s.backend.ReserveModelCall(ctx, caller, request.scope, "typesafe/"+s.jev.Model, 1,
 		int64(len(request.body)), s.jev.MaxOutputTokens, s.config.Budget)
 }
 

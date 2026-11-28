@@ -20,6 +20,7 @@ import (
 
 	"contractaudit/internal/model"
 	"contractaudit/internal/platform/administration"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 func TestEmbeddedOCRTicketExactSelectionPG(t *testing.T) {
@@ -204,7 +205,7 @@ func TestEmbeddedOCRBudgetPG(t *testing.T) {
 		if result.err == nil {
 			acceptedCount++
 			lease = result.lease
-		} else if errors.Is(result.err, ErrModelBudgetExceeded) {
+		} else if errors.Is(result.err, modelbudget.ErrExceeded) {
 			denied++
 		} else {
 			t.Fatalf("reserve OCR budget: %v", result.err)

@@ -15,6 +15,7 @@ import (
 	"reflect"
 
 	"contractaudit/internal/platform/administration"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 type SupportGrant struct {
@@ -1252,11 +1253,9 @@ type DirectoryStatusSnapshot struct {
 	State                          string `json:"state" openapi:"{\"type\":\"string\",\"enum\":[\"local_demo\",\"ready\",\"unavailable\"]}"`
 	Local_verification_interval_ms int64  `json:"local_verification_interval_ms" openapi:"{\"type\":\"integer\",\"minimum\":1}"`
 }
-type ModelBudgetCapacity struct {
-	Max_in_flight     int64 `json:"max_in_flight" openapi:"{\"type\":\"integer\",\"minimum\":1}"`
-	Calls_per_minute  int64 `json:"calls_per_minute" openapi:"{\"type\":\"integer\",\"minimum\":1}"`
-	Tokens_per_minute int64 `json:"tokens_per_minute" openapi:"{\"type\":\"integer\",\"minimum\":1}"`
-}
+type ModelBudgetCapacity = modelbudget.Capacity
+
+// ModelBudgetGatewayStatus keeps the published const-only property schemas.
 type ModelBudgetGatewayStatus struct {
 	Schema_version any                 `json:"schema_version" openapi:"{\"const\":\"model-budget/v1\"}"`
 	Revision       string              `json:"revision" openapi:"{\"type\":\"string\",\"pattern\":\"^[0-9a-f]{64}$\"}"`

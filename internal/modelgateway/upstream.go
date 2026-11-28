@@ -65,7 +65,7 @@ func (s *Service) upstreamFor(ctx context.Context) (upstreamConfig, error) {
 	if s.config.Mode == "fixture" {
 		return s.staticUpstream(), nil
 	}
-	if s.store == nil || !s.store.HasDatabase() {
+	if s.backend == nil || !s.backend.HasDatabase() {
 		return s.staticUpstream(), nil
 	}
 	s.upstreamMu.Lock()
@@ -92,7 +92,7 @@ func (s *Service) loadStoredUpstream(ctx context.Context) (upstreamConfig, error
 	fallback := s.staticUpstream()
 	readCtx, cancel := context.WithTimeout(ctx, upstreamReadBudget)
 	defer cancel()
-	settings, found, err := s.store.LLMEndpoint(readCtx)
+	settings, found, err := s.backend.LLMEndpoint(readCtx)
 	if err != nil {
 		return fallback, fmt.Errorf("read stored LLM endpoint: %w", err)
 	}

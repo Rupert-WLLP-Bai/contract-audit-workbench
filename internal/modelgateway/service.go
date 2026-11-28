@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,7 +34,7 @@ import (
 	"contractaudit/internal/jev"
 	"contractaudit/internal/llmendpoint"
 	"contractaudit/internal/model"
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 const (
@@ -62,7 +63,7 @@ type Config struct {
 	Retries                 int
 	CircuitFailureThreshold int
 	CircuitCooldown         time.Duration
-	Budget                  store.ModelBudgetLimits
+	Budget                  modelbudget.Limits
 	imageBudget             imageTokenBudget
 	Jev                     JevConfig
 }
@@ -86,7 +87,7 @@ func FromEnv() (Config, error) {
 		Retries:                 1,
 		CircuitFailureThreshold: 5,
 		CircuitCooldown:         30 * time.Second,
-		Budget: store.ModelBudgetLimits{
+		Budget: modelbudget.Limits{
 			GlobalMaxInFlight: 32, TenantMaxInFlight: 4,
 			GlobalCallsPerMinute: 600, TenantCallsPerMinute: 120,
 			GlobalTokensPerMinute: 2_000_000, TenantTokensPerMinute: 400_000,
@@ -196,8 +197,19 @@ func applyEnvDurationOverrides(config *Config) error {
 	return nil
 }
 
+// Backend provides the gateway's endpoint and fenced call operations.
+type Backend interface {
+	Ready(context.Context) error
+	HasDatabase() bool
+	LLMEndpoint(context.Context) (llmendpoint.Settings, bool, error)
+	ReserveModelCall(ctx context.Context, caller string, scope model.DelegatedScope, modelRef string, attemptNumber int, inputUpperBound, outputUpperBound int64, limits modelbudget.Limits) (modelbudget.Lease, error)
+	ReserveModelChatCall(ctx context.Context, caller string, scope model.DelegatedScope, modelRef string, attemptNumber int, inputUpperBound, outputUpperBound int64, limits modelbudget.Limits, providerIdentity string) (modelbudget.Lease, error)
+	ReauthorizeModelScope(ctx context.Context, caller string, scope model.DelegatedScope) error
+	FinishModelCall(ctx context.Context, lease modelbudget.Lease, result modelbudget.Result) error
+}
+
 type Service struct {
-	store         *store.Store
+	backend       Backend
 	config        Config
 	client        *http.Client
 	guardedClient *http.Client
@@ -223,10 +235,10 @@ type Service struct {
 	jevReason  string
 }
 
-func New(st *store.Store, config Config) (*Service, error) {
+func New(backend Backend, config Config) (*Service, error) {
 	config.Mode = strings.TrimSpace(config.Mode)
 	config.UpstreamBaseURL = strings.TrimRight(strings.TrimSpace(config.UpstreamBaseURL), "/")
-	if err := validateBaseConfig(st, config); err != nil {
+	if err := validateBaseConfig(backend, config); err != nil {
 		return nil, err
 	}
 	if err := validateModeConfig(config); err != nil {
@@ -235,16 +247,28 @@ func New(st *store.Store, config Config) (*Service, error) {
 	if err := config.imageBudget.validate(); err != nil {
 		return nil, err
 	}
-	service := newService(st, config)
+	service := newService(backend, config)
 	service.jevStatus, service.jevReason, service.jevClient = normalizeJev(&service.jev, config.Budget)
 	return service, nil
 }
 
-func validateBaseConfig(st *store.Store, config Config) error {
-	if st == nil || (config.Mode != "openai-compatible" && config.Mode != "fixture") || !validServiceCredentials(config) || !validServiceCapacity(config) {
+func validateBaseConfig(backend Backend, config Config) error {
+	if missingBackend(backend) || (config.Mode != "openai-compatible" && config.Mode != "fixture") || !validServiceCredentials(config) || !validServiceCapacity(config) {
 		return errors.New("model gateway configuration is incomplete or invalid")
 	}
 	return nil
+}
+
+func missingBackend(backend Backend) bool {
+	if backend == nil {
+		return true
+	}
+	value := reflect.ValueOf(backend)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	}
+	return false
 }
 
 func validServiceCredentials(config Config) bool {
@@ -287,9 +311,9 @@ func validateFixtureConfig(config Config) error {
 	return nil
 }
 
-func newService(st *store.Store, config Config) *Service {
+func newService(backend Backend, config Config) *Service {
 	return &Service{
-		store: st, config: config, client: &http.Client{Timeout: config.RequestTimeout},
+		backend: backend, config: config, client: &http.Client{Timeout: config.RequestTimeout},
 		budgetStatus:  encodeModelBudgetStatus(config),
 		guardedClient: llmendpoint.GuardedClient(config.RequestTimeout),
 		queue:         make(chan struct{}, config.QueueCapacity), concurrency: make(chan struct{}, config.MaxConcurrency),
@@ -328,7 +352,7 @@ func (s *Service) ready(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	if err := s.store.Ready(ctx); err != nil {
+	if s.backend == nil || s.backend.Ready(ctx) != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable", "service": "model"})
 		return
 	}
@@ -497,7 +521,7 @@ func (s *Service) runChatAttempt(w http.ResponseWriter, ctx context.Context, req
 	return s.runReservedChatAttempt(w, ctx, request, probe, attempt, lease)
 }
 
-func (s *Service) runReservedChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, probe circuitProbe, attempt int, lease store.ModelCallLease) bool {
+func (s *Service) runReservedChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, probe circuitProbe, attempt int, lease modelbudget.Lease) bool {
 	if !request.frozenMatches {
 		if err := s.finishChatAttempt(lease, "failed", "model_configuration_changed", nil, true); err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "model usage could not be recorded", "code": "model_usage_unavailable"})
@@ -523,8 +547,8 @@ func (s *Service) runReservedChatAttempt(w http.ResponseWriter, ctx context.Cont
 }
 
 // Recheck immediately before sending; settlement of an already sent call remains independent.
-func (s *Service) authorizeReservedDispatch(w http.ResponseWriter, ctx context.Context, caller string, scope model.DelegatedScope, lease store.ModelCallLease) bool {
-	if err := s.store.ReauthorizeModelScope(ctx, caller, scope); err != nil {
+func (s *Service) authorizeReservedDispatch(w http.ResponseWriter, ctx context.Context, caller string, scope model.DelegatedScope, lease modelbudget.Lease) bool {
+	if err := s.backend.ReauthorizeModelScope(ctx, caller, scope); err != nil {
 		if finishErr := s.finishChatAttempt(lease, "failed", "model_scope_unavailable", nil, true); finishErr != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "model usage could not be recorded", "code": "model_usage_unavailable"})
 			return false
@@ -535,25 +559,25 @@ func (s *Service) authorizeReservedDispatch(w http.ResponseWriter, ctx context.C
 	return true
 }
 
-func (s *Service) reserveChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, attempt int) (store.ModelCallLease, bool) {
+func (s *Service) reserveChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, attempt int) (modelbudget.Lease, bool) {
 	if !request.contractMatches() {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "model configuration is unavailable", "code": "model_configuration_changed"})
-		return store.ModelCallLease{}, false
+		return modelbudget.Lease{}, false
 	}
-	lease, err := s.store.ReserveModelChatCall(ctx, request.caller, request.scope, request.requestedModel, attempt,
+	lease, err := s.backend.ReserveModelChatCall(ctx, request.caller, request.scope, request.requestedModel, attempt,
 		request.inputTokens, int64(request.requestedTokens), s.config.Budget, request.configurationID)
-	if errors.Is(err, store.ErrModelConfigurationChanged) {
+	if errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "frozen model configuration no longer matches the configured endpoint", "code": "model_configuration_changed"})
-		return store.ModelCallLease{}, false
+		return modelbudget.Lease{}, false
 	}
 	if err != nil {
 		writeReservationError(w, err, modelReservationErrors)
-		return store.ModelCallLease{}, false
+		return modelbudget.Lease{}, false
 	}
 	return lease, true
 }
 
-func (s *Service) settleAndRespondChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, probe circuitProbe, attempt int, lease store.ModelCallLease, response []byte, status int, usage *model.TokenUsage, requestErr error, retryable, preDispatch bool, modelStatus, errorCode string) bool {
+func (s *Service) settleAndRespondChatAttempt(w http.ResponseWriter, ctx context.Context, request chatRequest, probe circuitProbe, attempt int, lease modelbudget.Lease, response []byte, status int, usage *model.TokenUsage, requestErr error, retryable, preDispatch bool, modelStatus, errorCode string) bool {
 	if err := s.finishChatAttempt(lease, modelStatus, errorCode, usage, preDispatch); err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "model usage could not be recorded", "code": "model_usage_unavailable"})
 		return false
@@ -578,10 +602,10 @@ func chatAttemptResult(requestErr error, status int) (string, string) {
 	return "failed", requestErrCode(requestErr, status)
 }
 
-func (s *Service) finishChatAttempt(lease store.ModelCallLease, status, errorCode string, usage *model.TokenUsage, preDispatch bool) error {
+func (s *Service) finishChatAttempt(lease modelbudget.Lease, status, errorCode string, usage *model.TokenUsage, preDispatch bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	return s.store.FinishModelCall(ctx, lease, store.ModelCallResult{
+	return s.backend.FinishModelCall(ctx, lease, modelbudget.Result{
 		Status: status, ErrorCode: errorCode, Usage: usage, OccurredAt: time.Now().UTC(), PreDispatchFailure: preDispatch,
 	})
 }
@@ -614,7 +638,7 @@ func (s *Service) respondToChatStatus(w http.ResponseWriter, ctx context.Context
 }
 
 func (s *Service) writeAuthorizedChatResponse(w http.ResponseWriter, ctx context.Context, request chatRequest, status int, response []byte) {
-	if err := s.store.ReauthorizeModelScope(ctx, request.caller, request.scope); err != nil {
+	if err := s.backend.ReauthorizeModelScope(ctx, request.caller, request.scope); err != nil {
 		writeChatReauthorizationError(w, err)
 		return
 	}
@@ -636,7 +660,7 @@ func (s *Service) respondToChatError(w http.ResponseWriter, probe circuitProbe, 
 }
 
 func writeChatReauthorizationError(w http.ResponseWriter, err error) {
-	if errors.Is(err, store.ErrModelScopeUnavailable) {
+	if errors.Is(err, modelbudget.ErrScopeUnavailable) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "current model scope is unavailable", "code": "model_scope_unavailable"})
 		return
 	}
@@ -670,9 +694,9 @@ var jevReservationErrors = reservationErrorMessages{
 
 func writeReservationError(w http.ResponseWriter, err error, messages reservationErrorMessages) {
 	switch {
-	case errors.Is(err, store.ErrModelBudgetExceeded):
+	case errors.Is(err, modelbudget.ErrExceeded):
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": messages.budget, "code": messages.budgetCode})
-	case errors.Is(err, store.ErrModelScopeUnavailable):
+	case errors.Is(err, modelbudget.ErrScopeUnavailable):
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "current model scope is unavailable", "code": "model_scope_unavailable"})
 	default:
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": messages.unavailable, "code": messages.unavailableCode})

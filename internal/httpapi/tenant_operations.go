@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/platform/modelbudget"
 	"contractaudit/internal/store"
 	"contractaudit/internal/systemhealth"
 )
@@ -30,16 +31,16 @@ func unavailableTenantCost(now time.Time) tenantCostView {
 }
 
 type tenantOperationsView struct {
-	SchemaVersion       string                                 `json:"schema_version"`
-	TenantID            string                                 `json:"tenant_id"`
-	Directory           accounts.DirectoryStatusSnapshot       `json:"directory"`
-	LoginRateLimitScope string                                 `json:"login_rate_limit_scope"`
-	BudgetState         string                                 `json:"budget_state"`
-	Budget              *systemhealth.ModelBudgetGatewayStatus `json:"budget"`
-	Usage               store.TenantModelUsage                 `json:"usage"`
-	TenantControl       tenantControlView                      `json:"tenant_control"`
-	ExecutionQueue      executionQueueView                     `json:"execution_queue"`
-	Cost                tenantCostView                         `json:"cost"`
+	SchemaVersion       string                           `json:"schema_version"`
+	TenantID            string                           `json:"tenant_id"`
+	Directory           accounts.DirectoryStatusSnapshot `json:"directory"`
+	LoginRateLimitScope string                           `json:"login_rate_limit_scope"`
+	BudgetState         string                           `json:"budget_state"`
+	Budget              *modelbudget.GatewayStatus       `json:"budget"`
+	Usage               store.TenantModelUsage           `json:"usage"`
+	TenantControl       tenantControlView                `json:"tenant_control"`
+	ExecutionQueue      executionQueueView               `json:"execution_queue"`
+	Cost                tenantCostView                   `json:"cost"`
 }
 
 type tenantCostWindowView struct {
