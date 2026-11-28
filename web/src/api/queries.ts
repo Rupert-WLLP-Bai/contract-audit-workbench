@@ -20,10 +20,8 @@ import * as api from "./endpoints";
 import {
   assertCommandContextCurrent,
   captureCommandContext,
-  invalidateSessionIdentity,
   isForbidden,
   isUnauthenticated,
-  setSessionIdentity,
 } from "./http";
 import {
   clearPendingMutationKey,
@@ -70,8 +68,6 @@ import type {
 } from "./types";
 import { isActiveAttemptState } from "../domain/review";
 import { actorReadContextKey } from "../domain/actor-read-context";
-import { clearAllDecisionDrafts } from "../hooks/decision-drafts";
-import { clearAllEvidenceDrafts } from "../features/review/evidence-request-drafts";
 import type { RulePackManifestInput, RulePackTestInput } from "./rulepacks";
 import {
   createClauseProposal,
@@ -214,88 +210,6 @@ export function useContextChoices(audience: SessionAudience) {
     queryFn: ({ signal }) => api.getContextChoices(audience, signal),
     staleTime: 0,
     retry: false,
-  });
-}
-
-export async function revalidateSessionContext(
-  queryClient: QueryClient,
-  audience: SessionAudience,
-): Promise<Actor> {
-  const session = await api.getSession(audience);
-  if (setSessionIdentity(session)) clearAllEvidenceDrafts();
-  clearIdentityQueries(queryClient);
-  queryClient.setQueryData(queryKeys.sessionFor(audience), session);
-  return session;
-}
-
-export function useSwitchContext(audience: SessionAudience) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      membershipId,
-      context,
-    }: {
-      membershipId: string;
-      context: ReturnType<typeof captureCommandContext>;
-    }) => {
-      const actor = queryClient.getQueryData<Actor>(queryKeys.sessionFor(audience));
-      if (!actor || !actor.context_switch_enabled) throw new Error("当前会话未启用上下文切换");
-      assertCommandContextCurrent(context);
-      return api.switchContext(audience, membershipId, context);
-    },
-    onMutate: async ({ context }) => {
-      assertCommandContextCurrent(context);
-      clearAllDecisionDrafts();
-      clearAllEvidenceDrafts();
-      await queryClient.cancelQueries();
-      clearIdentityQueries(queryClient);
-    },
-    onSuccess: (session) => {
-      setSessionIdentity(session);
-      clearIdentityQueries(queryClient);
-      queryClient.setQueryData(queryKeys.sessionFor(audience), session);
-      queryClient.setQueryData(["auth", "contexts", audience], undefined);
-      window.dispatchEvent(new Event("caw:context-broadcast"));
-    },
-    onError: async () => {
-      try {
-        await revalidateSessionContext(queryClient, audience);
-      } catch {
-        invalidateSessionIdentity();
-        clearIdentityQueries(queryClient);
-        await queryClient.resetQueries({ queryKey: queryKeys.sessionFor(audience) });
-      }
-    },
-  });
-}
-
-export function useLogin(audience: SessionAudience = "client") {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { username: string; password: string }) =>
-      api.login(input.username, input.password, audience),
-    onSuccess: (actor: Actor) => {
-      if (setSessionIdentity(actor)) {
-        clearAllEvidenceDrafts();
-        clearIdentityQueries(queryClient);
-      }
-      queryClient.setQueryData(queryKeys.sessionFor(audience), actor);
-    },
-  });
-}
-
-export function useLogout(audience: SessionAudience = "client") {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.logout(audience),
-    onSettled: () => {
-      setSessionIdentity(null);
-      clearAllEvidenceDrafts();
-      clearIdentityQueries(queryClient);
-      void queryClient.resetQueries({
-        queryKey: queryKeys.sessionFor(audience),
-      });
-    },
   });
 }
 

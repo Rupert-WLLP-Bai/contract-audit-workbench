@@ -22,12 +22,15 @@ import {
   readEvidenceDraft,
 } from "./features/review/evidence-request-drafts";
 import { actorReadContextKey } from "./domain/actor-read-context";
+import { captureCommandContext, sessionIdentityFor } from "./api/http";
 import { queryKeys } from "./api/queries";
 import { workbenchSnapshotKey } from "./api/workbench-queries";
+import { revalidateSessionContext } from "./features/session/session-mutations";
 import { AdminApp } from "./admin-app";
 import { App } from "./app";
 import type { WireSchemas } from "./api/wire.generated";
 import type {
+  Actor,
   CaseDetail,
   ConstraintEvaluation,
   ExecutionAttempt,
@@ -4920,6 +4923,7 @@ describe("application routes and API contract", () => {
     expect(api.adminSignedIn).toBe(true);
     const adminSession = api.session("admin");
     expect(adminSession.csrf_token).not.toBe(api.session("client").csrf_token);
+    await user.click(screen.getByRole("button", { name: "管理个人菜单" }));
     await user.click(screen.getByRole("button", { name: "退出" }));
     expect(await screen.findByRole("heading", { name: "登录管理后台" })).toBeInTheDocument();
     expect(api.requests.some((entry) => entry.key === "DELETE /api/session?audience=admin")).toBe(
@@ -4956,6 +4960,7 @@ describe("application routes and API contract", () => {
       const { user, client } = open(api, path);
       await screen.findByRole("heading", { name: heading, level: 1 });
       if (audience === "client") await openClientAccountMenu(user);
+      else await user.click(screen.getByRole("button", { name: "管理个人菜单" }));
       const switcher = await screen.findByRole("combobox", { name: "切换工作上下文" });
       await chooseOption(user, switcher, "其他租户 · 其他组织");
 
@@ -5004,6 +5009,7 @@ describe("application routes and API contract", () => {
       expect(api.session(audience).active_context.context_version).toBe("2");
 
       if (audience === "client") await openClientAccountMenu(user);
+      else await user.click(screen.getByRole("button", { name: "管理个人菜单" }));
       await user.click(screen.getByRole("button", { name: "退出" }));
       expect(await screen.findByRole("heading", { name: loginHeading })).toBeInTheDocument();
       const logout = api.requests.find(
@@ -5016,6 +5022,126 @@ describe("application routes and API contract", () => {
       expect(api.session(otherAudience)).toEqual({ ...otherBefore, context_switch_enabled: false });
     },
   );
+
+  it("discards a pending former session read when a context switch succeeds", async () => {
+    const api = new Service();
+    api.hasMembership = true;
+    api.contextSwitchEnabled = true;
+    const releaseSwitch = Promise.withResolvers<void>();
+    const switchStarted = Promise.withResolvers<void>();
+    const releaseSession = Promise.withResolvers<void>();
+    const sessionReadStarted = Promise.withResolvers<AbortSignal | null>();
+    const handle = api.handle;
+    api.handle = async (input, init) => {
+      if (input === "/api/auth/contexts/switch?audience=client") {
+        switchStarted.resolve();
+        await releaseSwitch.promise;
+      }
+      const response = await handle(input, init);
+      if (input === "/api/session" && holdSessionRead) {
+        sessionReadStarted.resolve(init?.signal ?? null);
+        await releaseSession.promise;
+      }
+      return response;
+    };
+    let holdSessionRead = false;
+
+    const { user, client } = open(api, "/cases");
+    await screen.findByRole("heading", { name: "案件", level: 1 });
+    await openClientAccountMenu(user);
+    await chooseOption(
+      user,
+      await screen.findByRole("combobox", { name: "切换工作上下文" }),
+      "其他租户 · 其他组织",
+    );
+    await switchStarted.promise;
+    holdSessionRead = true;
+    const formerSessionRead = client.invalidateQueries({ queryKey: ["session", "client"] });
+    const signal = await sessionReadStarted.promise;
+    holdSessionRead = false;
+
+    releaseSwitch.resolve();
+    await waitFor(() =>
+      expect(client.getQueryData(["session", "client"])).toMatchObject({
+        tenant_id: "tenant-other",
+        active_context: { context_version: "2" },
+      }),
+    );
+    await act(async () => {
+      releaseSession.resolve();
+      await formerSessionRead;
+    });
+    expect(client.getQueryData(["session", "client"])).toMatchObject({
+      tenant_id: "tenant-other",
+      active_context: { context_version: "2" },
+    });
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it.each([200, 403])(
+    "discards a manual session revalidation returning %s after a new context is published",
+    async (status) => {
+      const api = new Service();
+      const formerRead = Promise.withResolvers<Response>();
+      const releaseFormerRead = Promise.withResolvers<Response>();
+      const handle = api.handle;
+      let deferNextSessionRead = false;
+      api.handle = async (input, init) => {
+        if (input === "/api/session" && deferNextSessionRead) {
+          deferNextSessionRead = false;
+          formerRead.resolve(await handle(input, init));
+          return releaseFormerRead.promise;
+        }
+        return handle(input, init);
+      };
+      const { client } = open(api, "/cases");
+      await screen.findByRole("heading", { name: "案件", level: 1 });
+
+      if (status === 403) api.fail("GET /api/session", 403);
+      deferNextSessionRead = true;
+      const revalidation = revalidateSessionContext(client, "client");
+      const formerResponse = await formerRead.promise;
+      expect(formerResponse.status).toBe(status);
+
+      api.tenant = "tenant-other";
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: queryKeys.session });
+      });
+      const currentSession = await waitFor(() => {
+        const actor = client.getQueryData<Actor>(queryKeys.session);
+        expect(actor?.tenant_id).toBe("tenant-other");
+        expect(captureCommandContext().identity).toBe(sessionIdentityFor(actor!));
+        return actor!;
+      });
+      const newRecords = ["新租户记录"];
+      const recordsKey = ["workbench", "records"];
+      client.setQueryData(recordsKey, newRecords);
+
+      let result: Actor | undefined;
+      await act(async () => {
+        releaseFormerRead.resolve(formerResponse);
+        result = await revalidation;
+      });
+      expect(client.getQueryData(queryKeys.session)).toEqual(currentSession);
+      expect(captureCommandContext().identity).toBe(sessionIdentityFor(currentSession));
+      expect(client.getQueryData(recordsKey)).toEqual(newRecords);
+      expect(result).toBeUndefined();
+    },
+  );
+
+  it("propagates a manual session refusal for the current context", async () => {
+    const api = new Service();
+    const { client } = open(api, "/cases");
+    await screen.findByRole("heading", { name: "案件", level: 1 });
+    const formerRecords = ["workbench", "former-context"];
+    client.setQueryData(formerRecords, ["旧租户记录"]);
+    api.fail("GET /api/session", 403);
+
+    await expect(revalidateSessionContext(client, "client")).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(client.getQueryData(formerRecords)).toBeUndefined();
+  });
 
   it("searches from the shared header with the keyboard", async () => {
     const { user, router } = open(new Service(), "/");

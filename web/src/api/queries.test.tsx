@@ -12,8 +12,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import * as api from "./endpoints";
-import { ApiError, setSessionIdentity } from "./http";
+import { ApiError, captureCommandContext, setSessionIdentity } from "./http";
 import { actorReadContextKey } from "../domain/actor-read-context";
+import { revalidateSessionContext } from "../features/session/session-mutations";
 import {
   clearIdentityQueries,
   queryKeys,
@@ -31,6 +32,62 @@ import {
 } from "./queries";
 import { useKnowledge } from "./workbench-queries";
 import type { Actor, ReviewWorkspace } from "./types";
+
+it("keeps a newer session when an older revalidation fails in the same turn", async () => {
+  const actor: Actor = {
+    id: "reviewer",
+    display_name: "审查员",
+    role: "reviewer",
+    audience: "client",
+    tenant_id: "tenant",
+    org_id: "org",
+    principal_id: null,
+    csrf_token: "csrf-1",
+    context_switch_enabled: true,
+    active_context: {
+      membership_id: "membership",
+      tenant_id: "tenant",
+      tenant_name: "租户",
+      org_id: "org",
+      org_name: "部门",
+      context_version: "1",
+    },
+  };
+  const newer: Actor = {
+    ...actor,
+    csrf_token: "csrf-2",
+    active_context: { ...actor.active_context!, context_version: "2" },
+  };
+  const oldRead = Promise.withResolvers<Actor>();
+  const newRead = Promise.withResolvers<Actor>();
+  const getSession = vi
+    .spyOn(api, "getSession")
+    .mockReturnValueOnce(oldRead.promise)
+    .mockReturnValueOnce(newRead.promise);
+  const client = new QueryClient();
+  const reset = vi.spyOn(client, "resetQueries");
+  setSessionIdentity(actor);
+  client.setQueryData(queryKeys.session, actor);
+  try {
+    const former = revalidateSessionContext(client, "client");
+    const latest = revalidateSessionContext(client, "client");
+    const outcomes = Promise.all([
+      expect(former).resolves.toBeUndefined(),
+      expect(latest).resolves.toEqual(newer),
+    ]);
+    oldRead.reject(new Error("旧请求的网络错误"));
+    newRead.resolve(newer);
+    await outcomes;
+    expect(client.getQueryData(queryKeys.session)).toEqual(newer);
+    expect(captureCommandContext(newer).contextVersion).toBe("2");
+    expect(reset).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+    reset.mockRestore();
+    getSession.mockRestore();
+    setSessionIdentity(null);
+  }
+});
 
 function workspace(state: string): ReviewWorkspace {
   const attempt = {

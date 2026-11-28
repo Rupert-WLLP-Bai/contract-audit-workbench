@@ -30,9 +30,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
-  useLogout: mocks.useLogout,
   useCaseDetail: mocks.useCaseDetail,
   useContextChoices: mocks.useContextChoices,
+}));
+
+vi.mock("../features/session/session-mutations", () => ({
+  useLogout: mocks.useLogout,
   useSwitchContext: mocks.useSwitchContext,
 }));
 

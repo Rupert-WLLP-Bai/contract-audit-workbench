@@ -10,7 +10,8 @@
 
 import { useLocation, useNavigate, NavLink, Outlet } from "react-router";
 import { useState } from "react";
-import { useLogout, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useLogout } from "../features/session/session-mutations";
 import { actorRoleLabel } from "../domain/review";
 import { PageStatus } from "./page-status";
 import { CircuitMark } from "./circuit-mark";

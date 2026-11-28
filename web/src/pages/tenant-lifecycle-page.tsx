@@ -28,7 +28,6 @@ import {
   ApiError,
   captureCommandContext,
   errorMessage,
-  invalidateSessionIdentity,
   isForbidden,
   isUnauthenticated,
 } from "../api/http";
@@ -51,13 +50,9 @@ import {
   type TenantProvisionOperation,
   type TenantProvisionStepInput,
 } from "../api/tenant-provisioning";
-import {
-  clearIdentityQueries,
-  queryKeys,
-  revalidateSessionContext,
-  useSession,
-} from "../api/queries";
+import { useSession } from "../api/queries";
 import { PageStatus } from "../components/page-status";
+import { revalidateSessionContext } from "../features/session/session-mutations";
 import "./tenant-lifecycle-page.css";
 
 const KIND_LABEL: Record<ProvisionKind, string> = {
@@ -112,13 +107,7 @@ function hasApiCode(error: unknown, code: string): boolean {
 }
 
 async function refreshAdminContext(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
-  try {
-    await revalidateSessionContext(queryClient, "admin");
-  } catch {
-    invalidateSessionIdentity();
-    clearIdentityQueries(queryClient);
-    await queryClient.resetQueries({ queryKey: queryKeys.sessionFor("admin") });
-  }
+  await revalidateSessionContext(queryClient, "admin").catch(() => undefined);
 }
 
 type OperationForm = Omit<TenantProvisionInput, "idempotency_key">;

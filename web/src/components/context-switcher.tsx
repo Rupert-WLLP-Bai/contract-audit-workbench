@@ -11,20 +11,10 @@
 import { useState } from "react";
 import { Alert, Button, Select, Space, Typography } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ApiError,
-  captureCommandContext,
-  captureCommandContextIfAvailable,
-  invalidateSessionIdentity,
-} from "../api/http";
-import {
-  clearIdentityQueries,
-  queryKeys,
-  revalidateSessionContext,
-  useContextChoices,
-  useSwitchContext,
-} from "../api/queries";
+import { ApiError, captureCommandContext, captureCommandContextIfAvailable } from "../api/http";
+import { useContextChoices } from "../api/queries";
 import type { Actor, SessionAudience } from "../api/types";
+import { revalidateSessionContext, useSwitchContext } from "../features/session/session-mutations";
 
 export function ContextSwitcher({
   actor,
@@ -46,13 +36,10 @@ export function ContextSwitcher({
   async function retryRevalidation() {
     setError(null);
     try {
-      await revalidateSessionContext(queryClient, audience);
+      if (!(await revalidateSessionContext(queryClient, audience))) return;
       setRevalidationRequired(false);
       onTransition(false);
     } catch (cause) {
-      invalidateSessionIdentity();
-      clearIdentityQueries(queryClient);
-      await queryClient.resetQueries({ queryKey: queryKeys.sessionFor(audience) });
       setError(cause instanceof ApiError ? cause.message : "无法确认当前登录上下文，请稍后重试");
       setRevalidationRequired(true);
     }

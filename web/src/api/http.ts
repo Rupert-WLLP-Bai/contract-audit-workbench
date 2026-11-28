@@ -128,6 +128,10 @@ export function clearIdempotencyCommandContext(key: string): void {
   idempotencyContexts.delete(key);
 }
 
+export function getSessionEpoch(): number {
+  return sessionEpoch;
+}
+
 export function invalidateSessionIdentity(): void {
   sessionIdentity = null;
   sessionEpoch += 1;

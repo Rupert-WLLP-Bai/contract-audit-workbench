@@ -23,18 +23,16 @@ let logoutPending = false;
 
 vi.mock("../api/queries", () => ({
   useSession: () => session,
+  useContextChoices: () => ({ data: [], isPending: false, isError: false }),
+}));
+
+vi.mock("../features/session/session-mutations", () => ({
   useLogout: () => ({
     isPending: logoutPending,
     mutateAsync,
   }),
-  useContextChoices: () => ({ data: [], isPending: false, isError: false }),
   useSwitchContext: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  clearIdentityQueries: vi.fn(),
   revalidateSessionContext: vi.fn(),
-  queryKeys: {
-    session: ["session", "client"],
-    sessionFor: (audience: string) => ["session", audience],
-  },
 }));
 
 const admin: Actor = {

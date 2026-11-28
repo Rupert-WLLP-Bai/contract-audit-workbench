@@ -33,8 +33,6 @@ const mocks = vi.hoisted(() => ({
   clearPendingMutationKey: vi.fn(),
   idempotencyActorScope: vi.fn(),
   revalidateSessionContext: vi.fn(),
-  clearIdentityQueries: vi.fn(),
-  sessionFor: vi.fn((audience: string) => ["session", audience]),
   captureCommandContext: vi.fn(),
   pageRefetch: vi.fn(),
   detailRefetch: vi.fn(),
@@ -49,9 +47,9 @@ vi.mock("../api/tenant-provisioning", async (original) => ({
 }));
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
-  queryKeys: { sessionFor: mocks.sessionFor },
+}));
+vi.mock("../features/session/session-mutations", () => ({
   revalidateSessionContext: mocks.revalidateSessionContext,
-  clearIdentityQueries: mocks.clearIdentityQueries,
 }));
 vi.mock("../api/idempotency", () => ({
   idempotencyActorScope: mocks.idempotencyActorScope,
@@ -220,8 +218,6 @@ beforeEach(() => {
   mocks.clearPendingMutationKey.mockReset();
   mocks.idempotencyActorScope.mockReset().mockReturnValue(actorScope);
   mocks.revalidateSessionContext.mockReset().mockResolvedValue(undefined);
-  mocks.clearIdentityQueries.mockReset();
-  mocks.sessionFor.mockReset().mockImplementation((audience: string) => ["session", audience]);
   mocks.captureCommandContext.mockReset().mockReturnValue(commandContext);
   mocks.pageRefetch.mockReset();
   mocks.detailRefetch.mockReset().mockResolvedValue(undefined);
@@ -727,8 +723,7 @@ describe("TenantLifecyclePage", () => {
     await user.click(screen.getByRole("button", { name: "记录外部结果未知" }));
     await confirm(user, "确认记录外部结果未知？");
     await waitFor(() => expect(mocks.detailRefetch).toHaveBeenCalledTimes(3));
-    expect(mocks.clearIdentityQueries).toHaveBeenCalledWith(queryClient);
-    expect(mocks.sessionFor).toHaveBeenCalledWith("admin");
+    expect(mocks.revalidateSessionContext).toHaveBeenNthCalledWith(2, queryClient, "admin");
   });
 
   it("clears the step draft when the command context is no longer current", async () => {

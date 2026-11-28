@@ -30,6 +30,23 @@ export default defineConfig(
     },
   },
   {
+    files: ["src/api/context-sync.ts", "src/api/queries.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "(?:^|/)(?:features|hooks|components|pages)(?:/|$)|(?:^|/)(?:bootstrap|app|admin-app|main|admin-main|portal-main)(?:\\.[cm]?[jt]sx?)?$",
+              message: "Session transport and shared queries must not import application code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/api/legal-knowledge.ts"],
     rules: {
       "no-restricted-imports": [

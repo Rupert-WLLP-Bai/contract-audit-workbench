@@ -18,6 +18,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { invalidateSessionIdentity, queryRetryDelay, shouldRetryQuery } from "./api/http";
 import { clearIdentityQueries } from "./api/queries";
 import { installContextInvalidation } from "./api/context-sync";
+import { clearAllDecisionDrafts } from "./hooks/decision-drafts";
 import { clearAllEvidenceDrafts } from "./features/review/evidence-request-drafts";
 import { ApplicationError } from "./components/application-error";
 
@@ -152,12 +153,14 @@ const queryClient = new QueryClient({
   },
 });
 
-installContextInvalidation(() => {
+const stopContextInvalidation = installContextInvalidation(() => {
+  clearAllDecisionDrafts();
   invalidateSessionIdentity();
   clearAllEvidenceDrafts();
   clearIdentityQueries(queryClient);
   void queryClient.resetQueries({ queryKey: ["session"] });
 });
+if (stopContextInvalidation) import.meta.hot?.dispose(stopContextInvalidation);
 
 function rootElement(): HTMLElement {
   const root = document.getElementById("root");
