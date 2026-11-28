@@ -27,6 +27,7 @@ import (
 	"contractaudit/internal/approval"
 	"contractaudit/internal/config"
 	"contractaudit/internal/docir"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/docversion"
 	"contractaudit/internal/execution"
 	knowledgeApp "contractaudit/internal/knowledge/app"
@@ -339,21 +340,7 @@ func (c Case) allows(user accounts.User) bool {
 	return caseReadAllowed(c, user)
 }
 
-// Document is the immutable original-file snapshot.
-type Document struct {
-	ID             string `json:"id"`
-	TenantID       string `json:"tenant_id"`
-	OrgID          string `json:"org_id"`
-	CaseID         string `json:"case_id"`
-	Role           string `json:"role"`
-	Filename       string `json:"filename"`
-	MediaType      string `json:"media_type"`
-	Digest         string `json:"digest"`
-	Size           int64  `json:"size"`
-	Origin         string `json:"origin"`
-	StorageBackend string `json:"-"`
-	CreatedAt      string `json:"created_at"`
-}
+type Document = documentcontract.Document
 
 type UsageObservation struct {
 	Source       string `json:"source"`

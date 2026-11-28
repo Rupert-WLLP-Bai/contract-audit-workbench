@@ -12,18 +12,20 @@ package documentclient
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/documentcontract"
 )
 
 func TestIntakeUploaderSendsOpaqueTicketWithoutIdentityClaims(t *testing.T) {
 	const credential = "document-intake-test-private-key-0001"
 	const ticket = "iat_" + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const receiptJSON = `{"id":"doc-1","material_id":"mat-1","version":1,"replayed":false}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != intakeUploadEndpoint || r.Header.Get("X-Contract-Service-Key") != credential {
 			t.Errorf("intake request path or pair credential is wrong")
@@ -54,20 +56,25 @@ func TestIntakeUploaderSendsOpaqueTicketWithoutIdentityClaims(t *testing.T) {
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"id":"doc-1","material_id":"mat-1","version":1}`)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, receiptJSON)
 	}))
 	defer server.Close()
 	uploader, err := NewIntakeUploader(server.URL, credential, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := store.PrimaryContractUploadRequest{
+	request := documentcontract.PrimaryContractUploadRequest{
 		AuthorityTicket: ticket, Filename: "contract.txt", MediaType: "text/plain", Body: []byte("frozen bytes"),
 		IdempotencyKey: "should-remain-private",
 		ActorID:        "should-not-transmit", TenantID: "tenant-claimed", OrgID: "org-claimed",
 	}
 	result, err := uploader.UploadPrimaryContract(context.Background(), "case-1", request)
-	if err != nil || result.DocumentID != "doc-1" || result.MaterialID != "mat-1" || result.Version != 1 {
-		t.Fatalf("upload result=%+v err=%v", result, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(result)
+	if err != nil || string(got) != receiptJSON {
+		t.Fatalf("upload receipt JSON = %s, want %s (err=%v)", got, receiptJSON, err)
 	}
 }

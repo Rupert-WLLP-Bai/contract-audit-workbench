@@ -56,6 +56,7 @@
 | `internal/knowledge/app` | 定义 Worker 向 Core 投递经验提炼结果的工作身份与接纳接口。Core 按现有事务复核租户、租约和结果身份。 |
 | `internal/clmsource` | 外部来源身份、能力和回执顺序契约；不等于新建 Contract 域存储。 |
 | `internal/coreauthority` | Core authority 传输配置；不替代服务端身份或对象授权。 |
+| `internal/documentcontract` | 定义 Document 服务的原件快照、冻结解析准备及建案主合同上传契约。Store 通过类型别名继续支持既有调用方，Document 服务拥有原授权与写入入口。 |
 | `internal/execution` | 执行阶段和事件记录接口；是横切执行能力，非部署服务或 14 领域之一。 |
 | `internal/identity` | 身份流程及会话接口；不拥有主体领域全部数据，也不替代 Store scope。 |
 | `internal/contractmoney` | 合同金额十进制及校验；供合同、付款等复用，不等于新建 Payment 存储。 |

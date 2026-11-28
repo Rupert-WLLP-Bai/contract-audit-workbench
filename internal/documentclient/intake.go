@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/documentcontract"
 )
 
 const (
@@ -68,12 +68,12 @@ func NewIntakeUploader(endpoint, credential string, timeout time.Duration) (*Int
 
 // UploadPrimaryContract uploads exactly one initial primary contract under the
 // server-derived idempotency key and returns Document's stable receipt.
-func (c *IntakeUploader) UploadPrimaryContract(ctx context.Context, caseID string, request store.PrimaryContractUploadRequest) (store.DocumentUploadResult, error) {
+func (c *IntakeUploader) UploadPrimaryContract(ctx context.Context, caseID string, request documentcontract.PrimaryContractUploadRequest) (documentcontract.DocumentUploadResult, error) {
 	if ctx == nil {
-		return store.DocumentUploadResult{}, errors.New("document intake upload context is required")
+		return documentcontract.DocumentUploadResult{}, errors.New("document intake upload context is required")
 	}
 	if err := validateIntakeUploadRequest(caseID, request); err != nil {
-		return store.DocumentUploadResult{}, err
+		return documentcontract.DocumentUploadResult{}, err
 	}
 	media := strings.TrimSpace(request.MediaType)
 	if media == "" {
@@ -82,27 +82,27 @@ func (c *IntakeUploader) UploadPrimaryContract(ctx context.Context, caseID strin
 	var payload bytes.Buffer
 	writer := multipart.NewWriter(&payload)
 	if err := writer.WriteField("case_id", caseID); err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("encode intake case: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("encode intake case: %w", err)
 	}
 	if err := writer.WriteField("authority_ticket", request.AuthorityTicket); err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("encode intake authority ticket: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("encode intake authority ticket: %w", err)
 	}
 	disposition := mime.FormatMediaType("form-data", map[string]string{"name": "file", "filename": request.Filename})
 	if disposition == "" {
-		return store.DocumentUploadResult{}, errors.New("intake filename cannot be encoded")
+		return documentcontract.DocumentUploadResult{}, errors.New("intake filename cannot be encoded")
 	}
 	_, err := writer.CreatePart(textproto.MIMEHeader{
 		"Content-Disposition": {disposition},
 		"Content-Type":        {media},
 	})
 	if err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("encode intake file part: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("encode intake file part: %w", err)
 	}
 	// Keep only the multipart framing in memory; the file is already held by
 	// Core and is read directly between the headers and the closing boundary.
 	headerLength := payload.Len()
 	if err := writer.Close(); err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("encode intake upload: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("encode intake upload: %w", err)
 	}
 	header, trailer := payload.Bytes()[:headerLength], payload.Bytes()[headerLength:]
 	newBody := func() io.Reader {
@@ -110,7 +110,7 @@ func (c *IntakeUploader) UploadPrimaryContract(ctx context.Context, caseID strin
 	}
 	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, newBody())
 	if err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("create intake upload request: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("create intake upload request: %w", err)
 	}
 	httpRequest.ContentLength = int64(len(header)) + int64(len(request.Body)) + int64(len(trailer))
 	httpRequest.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(newBody()), nil }
@@ -119,35 +119,35 @@ func (c *IntakeUploader) UploadPrimaryContract(ctx context.Context, caseID strin
 	httpRequest.Header.Set("X-Contract-Service-Key", c.credential)
 	response, err := c.http.Do(httpRequest)
 	if err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("document intake upload request failed: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("document intake upload request failed: %w", err)
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxIntakeResponseBytes+1))
 	if err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("read document intake upload response: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("read document intake upload response: %w", err)
 	}
 	if len(body) > maxIntakeResponseBytes {
-		return store.DocumentUploadResult{}, errors.New("document intake upload response exceeds the size limit")
+		return documentcontract.DocumentUploadResult{}, errors.New("document intake upload response exceeds the size limit")
 	}
 	if response.StatusCode != http.StatusCreated && response.StatusCode != http.StatusOK {
-		return store.DocumentUploadResult{}, fmt.Errorf("document intake upload returned HTTP %d", response.StatusCode)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("document intake upload returned HTTP %d", response.StatusCode)
 	}
-	var result store.DocumentUploadResult
+	var result documentcontract.DocumentUploadResult
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&result); err != nil {
-		return store.DocumentUploadResult{}, fmt.Errorf("decode document intake upload response: %w", err)
+		return documentcontract.DocumentUploadResult{}, fmt.Errorf("decode document intake upload response: %w", err)
 	}
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return store.DocumentUploadResult{}, errors.New("document intake upload response contains trailing data")
+		return documentcontract.DocumentUploadResult{}, errors.New("document intake upload response contains trailing data")
 	}
 	if !validIntakeUploadID(result.DocumentID) || !validIntakeUploadID(result.MaterialID) || result.Version != 1 {
-		return store.DocumentUploadResult{}, errors.New("document intake upload response lacks a primary material receipt")
+		return documentcontract.DocumentUploadResult{}, errors.New("document intake upload response lacks a primary material receipt")
 	}
 	return result, nil
 }
 
-func validateIntakeUploadRequest(caseID string, request store.PrimaryContractUploadRequest) error {
+func validateIntakeUploadRequest(caseID string, request documentcontract.PrimaryContractUploadRequest) error {
 	if !validIntakeUploadID(caseID) || len(request.AuthorityTicket) != 68 || !strings.HasPrefix(request.AuthorityTicket, "iat_") {
 		return errors.New("document intake upload authority is incomplete")
 	}
@@ -175,4 +175,4 @@ func validIntakeUploadID(value string) bool {
 	return true
 }
 
-var _ store.CaseIntakeUploader = (*IntakeUploader)(nil)
+var _ documentcontract.CaseIntakeUploader = (*IntakeUploader)(nil)

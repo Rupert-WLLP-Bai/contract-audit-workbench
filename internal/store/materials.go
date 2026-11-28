@@ -21,6 +21,7 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
 )
 
@@ -104,12 +105,7 @@ type UploadIdempotencyRecord struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-type DocumentUploadResult struct {
-	DocumentID string `json:"id"`
-	MaterialID string `json:"material_id"`
-	Version    int    `json:"version"`
-	Replayed   bool   `json:"replayed"`
-}
+type DocumentUploadResult = documentcontract.DocumentUploadResult
 
 type CaseMaterialChain struct {
 	TenantID                 string    `json:"tenant_id"`

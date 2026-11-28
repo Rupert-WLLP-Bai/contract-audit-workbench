@@ -23,6 +23,7 @@ import (
 	"contractaudit/internal/agentflow"
 	"contractaudit/internal/config"
 	"contractaudit/internal/documentclient"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/experienceclient"
 	"contractaudit/internal/jev"
 	knowledgeApp "contractaudit/internal/knowledge/app"
@@ -186,7 +187,7 @@ func configuredDirectAdvisoryProvider(service string) advisory.Provider {
 	return provider
 }
 
-func configuredDocumentPreparer() (store.DocumentPreparer, error) {
+func configuredDocumentPreparer() (documentcontract.DocumentPreparer, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOCUMENT_SERVICE_URL")), "/")
 	credential := strings.TrimSpace(os.Getenv("WORKER_DOCUMENT_TOKEN"))
 	if endpoint == "" || len(credential) < 32 {
@@ -197,7 +198,7 @@ func configuredDocumentPreparer() (store.DocumentPreparer, error) {
 
 // ConfiguredIntakeUploader assembles Core's authenticated Document upload
 // entry using a dedicated credential distinct from the worker's read/parse key.
-func ConfiguredIntakeUploader() (store.CaseIntakeUploader, error) {
+func ConfiguredIntakeUploader() (documentcontract.CaseIntakeUploader, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOCUMENT_SERVICE_URL")), "/")
 	credential := strings.TrimSpace(os.Getenv("CORE_DOCUMENT_TOKEN"))
 	if endpoint == "" || len(credential) < 32 {
