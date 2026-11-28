@@ -9,12 +9,11 @@
 // End file metadata.
 
 import { Button, Select } from "antd";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { errorMessage } from "../api/http";
-import { queryKeys } from "../api/queries";
+import { useRulePacks } from "../api/rulepack-queries";
 import {
-  listRulePacks,
   testRulePackFixtureSuite,
   type RulePackFixtureRun,
   type RulePackTestResult,
@@ -84,12 +83,7 @@ export function RulePackSuitePanel({
   contentHash: string;
   available: boolean;
 }) {
-  const versions = useQuery({
-    queryKey: queryKeys.rulePackList,
-    queryFn: ({ signal }) => listRulePacks(signal),
-    enabled: available,
-    retry: false,
-  });
+  const versions = useRulePacks(available);
   const [compareVersion, setCompareVersion] = useState("");
   const test = useMutation({
     mutationFn: () => {

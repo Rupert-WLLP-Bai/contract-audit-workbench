@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, errorMessage, isConflict, isForbidden } from "../api/http";
 import { newIdempotencyKey } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useApproveRulePack,
   useDisableRulePack,
@@ -23,9 +24,8 @@ import {
   useRollbackRulePack,
   useRulePack,
   useRulePackHistory,
-  useSession,
   useValidateRulePack,
-} from "../api/queries";
+} from "../api/rulepack-queries";
 import type {
   RulePackDetail,
   RulePackHistoryEntry,

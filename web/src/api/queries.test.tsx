@@ -20,16 +20,18 @@ import {
   queryKeys,
   useCaseDetail,
   useCaseReviewHistory,
-  useCreateRulePack,
   useReview,
   useReviewDiagnostics,
+  useSession,
+  useTemplates,
+} from "./queries";
+import {
+  useCreateRulePack,
   useRulePack,
   useRulePackHistory,
   useRulePacks,
-  useSession,
-  useTemplates,
   useTestRulePack,
-} from "./queries";
+} from "./rulepack-queries";
 import { useKnowledge } from "./workbench-queries";
 import type { Actor, ReviewWorkspace } from "./types";
 
@@ -610,35 +612,41 @@ describe("query hook gates", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("{}", { status: 500 }));
     const client = testClient();
-    const packs = renderHook(() => useRulePacks(), {
+    const packs = renderHook(({ enabled }) => useRulePacks(enabled), {
       wrapper: testWrapper(client),
+      initialProps: { enabled: false },
     });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(client.getQueryCache().find({ queryKey: queryKeys.rulePackList })?.options.retry).toBe(
-      false,
-    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    packs.rerender({ enabled: true });
+    await waitFor(() => expect(packs.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "list"] })?.options.retry,
+    ).toBe(false);
     packs.unmount();
 
     const pack = renderHook(({ packId, version }) => useRulePack(packId, version), {
       wrapper: testWrapper(client),
       initialProps: { packId: "p1", version: "v1" },
     });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const calls = fetchMock.mock.calls.length;
+    await waitFor(() => expect(pack.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     pack.rerender({ packId: "", version: "v1" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     pack.rerender({ packId: "p1", version: "" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(
-      client.getQueryCache().find({ queryKey: queryKeys.rulePack("p1", "v1") })?.options.retry,
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "detail", "p1", "v1"] })
+        ?.options.retry,
     ).toBe(false);
     pack.unmount();
 
@@ -646,21 +654,25 @@ describe("query hook gates", () => {
       wrapper: testWrapper(client),
       initialProps: { packId: "p1" },
     });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const historyCalls = fetchMock.mock.calls.length;
+    await waitFor(() => expect(history.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     history.rerender({ packId: "" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(historyCalls);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(
-      client.getQueryCache().find({ queryKey: queryKeys.rulePackHistory("p1") })?.options.retry,
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "history", "p1"] })?.options
+        .retry,
     ).toBe(false);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
     history.unmount();
     client.clear();
   });
 
-  it("does not retry rule pack mutations", async () => {
+  it("invalidates rule pack reads only after a lifecycle mutation and disables retries", async () => {
     const actor = {
       id: "rulepack-admin",
       role: "admin",
@@ -714,6 +726,13 @@ describe("query hook gates", () => {
       .mockResolvedValueOnce(jsonResponse(created))
       .mockResolvedValueOnce(jsonResponse(tested));
     const client = testClient();
+    const rulePackReads = [
+      ["admin", "rulepacks", "list"],
+      ["admin", "rulepacks", "detail", "pack-1", "v1"],
+      ["admin", "rulepacks", "history", "pack-1"],
+    ];
+    const unrelated = ["admin", "llm-endpoint"];
+    for (const key of [...rulePackReads, unrelated]) client.setQueryData(key, {});
 
     const create = renderHook(() => useCreateRulePack(), {
       wrapper: testWrapper(client),
@@ -731,8 +750,11 @@ describe("query hook gates", () => {
     expect(createHeaders.get("X-CSRF-Token")).toBe(actor.csrf_token);
     const createEntry = client.getMutationCache().getAll()[0];
     expect(createEntry?.options.retry).toBe(false);
+    for (const key of rulePackReads) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
     create.unmount();
     client.clear();
+    for (const key of rulePackReads) client.setQueryData(key, {});
 
     const test = renderHook(() => useTestRulePack("pack-1", "v1"), {
       wrapper: testWrapper(client),
@@ -750,6 +772,7 @@ describe("query hook gates", () => {
     expect(testHeaders.get("X-CSRF-Token")).toBe(actor.csrf_token);
     const testEntry = client.getMutationCache().getAll()[0];
     expect(testEntry?.options.retry).toBe(false);
+    for (const key of rulePackReads) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
     test.unmount();
     client.clear();
   });

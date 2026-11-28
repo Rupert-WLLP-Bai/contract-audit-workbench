@@ -68,7 +68,6 @@ import type {
 } from "./types";
 import { isActiveAttemptState } from "../domain/review";
 import { actorReadContextKey } from "../domain/actor-read-context";
-import type { RulePackManifestInput, RulePackTestInput } from "./rulepacks";
 import {
   createClauseProposal,
   decideClauseProposal,
@@ -109,11 +108,6 @@ export const queryKeys = {
   settingsFor: (audience: SessionAudience) =>
     audience === "admin" ? (["settings", "admin"] as const) : queryKeys.settings,
   llmEndpoint: ["admin", "llm-endpoint"] as const,
-  rulePacks: ["admin", "rulepacks"] as const,
-  rulePackList: ["admin", "rulepacks", "list"] as const,
-  rulePack: (packId: string, version: string) =>
-    ["admin", "rulepacks", "detail", packId, version] as const,
-  rulePackHistory: (packId: string) => ["admin", "rulepacks", "history", packId] as const,
   workbenchPrefix: ["workbench"] as const,
   subjectsPrefix: ["subjects"] as const,
   subjects: (query: string, cursor: string | null, caseId?: string) =>
@@ -1129,108 +1123,6 @@ export function useSaveLLMModels() {
   return useMutation({
     mutationFn: (input: LLMModelSelectionInput) => api.saveLLMModels(input),
     onSuccess: refresh,
-    retry: false,
-  });
-}
-export function useRulePacks() {
-  return useQuery({
-    queryKey: queryKeys.rulePackList,
-    queryFn: ({ signal }) => api.listRulePacks(signal),
-    retry: false,
-  });
-}
-
-export function useRulePack(packId: string, version: string) {
-  return useQuery({
-    queryKey: queryKeys.rulePack(packId, version),
-    queryFn: ({ signal }) => api.getRulePack(packId, version, signal),
-    enabled: packId !== "" && version !== "",
-    retry: false,
-  });
-}
-
-export function useRulePackHistory(packId: string) {
-  return useQuery({
-    queryKey: queryKeys.rulePackHistory(packId),
-    queryFn: ({ signal }) => api.getRulePackHistory(packId, signal),
-    enabled: packId !== "",
-    retry: false,
-  });
-}
-
-function useRulePackMutation<TInput, TOutput>(mutationFn: (input: TInput) => Promise<TOutput>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.rulePacks });
-    },
-    retry: false,
-  });
-}
-
-export function useCreateRulePack() {
-  return useRulePackMutation((manifest: RulePackManifestInput) => api.createRulePack(manifest));
-}
-
-export function useEditRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: { expectedRevision: number; manifest: RulePackManifestInput }) =>
-      api.editRulePack(packId, version, input.expectedRevision, input.manifest),
-  );
-}
-
-export function useValidateRulePack(packId: string, version: string) {
-  return useRulePackMutation((expectedRevision: number) =>
-    api.validateRulePack(packId, version, expectedRevision),
-  );
-}
-
-export function useApproveRulePack(packId: string, version: string) {
-  return useRulePackMutation((input: { expectedRevision: number; expectedContentHash: string }) =>
-    api.approveRulePack(packId, version, input.expectedRevision, input.expectedContentHash),
-  );
-}
-
-export function usePublishRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: {
-      expectedRevision: number;
-      expectedPointerRevision: number;
-      idempotencyKey: string;
-    }) =>
-      api.publishRulePack(
-        packId,
-        version,
-        input.expectedRevision,
-        input.expectedPointerRevision,
-        input.idempotencyKey,
-      ),
-  );
-}
-
-export function useDisableRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: { expectedRevision: number; expectedPointerRevision: number }) =>
-      api.disableRulePack(packId, version, input.expectedRevision, input.expectedPointerRevision),
-  );
-}
-
-export function useRollbackRulePack(packId: string) {
-  return useRulePackMutation(
-    (input: { version: string; expectedPointerRevision: number; idempotencyKey: string }) =>
-      api.rollbackRulePack(
-        packId,
-        input.version,
-        input.expectedPointerRevision,
-        input.idempotencyKey,
-      ),
-  );
-}
-
-export function useTestRulePack(packId: string, version: string) {
-  return useMutation({
-    mutationFn: (input: RulePackTestInput) => api.testRulePack(packId, version, input),
     retry: false,
   });
 }

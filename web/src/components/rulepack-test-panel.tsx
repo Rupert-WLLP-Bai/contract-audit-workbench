@@ -12,7 +12,7 @@ import { Card } from "antd";
 import { Button, Input, Select } from "antd";
 import { useState, useEffect, useRef, type FormEvent, type RefObject } from "react";
 import { errorMessage, isConflict } from "../api/http";
-import { useTestRulePack } from "../api/queries";
+import { useTestRulePack } from "../api/rulepack-queries";
 import type {
   RulePackManifest,
   RulePackRelation,

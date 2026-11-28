@@ -676,17 +676,3 @@ export function getKnowledge(knowledgeId: string, versionId: string, signal?: Ab
     },
   );
 }
-
-export {
-  approveRulePack,
-  createRulePack,
-  disableRulePack,
-  editRulePack,
-  getRulePack,
-  getRulePackHistory,
-  listRulePacks,
-  publishRulePack,
-  rollbackRulePack,
-  testRulePack,
-  validateRulePack,
-} from "./rulepacks";

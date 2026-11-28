@@ -13,7 +13,7 @@ import { Button, Input, Table, Tabs, type TableProps } from "antd";
 import { useState } from "react";
 import { Link } from "react-router";
 import { errorMessage, isForbidden } from "../api/http";
-import { useRulePacks } from "../api/queries";
+import { useRulePacks } from "../api/rulepack-queries";
 import { PageStatus } from "../components/page-status";
 import { ListPage } from "../components/page-patterns";
 import { StatusText } from "../components/status-text";

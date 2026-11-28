@@ -27,7 +27,8 @@ import {
   type KnowledgeTemplateFieldType,
 } from "../api/governed-knowledge";
 import { listTemplates } from "../api/endpoints";
-import { useRulePack, useRulePacks, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useRulePack, useRulePacks } from "../api/rulepack-queries";
 import type { RulePackSummary } from "../api/rulepacks";
 import { actorReadContextKey } from "../domain/actor-read-context";
 import {
