@@ -13,7 +13,6 @@ import type { InputRef, TableColumnsType } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { errorMessage } from "../api/http";
-import { paths } from "../api/paths";
 import {
   useCreateKnowledge,
   useKnowledge,
@@ -34,6 +33,8 @@ import { caseHref } from "../domain/review";
 import { compactTime, formatDateTime } from "../domain/time";
 import { caseOptionLabel } from "../domain/case-identity";
 import { businessSourceTypeLabel } from "../domain/business-labels";
+import { actorReadContextKey } from "../domain/actor-read-context";
+import { FrozenReportPreview, OriginalEvidencePreview } from "../features/workbench/previews";
 import {
   projectWorkbenchRecords,
   WORKBENCH_MODULES,
@@ -272,57 +273,6 @@ export function WorkbenchModulePage() {
   return <WorkbenchModule key={routeModule} module={routeModule} />;
 }
 
-function FrozenReportPreview({ caseId, reportId }: { caseId: string; reportId: string }) {
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{
-    status: "loading" | "ready" | "error";
-    html: string;
-    error: string;
-  }>({
-    status: "loading",
-    html: "",
-    error: "",
-  });
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: "loading", html: "", error: "" });
-    fetch(paths.report(caseId, reportId, "html"), {
-      credentials: "same-origin",
-      headers: { Accept: "text/html" },
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`报告正文请求失败（HTTP ${response.status}）`);
-        const html = await response.text();
-        if (!cancelled) setState({ status: "ready", html, error: "" });
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled)
-          setState({
-            status: "error",
-            html: "",
-            error: cause instanceof Error ? cause.message : "报告正文请求失败",
-          });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [caseId, reportId, attempt]);
-  if (state.status === "loading") return <p role="status">正在加载报告正文…</p>;
-  if (state.status === "error") {
-    return (
-      <div className="module-report-error" role="alert">
-        <span>{state.error}</span>
-        <Button type="primary" htmlType="button" onClick={() => setAttempt((value) => value + 1)}>
-          重试
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <iframe className="module-report-frame" title="报告正文预览" sandbox="" srcDoc={state.html} />
-  );
-}
-
 function TemplateFieldPreview({
   fields,
 }: {
@@ -344,84 +294,6 @@ function TemplateFieldPreview({
         ))}
       </ul>
     </section>
-  );
-}
-
-function OriginalEvidencePreview({
-  caseId,
-  documentId,
-  filename,
-  mediaType,
-}: {
-  caseId: string;
-  documentId: string;
-  filename: string;
-  mediaType: string;
-}) {
-  const [state, setState] = useState<{
-    status: "loading" | "ready" | "error" | "unsupported";
-    url: string;
-    error: string;
-  }>({
-    status: "loading",
-    url: "",
-    error: "",
-  });
-  const urlRef = useRef("");
-  useEffect(() => {
-    let cancelled = false;
-    urlRef.current = "";
-    const image = mediaType.startsWith("image/");
-    const pdf = mediaType === "application/pdf";
-    if (!image && !pdf) {
-      setState({ status: "unsupported", url: "", error: "" });
-      return () => {
-        cancelled = true;
-      };
-    }
-    setState({ status: "loading", url: "", error: "" });
-    fetch(paths.documentOriginal(caseId, documentId), {
-      credentials: "same-origin",
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`原件读取失败（HTTP ${response.status}）`);
-        const blob = await response.blob();
-        if (cancelled) return;
-        const url = URL.createObjectURL(blob);
-        urlRef.current = url;
-        setState({ status: "ready", url, error: "" });
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled)
-          setState({
-            status: "error",
-            url: "",
-            error: cause instanceof Error ? cause.message : "原件读取失败",
-          });
-      });
-    return () => {
-      cancelled = true;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    };
-  }, [caseId, documentId, mediaType]);
-  if (state.status === "loading") return <p role="status">正在加载原件预览…</p>;
-  if (state.status === "error")
-    return (
-      <p role="alert" className="module-evidence-error">
-        {state.error}
-      </p>
-    );
-  if (state.status === "unsupported")
-    return <p className="module-evidence-note">该文件格式不提供内嵌预览，请使用“读取原件”。</p>;
-  if (mediaType.startsWith("image/"))
-    return <img className="module-evidence-image" src={state.url} alt={filename} />;
-  return (
-    <iframe
-      className="module-evidence-frame"
-      title={`${filename}原件预览`}
-      src={state.url}
-      sandbox=""
-    />
   );
 }
 
@@ -447,27 +319,16 @@ function WorkbenchModule({ module }: { module: WorkbenchModuleKey }) {
     setSearchParams(next, { replace });
   }
   const session = useSession();
-  const actorScope = session.data
-    ? [
-        session.data.audience,
-        session.data.tenant_id,
-        session.data.org_id,
-        session.data.id,
-        session.data.role,
-        session.data.active_context?.context_version ?? "",
-      ].join("\u0000")
-    : "";
+  const actorScope = actorReadContextKey(session.data ?? null);
   const [period, setPeriod] = useState<WorkbenchPeriod>("week");
   const [statisticsExpanded, setStatisticsExpanded] = useState(false);
   const query = useWorkbench(module === "reports" ? period : "week", actorScope);
   const updateTask = useUpdateWorkbenchTask();
   const hasCachedModuleData = Boolean(session.data && query.data);
-  const moduleRevalidating = hasCachedModuleData && (session.isFetching || query.isFetching);
+  const moduleRevalidating =
+    hasCachedModuleData && (session.fetchStatus !== "idle" || query.fetchStatus !== "idle");
   const moduleRevalidationFailed =
-    hasCachedModuleData &&
-    !session.isFetching &&
-    !query.isFetching &&
-    (session.isError || query.isError);
+    hasCachedModuleData && !moduleRevalidating && (session.isError || query.isError);
   const taskCapabilitySnapshotFresh =
     session.isSuccess &&
     !session.isFetching &&
@@ -489,12 +350,16 @@ function WorkbenchModule({ module }: { module: WorkbenchModuleKey }) {
   const contextChanged = Boolean(selectionScope && actorScope && selectionScope !== actorScope);
   useEffect(() => {
     if (!actorScope || selectionScope === actorScope) return;
+    // Keep the previous scope until the router removes its record selection.
+    if (selectionScope && requestedRecord !== null) {
+      const next = new URLSearchParams(searchParams);
+      next.delete(recordParam);
+      next.delete("record");
+      setSearchParams(next, { replace: true });
+      return;
+    }
     setSelectionScope(actorScope);
     if (!selectionScope) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete(recordParam);
-    next.delete("record");
-    setSearchParams(next, { replace: true });
     triggerRef.current = null;
     focusRestore.current = false;
     setUpdatedTaskId("");
@@ -502,7 +367,15 @@ function WorkbenchModule({ module }: { module: WorkbenchModuleKey }) {
     setSearch("");
     setTab(WORKBENCH_MODULES[module].tabs[0]);
     setDetailTab(WORKBENCH_MODULES[module].details[0]);
-  }, [actorScope, selectionScope, module, recordParam, searchParams, setSearchParams]);
+  }, [
+    actorScope,
+    selectionScope,
+    module,
+    recordParam,
+    requestedRecord,
+    searchParams,
+    setSearchParams,
+  ]);
   const availableSnapshot = query.isError ? undefined : query.data;
   const projection = useMemo(
     () => projectWorkbenchRecords(module, availableSnapshot),
@@ -1051,10 +924,15 @@ function WorkbenchModule({ module }: { module: WorkbenchModuleKey }) {
                         <h3>{detailTab === "事件详情" ? "当前事项" : detailTab}</h3>
                       ) : null}
                       {module === "reports" && detailTab === "报告预览" && selected.caseId ? (
-                        <FrozenReportPreview caseId={selected.caseId} reportId={selected.id} />
+                        <FrozenReportPreview
+                          actorScope={actorScope}
+                          caseId={selected.caseId}
+                          reportId={selected.id}
+                        />
                       ) : null}
                       {module === "evidence" && detailTab === "原文预览" && selected.caseId ? (
                         <OriginalEvidencePreview
+                          actorScope={actorScope}
                           caseId={selected.caseId}
                           documentId={selected.id}
                           filename={selected.title}

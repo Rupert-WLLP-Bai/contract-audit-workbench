@@ -472,6 +472,7 @@ class WorkbenchService {
   snapshot = snapshot();
   responseSnapshot: unknown = undefined;
   actorId = "reviewer-1";
+  membershipId = "member-reviewer-1";
   requests: { key: string; body: unknown }[] = [];
   failures = new Map<string, { status: number; message: string }[]>();
   taskVersions = new Map<string, number>();
@@ -483,6 +484,7 @@ class WorkbenchService {
   sessionGate: ReturnType<typeof Promise.withResolvers<void>> | null = null;
   knowledgeResponses = new Map<string, unknown>();
   pendingKnowledge = new Map<string, Promise<Response>>();
+  pendingPreviews = new Map<string, Promise<Response>>();
 
   fail(key: string, status: number, message: string) {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { status, message }]);
@@ -533,7 +535,7 @@ class WorkbenchService {
           org_id: "org-alpha",
         },
         active_context: {
-          membership_id: "member-reviewer-1",
+          membership_id: this.membershipId,
           tenant_id: "tenant-public",
           tenant_name: "公开租户",
           org_id: "org-alpha",
@@ -571,6 +573,8 @@ class WorkbenchService {
         redaction_policy: "案件正文按授权脱敏",
         users: [],
       });
+    const preview = this.pendingPreviews.get(key);
+    if (preview) return preview;
     const parts = new URL(path, "http://workbench.test").pathname
       .split("/")
       .map(decodeURIComponent);
@@ -780,6 +784,7 @@ afterEach(() => {
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   setSessionIdentity(null);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -1789,7 +1794,9 @@ describe("workbench remediation and frozen artifacts", () => {
   });
 
   it("shows frozen report versions without exposing raw IDs or digests in the business view", async () => {
-    const { user } = open("reports");
+    const { service, user } = open("reports");
+    const reportRequest = "GET /api/cases/case%2Falpha/reports/report%2Ffrozen-2?format=html";
+    service.fail(reportRequest, 503, "报告暂时不可用");
     const rows = await list("报告");
     await openFirstRecord("报告");
     expect(within(rows.getByRole("table")).getAllByRole("button")).toHaveLength(3);
@@ -1799,8 +1806,13 @@ describe("workbench remediation and frozen artifacts", () => {
     expect(details().getByRole("heading", { name: "专线采购案件，审查报告 v2" })).toBeVisible();
     expectField("案件", "专线采购案件");
     expectField("报告版本", "2");
+    expect(await details().findByRole("alert")).toHaveTextContent("报告正文请求失败（HTTP 503）");
+    expect(details().queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    expect(service.requests.filter((request) => request.key === reportRequest)).toHaveLength(1);
+    await user.click(details().getByRole("button", { name: "重试" }));
     const reportFrame = await details().findByTitle("报告正文预览");
     expect(reportFrame).toHaveAttribute("sandbox", "");
+    expect(service.requests.filter((request) => request.key === reportRequest)).toHaveLength(2);
     await waitFor(() => expect(reportFrame.getAttribute("srcdoc")).toContain("冻结审查报告"));
     const frozen = details().getByRole("link", { name: "打开报告" });
     expect(frozen).toHaveAttribute(
@@ -1846,21 +1858,65 @@ describe("workbench remediation and frozen artifacts", () => {
     );
   });
 
+  it("cancels a report request when the selected frozen version changes", async () => {
+    const service = new WorkbenchService();
+    const reportPath = "/api/cases/case%2Falpha/reports/report%2Ffrozen-2?format=html";
+    const oldReport = Promise.withResolvers<Response>();
+    service.pendingPreviews.set(`GET ${reportPath}`, oldReport.promise);
+    const { user } = open("reports", service);
+    await openFirstRecord("报告");
+    expect(await details().findByText("正在加载报告正文…")).toBeVisible();
+    const init = vi.mocked(fetch).mock.calls.find(([input]) => input === reportPath)?.[1];
+    expect(new Headers(init?.headers).get("Accept")).toBe("text/html");
+
+    await selectRecord(user, /专线采购案件，审查报告 v1/);
+    expect((await details().findByTitle("报告正文预览")).getAttribute("srcdoc")).toContain(
+      "冻结审查报告",
+    );
+    expect(init?.signal?.aborted).toBe(true);
+
+    await act(async () => oldReport.resolve(new Response("<p>上一个版本的正文</p>")));
+    expect(details().getByTitle("报告正文预览").getAttribute("srcdoc")).not.toContain(
+      "上一个版本的正文",
+    );
+  });
+
+  it("clears the old preview selection when only the session membership changes", async () => {
+    const { client, router, service } = open("reports");
+    await openFirstRecord("报告");
+    expect(await details().findByTitle("报告正文预览")).toBeVisible();
+
+    service.sessionGate = Promise.withResolvers<void>();
+    const revalidation = client.invalidateQueries({ queryKey: queryKeys.session, exact: true });
+    expect(await screen.findByRole("heading", { name: "正在加载报告" })).toBeInTheDocument();
+    expect(screen.queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    service.membershipId = "different-membership";
+    service.sessionGate.resolve();
+    service.sessionGate = null;
+    await revalidation;
+
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await list("报告");
+    expect(screen.queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    expect(
+      service.requests.filter(
+        ({ key }) => key === "GET /api/workbench?period=week&task_capabilities=1",
+      ),
+    ).toHaveLength(2);
+    expect(service.requests.filter(({ key }) => key.includes("?format=html"))).toHaveLength(1);
+  });
+
   it("links evidence originals, parser identity and citations to actual document and run IDs", async () => {
-    Object.defineProperty(URL, "createObjectURL", {
-      configurable: true,
-      value: vi.fn(() => "blob:evidence"),
-    });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:evidence");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const { user } = open("evidence");
     const rows = await list("证据中心");
     await openFirstRecord("证据中心");
     expect(rows.getByRole("columnheader", { name: "状态" })).toBeVisible();
     expectField("文件名", "采购原件.pdf");
-    expect(await details().findByTitle("采购原件.pdf原件预览")).toHaveAttribute(
-      "src",
-      "blob:evidence",
-    );
+    const evidenceFrame = await details().findByTitle("采购原件.pdf原件预览");
+    expect(evidenceFrame).toHaveAttribute("src", "blob:evidence");
+    expect(evidenceFrame).toHaveAttribute("sandbox", "");
     expectDisplayField("已记录文件类型", "PDF 文档");
     await expectTechnicalField(user, "文件类型标识", "application/pdf");
     expectField("字节数", "2048");
@@ -1870,6 +1926,7 @@ describe("workbench remediation and frozen artifacts", () => {
     );
     expect(details().getByRole("link", { name: "读取原件" })).toHaveAttribute("target", "_blank");
     await category(user, "证据中心", "引用片段");
+    expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:evidence");
     expect(
       screen.getByText(/具体的审查和执行记录/, { selector: 'p[role="status"]' }),
     ).toBeVisible();

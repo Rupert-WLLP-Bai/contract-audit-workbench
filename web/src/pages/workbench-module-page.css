@@ -331,17 +331,6 @@
   }
 }
 
-.module-report-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--state-conflict);
-  border-radius: var(--radius-control);
-  color: var(--state-conflict);
-}
-
 .module-evidence-image,
 .module-evidence-frame {
   display: block;
@@ -356,7 +345,6 @@
   object-fit: contain;
 }
 
-.module-evidence-error,
 .module-evidence-note {
   margin: 0;
   color: var(--text-secondary);
