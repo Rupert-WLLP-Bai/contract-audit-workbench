@@ -15,7 +15,6 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { errorMessage, isForbidden } from "../api/http";
 import {
   getCompanyPolicySourceStatus,
-  getLegalKnowledgeForCase,
   getLegalSourceCaptureForCase,
   importLegalSource,
   searchAdminLegalKnowledge,
@@ -25,7 +24,7 @@ import {
   type LegalSourceCapture,
 } from "../api/legal-knowledge";
 import { useCases, useSession } from "../api/queries";
-import type { KnowledgeVersion } from "../api/governed-knowledge";
+import { getLegalKnowledgeForCase, type KnowledgeVersion } from "../api/governed-knowledge";
 import {
   clearPendingMutationKey,
   idempotencyActorScope,

@@ -29,6 +29,23 @@ export default defineConfig(
       "no-unused-vars": "off",
     },
   },
+  {
+    files: ["src/api/legal-knowledge.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(?:^|/)governed-knowledge(?:\\.[cm]?[jt]sx?)?$",
+              message:
+                "Governed versions may use legal metadata. Keep the dependency in that direction.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   reactHooks.configs.flat.recommended,
   {
     rules: {

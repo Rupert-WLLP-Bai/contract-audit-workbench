@@ -12,13 +12,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindTestIdempotency, clearTestSession, installTestSession } from "../test/session";
+import { getLegalKnowledgeForCase, parseLegalKnowledgeVersion } from "./governed-knowledge";
 import {
   getCompanyPolicySourceStatus,
-  getLegalKnowledgeForCase,
   getLegalSourceCaptureForCase,
   importLegalSource,
   parseCompanySourceStatusList,
-  parseLegalKnowledgeVersion,
   parseLegalSearchPage,
   parseLegalSourceCapture,
   searchAdminLegalKnowledge,
