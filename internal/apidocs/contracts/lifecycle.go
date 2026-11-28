@@ -1,10 +1,10 @@
 // File metadata (manifest mirror):
-// Purpose: 实现 `TenantProvisionOperation`, `TenantProvisionStepView`, `TenantProvisionOperationsView`, `TenantProvisionInput` 等具体接口与边界逻辑，供 internal/apidocs/contracts 的调用方使用。
+// Purpose: Preserves OpenAPI schema names for the shared Platform tenant-provisioning and operations DTOs.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 

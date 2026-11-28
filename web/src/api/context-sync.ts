@@ -1,10 +1,10 @@
 // File metadata (manifest mirror):
-// Purpose: 声明 `CHANNEL_NAME`, `STORAGE_SIGNAL_KEY`, `installContextInvalidation` 等 API 类型、解析器或请求函数，校验服务端响应并封装受控调用。
+// Purpose: Transports session-context invalidation between tabs with BroadcastChannel and a storage fallback, and disposes browser listeners.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 

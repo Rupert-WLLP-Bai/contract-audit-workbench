@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines shared Platform DTOs for tenant provisioning, operating projections, and monetary model budgets.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package administration owns shared inputs and read projections for tenant administration.
 package administration
 

@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Owns Web session mutations, confirmation, epoch-checked revalidation, and session recovery.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { broadcastContextInvalidation } from "../../api/context-sync";
 import { getSession, login, logout, switchContext } from "../../api/endpoints";
