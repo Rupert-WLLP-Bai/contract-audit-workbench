@@ -30,14 +30,14 @@ import { PageStatus } from "../components/page-status";
 import { ListPage, ObjectDetailPage } from "../components/page-patterns";
 import { StatusText } from "../components/status-text";
 import { errorMessage } from "../api/http";
+import { useSession } from "../api/queries";
 import {
   useCreateSubject,
   useSubject,
   useSubjectCaseLinks,
   useSubjectHistory,
   useSubjects,
-  useSession,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type { SubjectSummary } from "../api/types";
 import { businessStatusLabel, businessStatusTone, formatDateTime } from "../domain/review";
 import {

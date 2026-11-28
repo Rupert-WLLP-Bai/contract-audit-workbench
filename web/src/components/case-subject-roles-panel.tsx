@@ -17,13 +17,13 @@ import {
   idempotencyActorScope,
   pendingMutationKey,
 } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useBindExistingSubject,
   useCaseSubjects,
   useCreateCaseRole,
-  useSession,
   useSubjects,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type { CaseRoleCreateInput, SubjectRole, SubjectSummary } from "../api/types";
 import {
   subjectBindingStateLabel,

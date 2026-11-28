@@ -20,12 +20,11 @@ import {
   getSubjectCaseLinks,
   getSubjectSourceSnapshot,
   listSubjectSourceSnapshots,
-  getMaterialParsedTextPage,
-  listMaterialParsedDocuments,
   listSubjects,
   proposeSubjectChange,
   verifySubjectAgainstSourceSnapshot,
-} from "./endpoints";
+} from "./subjects";
+import { getMaterialParsedTextPage, listMaterialParsedDocuments } from "./endpoints";
 import type { SubjectChangeProposalInput } from "./types";
 import { bindTestIdempotency, clearTestSession, installTestSession } from "../test/session";
 

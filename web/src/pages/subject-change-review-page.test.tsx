@@ -25,10 +25,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api/queries", () => ({
+  useSession: mocks.useSession,
+}));
+vi.mock("../api/subject-queries", () => ({
   useCaseSubjectChange: mocks.useCaseSubjectChange,
   useCaseSubjectChangeImpact: mocks.useCaseSubjectChangeImpact,
   useDecideSubjectChange: mocks.useDecideSubjectChange,
-  useSession: mocks.useSession,
 }));
 
 vi.mock("../api/idempotency", () => ({

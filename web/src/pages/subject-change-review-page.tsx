@@ -17,12 +17,12 @@ import {
   idempotencyActorScope,
   pendingMutationKey,
 } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useCaseSubjectChange,
   useCaseSubjectChangeImpact,
   useDecideSubjectChange,
-  useSession,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type {
   Actor,
   CaseRoleBindingProjection,

@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
+}));
+vi.mock("../api/subject-queries", () => ({
   useCreateSubjectSourceSnapshot: mocks.useCreateSubjectSourceSnapshot,
   useVerifySubjectAgainstSourceSnapshot: mocks.useVerifySubjectAgainstSourceSnapshot,
   useSubjectSourceSnapshot: mocks.useSubjectSourceSnapshot,

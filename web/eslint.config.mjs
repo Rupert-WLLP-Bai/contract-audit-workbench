@@ -35,6 +35,12 @@ export default defineConfig(
       "no-restricted-imports": [
         "error",
         {
+          paths: [
+            {
+              name: "./subject-queries",
+              message: "Import Subject hooks directly from their domain module in consumers.",
+            },
+          ],
           patterns: [
             {
               regex:

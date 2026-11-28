@@ -44,9 +44,11 @@ vi.mock("../api/legal-applicability", async (importOriginal) => {
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
   useCaseDetail: mocks.useCaseDetail,
-  useCaseSubjects: mocks.useCaseSubjects,
   useMaterialParsedDocuments: mocks.useMaterialParsedDocuments,
   useMaterialParsedTextPage: mocks.useMaterialParsedTextPage,
+}));
+vi.mock("../api/subject-queries", () => ({
+  useCaseSubjects: mocks.useCaseSubjects,
 }));
 vi.mock("../api/idempotency", () => ({
   idempotencyActorScope: () => ({

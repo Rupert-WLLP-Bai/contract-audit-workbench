@@ -44,33 +44,35 @@ vi.mock("../api/queries", async () => {
         () => mocks.actor,
       ),
     }),
-    useCreateSubject: () => ({ isPending: false, mutateAsync: mocks.create }),
-    useSubjects: (query: string, cursor: string | null) => {
-      mocks.calls.push([query, cursor]);
-      const second = cursor === "next";
-      return {
-        isLoading: false,
-        isFetching: false,
-        isError: false,
-        data: {
-          items: [
-            {
-              subject_id: second ? "b" : "a",
-              display_name: second ? "已核验主体" : "待核验主体",
-              legal_name: null,
-              aliases: [],
-              identifiers: [],
-              verification_state: second ? "verified" : "pending_verification",
-              verification_scope: "ordinary",
-              created_at: "2026-11-20T00:00:00Z",
-            },
-          ],
-          next_cursor: second ? null : "next",
-        },
-      };
-    },
   };
 });
+vi.mock("../api/subject-queries", () => ({
+  useCreateSubject: () => ({ isPending: false, mutateAsync: mocks.create }),
+  useSubjects: (query: string, cursor: string | null) => {
+    mocks.calls.push([query, cursor]);
+    const second = cursor === "next";
+    return {
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      data: {
+        items: [
+          {
+            subject_id: second ? "b" : "a",
+            display_name: second ? "已核验主体" : "待核验主体",
+            legal_name: null,
+            aliases: [],
+            identifiers: [],
+            verification_state: second ? "verified" : "pending_verification",
+            verification_scope: "ordinary",
+            created_at: "2026-11-20T00:00:00Z",
+          },
+        ],
+        next_cursor: second ? null : "next",
+      },
+    };
+  },
+}));
 
 describe("subject list", () => {
   it("filters only this page and preserves server pagination", async () => {

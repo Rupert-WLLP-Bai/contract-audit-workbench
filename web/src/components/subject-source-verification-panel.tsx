@@ -17,14 +17,14 @@ import {
   idempotencyActorScope,
   pendingMutationKey,
 } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useCreateSubjectSourceSnapshot,
-  useSession,
   useSubjectSourceDirectory,
   useSubjectSourceSnapshot,
   useSubjectSourceSnapshots,
   useVerifySubjectAgainstSourceSnapshot,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type { CaseRoleBindingProjection, SubjectSourceVerificationResult } from "../api/types";
 import { formatDateTime } from "../domain/review";
 

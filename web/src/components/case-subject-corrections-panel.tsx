@@ -19,15 +19,17 @@ import {
 } from "../api/idempotency";
 import {
   useCaseDetail,
-  useCaseSubjectChanges,
-  useCaseSubjects,
   useMaterialParsedDocuments,
   useMaterialParsedTextPage,
-  useProposeSubjectChange,
   useSession,
+} from "../api/queries";
+import {
+  useCaseSubjectChanges,
+  useCaseSubjects,
+  useProposeSubjectChange,
   useSubject,
   useSubjects,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type {
   CaseRoleBindingProjection,
   MaterialParsedTextPage,

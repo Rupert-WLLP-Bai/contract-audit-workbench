@@ -32,10 +32,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
   useCaseDetail: mocks.useCaseDetail,
-  useCaseSubjectChanges: mocks.useCaseSubjectChanges,
-  useCaseSubjects: mocks.useCaseSubjects,
   useMaterialParsedDocuments: mocks.useMaterialParsedDocuments,
   useMaterialParsedTextPage: mocks.useMaterialParsedTextPage,
+}));
+vi.mock("../api/subject-queries", () => ({
+  useCaseSubjectChanges: mocks.useCaseSubjectChanges,
+  useCaseSubjects: mocks.useCaseSubjects,
   useSubjects: mocks.useSubjects,
   useSubject: mocks.useSubject,
   useProposeSubjectChange: mocks.useProposeSubjectChange,

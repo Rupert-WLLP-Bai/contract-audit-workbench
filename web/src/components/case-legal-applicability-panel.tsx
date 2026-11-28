@@ -32,11 +32,11 @@ import {
 } from "../api/legal-applicability";
 import {
   useCaseDetail,
-  useCaseSubjects,
   useMaterialParsedDocuments,
   useMaterialParsedTextPage,
   useSession,
 } from "../api/queries";
+import { useCaseSubjects } from "../api/subject-queries";
 import type { CaseRoleBindingProjection, MaterialAnchorBasisInput } from "../api/types";
 import { materialAnchorVersionOptions, runeSpanFromUTF16 } from "../domain/material-anchor";
 import { legalApplicabilityControlledValues } from "../domain/legal-applicability";
