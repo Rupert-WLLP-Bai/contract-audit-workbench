@@ -999,31 +999,46 @@ def build_candidate_manifest(
     return candidate
 
 
-def _refresh_existing_record(repo, subject, path, change, previous, record, policy):
+def _refresh_record(repo, subject, path, change, previous, record, policy):
     rule = policy.classify(path)
     validate_record(path, record, policy)
     kind, style, _ = _native(rule, path)
     if "160000" in (change.old_mode, change.new_mode):
         raise ManifestError(f"{path}: gitlink changes require manual metadata review")
-    before_bytes = repo.blob(change.old_oid)
     after_bytes = repo.blob(change.new_oid)
-    before = TreeEntry(path, change.old_path, change.old_mode, "blob", change.old_oid, before_bytes)
     after = TreeEntry(path, change.new_path, change.new_mode, "blob", change.new_oid, after_bytes)
-    revision = revision_for_window(
-        previous["revision"],
-        before,
-        after,
-        style=style or STYLES["slash"],
-        handling=rule["handling"],
-        file_kind=kind or "go",
-    )
-    if _same_normalized_body(before, after, rule, path):
-        updated = previous["updated"]
-    else:
+    if previous is None:
         provenance = repo.path_provenance(
             path, subject=subject, style=style, handling=rule["handling"], file_kind=kind
         )
+        revision = new_path_revision()
+        if record["created"] != provenance.created.__dict__ or record["revision"] != revision:
+            raise ManifestError(f"{path}: added path needs a reviewed introduction and r1")
         updated = provenance.updated.__dict__
+    else:
+        before = TreeEntry(
+            path,
+            change.old_path,
+            change.old_mode,
+            "blob",
+            change.old_oid,
+            repo.blob(change.old_oid),
+        )
+        revision = revision_for_window(
+            previous["revision"],
+            before,
+            after,
+            style=style or STYLES["slash"],
+            handling=rule["handling"],
+            file_kind=kind or "go",
+        )
+        if _same_normalized_body(before, after, rule, path):
+            updated = previous["updated"]
+        else:
+            provenance = repo.path_provenance(
+                path, subject=subject, style=style, handling=rule["handling"], file_kind=kind
+            )
+            updated = provenance.updated.__dict__
 
     if style is None:
         record.update(updated=updated, revision=revision)
@@ -1176,13 +1191,12 @@ def refresh_metadata(repo: Path, base: str, subject: str, *, apply: bool = False
             if old_name in files:
                 raise ManifestError(f"{name}: migrate the reviewed rename record first")
             continue
-        if change.status == "A":
-            validate_record(name, files[name], policy)
-            continue
-        if change.status not in {"M", "T"} or name not in previous["files"]:
+        if change.status not in {"A", "M", "T"} or (
+            change.status != "A" and name not in previous["files"]
+        ):
             raise ManifestError(f"{name}: unsupported provenance change {change.status}")
-        entry, rendered = _refresh_existing_record(
-            git, subject_sha, name, change, previous["files"][name], files[name], policy
+        entry, rendered = _refresh_record(
+            git, subject_sha, name, change, previous["files"].get(name), files[name], policy
         )
         if rendered != entry.content:
             replacements[name] = entry, rendered

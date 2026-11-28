@@ -852,6 +852,45 @@ class MetadataRefreshTests(unittest.TestCase):
         self.assertIn(new_path, str(rejected.exception))
         self.assertEqual(self.git("status", "--porcelain"), b"")
 
+    def test_refresh_updates_a_reviewed_addition_edited_again_before_merge(self):
+        path = "scripts/reviewed addition.py"
+        source = self.repo / path
+        body = b"print('initial addition')\n"
+        source.write_bytes(body)
+        introduced = self.commit("Introduce the added source", "2025-02-05")
+        provenance = GitRepo(self.repo).path_provenance(path, subject=introduced)
+        manifest_path = self.repo / self.MANIFEST
+        manifest = mt.load_json(manifest_path)
+        record = deepcopy(manifest["files"][self.SOURCE])
+        record.update(
+            created=provenance.created.__dict__, updated=provenance.updated.__dict__, revision="r1"
+        )
+        manifest["files"][path] = record
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        source.write_bytes(
+            insert_header(
+                body,
+                record,
+                style=STYLES["hash"],
+                handling="header-and-manifest",
+                file_kind="python",
+                mode="100644",
+            )
+        )
+        self.commit("Record reviewed attribution", "2025-02-06")
+        edited = source.read_bytes().replace(b"'initial addition'", b"'edited addition'")
+        source.write_bytes(edited)
+        subject = self.commit("Edit the published candidate addition", "2025-02-07")
+
+        mt.refresh_metadata(self.repo, self.base, subject, apply=True)
+        refreshed = mt.load_json(manifest_path)["files"][path]
+        self.assertEqual(refreshed["created"], record["created"])
+        self.assertEqual(refreshed["updated"]["source"]["commit"], subject)
+        self.assertEqual(refreshed["revision"], "r1")
+        self.assertEqual(
+            source.read_bytes(), edited.replace(b"Updated: 2025-02-05", b"Updated: 2025-02-07")
+        )
+
     def test_refresh_is_idempotent_after_committing_the_patch(self):
         mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
         refreshed = self.commit("Apply metadata refresh", "2025-02-05")
