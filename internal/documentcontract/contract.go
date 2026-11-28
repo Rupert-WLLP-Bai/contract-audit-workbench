@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines the Document service preparation and intake contracts, immutable original-file proof, and upload receipt.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package documentcontract defines the values exchanged with the Document service.
 package documentcontract
 

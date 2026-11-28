@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines durable review notification records and the fenced lease contracts for review and CLM outbox relays.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package outbox owns the notification and lease contracts for durable outboxes.
 package outbox
 
