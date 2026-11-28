@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-14
-# Revision: r7
+# Updated: 2026-11-28
+# Revision: r8
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -1243,7 +1243,7 @@ def _database_targets(changes: Iterable[Change]) -> tuple[DatabaseTarget, ...]:
     )
 
 
-def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
+def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool = True) -> Plan:
     changes = tuple(changes)
     plan = Plan(changes)
     go_source_packages: set[str] = set()
@@ -1334,7 +1334,11 @@ def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
         plan.reasons.add("wire-typescript-consumers")
     if "scripts/test_ci_workflows.py" in plan.python_tests:
         plan.workflow = True
-    plan.database_tests = _database_targets(changes)
+    database_targets = _database_targets(changes)
+    if include_database:
+        plan.database_tests = database_targets
+    elif database_targets:
+        plan.reasons.add("database-deferred")
     plan.database = bool(plan.database_tests)
     if plan.database:
         # Database fixed-point checks execute through `go test`, so a migration
@@ -1408,7 +1412,20 @@ def _build_checks(
                 timeout=120,
             )
         )
-    if plan.architecture:
+    external_architecture = os.environ.get(
+        "CAW_ARCHITECTURE_EXTERNAL_GUARD"
+    ) == "1" and os.environ.get("CAW_TRUSTED_GATE_RUNNER")
+    if plan.architecture and external_architecture:
+        checks.append(
+            FastCheck(
+                "architecture-dependencies",
+                cwd=root,
+                kind="not-run",
+                required=False,
+                note="delegated to the workflow's independent fixed-BASE architecture guard",
+            )
+        )
+    elif plan.architecture:
         _ensure_outside_repo(root, out)
         checks.append(
             FastCheck(
@@ -2130,7 +2147,18 @@ def _new_report(base: str, merge_base: str, plan: Plan) -> dict:
         "merge_base": merge_base,
         "plan": plan.payload(),
         "checks": [],
-        "deferred_checks": _deferred_checks(),
+        "deferred_checks": _deferred_checks()
+        + (
+            [
+                {
+                    "name": "database-fixed-point",
+                    "status": "NOT_RUN",
+                    "reason": "run the full quality workflow or enable CAW_FAST_DATABASE=1",
+                }
+            ]
+            if "database-deferred" in plan.reasons
+            else []
+        ),
         "passed": False,
     }
 
@@ -2301,7 +2329,9 @@ def main(argv: list[str] | None = None) -> int:
         changes, merge_base = collect_changes(root, base)
         metadata_base = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}").decode().strip()
         metadata_subject = _git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
-        plan = build_plan(root, changes)
+        plan = build_plan(
+            root, changes, include_database=os.environ.get("CAW_FAST_DATABASE") == "1"
+        )
         if args.github_output:
             _write_github_output(args.github_output, plan)
         if args.plan:

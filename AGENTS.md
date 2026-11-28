@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-10-25 -->
-<!-- Updated: 2026-11-20 -->
-<!-- Revision: r5 -->
+<!-- Updated: 2026-11-28 -->
+<!-- Revision: r6 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -38,7 +38,7 @@
 
 ## 迭代与 Issue
 
-优先交付已授权目标的最小完整闭环。先复用仓库已有能力和成熟框架；发现优化机会时，只有它阻塞本轮收口才纳入实现。
+优先交付已授权目标的最小完整闭环。前端优先复用 Ant Design、现有语义 token、页面模式与 TanStack Query。后端优先复用 Go `net/http`、已有请求处理入口及所属领域模块；对照[领域边界](docs/architecture/domain-boundaries.md)定位权威实现。
 
 开放 Issue 只表示本轮承诺完成的工作。每轮对应一个以下一个产品版本命名的 Milestone（如 `v0.1.2`），收口时发布同名版本。三类信息分开存放：
 
@@ -84,19 +84,11 @@ Valkey、Temporal、Kafka、独立搜索引擎、服务网格和微前端不进�
 
 ## 检查节奏
 
-当前优先验收单机关键业务闭环：登录与授权、合同/案件建档、材料解析、冻结审查与引用、人工处理、整改、报告，以及合同审批、履约和付款资格。先完成本批实现，再复用现有确定性旅程及必要定点检查；明确区分确定性夹具、真实模型和实际部署证据。多节点、分布式故障、扩缩容及 K3D 暂缓，记在待办池，不作为单机功能合并前置。
-
-- PR 到 `main` 只跑 `pr-fast-gate`：`make check-fast` 从 `BASE_REF`（默认 `origin/main`，PR 使用实际目标分支 SHA，也可用 `CAW_FAST_BASE`）的 merge-base 开始，连同本地未提交和新增文件计算差异，正确处理删除、重命名和带空格路径；只跑受影响范围的 Python、Go、web 检查，失败返回非零。
-- 快速 Go 只做格式、编译和受影响无数据库包单测，不跑 `go vet`。`--plan` 的 `go`/`web`/`python`/`database`/`poppler`/`legal_assets` 决定条件准备；只有 `database=true` 才启动 PostgreSQL 18，并用 `scripts/provision_test_db.sh` 做鉴权、迁移、冻结证据等敏感路径定点检查；Poppler 和法律资产各按对应输出准备。快速路径不跑浏览器。
-- 完整五阶段（static、go、web、coverage、browser）只由 `quality.yml` 的 `workflow_dispatch` 手动入口执行；入口固定目标 SHA，所有阶段都是 `success` 才算 PASS，`skipped`、`cancelled` 或未运行的阶段不能冒充完整 PASS。每轮收口必须在最终提交上派发一次。
-- 普通 `main` 推送不自动运行全量；版本发布必须使用收口时派发的完整入口结果，保留覆盖率阈值、数据库和浏览器验收。
-- 先完成本批连贯实现，再执行一次最小必要验证；CI 已覆盖相同源码与范围时复用该结果，只有源码、配置变化或新的失败依据才复验受影响范围。普通文档和可逆机械调整不新增镜像测试。
-- 失败只修复并复验相关检查；其他已通过范围不重跑。没有运行的检查写 `NOT_RUN`，被外部条件阻断写 `BLOCKED`。
-- 每个 PR 只做受影响的局部检查；完整 race、coverage 和全浏览器在每轮收口执行；真实模型/OCR 与恢复矩阵属于发布级检查。已执行证据保留原始来源，不能拼接成未实际执行的完整 PASS。
+日常迭代用 `make check-fast` 查看和执行本批受影响的检查。先用 `python3 scripts/check_fast.py --plan` 确认范围。日常 PR 必需检查为 `pr-fast-gate`，以实际目标分支为基线。定点数据库验证可显式启用 `CAW_FAST_DATABASE=1`。浏览器、覆盖率、真实模型/OCR 与恢复演练按发布或明确的验证目标运行。固定 SHA 的完整五阶段与版本收口规则见上文，命令和证据格式见[检查与验收](docs/engineering/verification.md)。
 
 ## 协作与结论
 
-主协调者唯一管理分支、暂存和提交，并整合最终结果。用户明确授权时，可在共享主检出中按文件所有权并行；每个写入者只修改分配的文件。公共核心、数据库结构、授权、依赖和 CI 必须串行修改。无需默认创建 worktree。
+主协调者管理 Git worktree、分支和提交。并行任务开工前明确目标、基线、可写路径、依赖及局部验收。互不重叠的切片可同时实施，默认使用隔离 worktree。公共接口、授权、数据库结构、依赖锁、CI 与本文件每批由一名指定写入者负责。实施和交接流程见[贡献与协作](docs/engineering/contributing.md#agent-并行)。
 
 `main` 是唯一长期主线。从最新 `main` 创建 `fix/<issue>-<slug>`、`feat/<issue>-<slug>` 或 `refactor/<issue>-<slug>`。按共同目标、依赖和可回退范围组织批次，不设 Issue 数量或必须同域的硬上限；已有耦合改动可以同批收口，独立工作保持较小提交。直接向 `main` 提 PR，用 `Closes` 逐项列出本批确实完成的 Issue；达到快速门槛后 Squash merge 并删除分支。单项失败只修复受影响部分，不整批重做。
 

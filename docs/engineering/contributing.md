@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-11-01 -->
-<!-- Updated: 2026-11-20 -->
-<!-- Revision: r7 -->
+<!-- Updated: 2026-11-28 -->
+<!-- Revision: r8 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -16,7 +16,21 @@
 
 新业务入口使用相应领域模块。`internal/store` 现有接口渐进迁移；新增业务逻辑须先提交 ADR，写清数据归属、事务和授权边界及迁移路径。缺陷修复和迁移适配按原语义处理。结构重构使用 `refactor/` 分支，批次与流程例外遵循 `AGENTS.md`；机器检查按架构守卫的渐进范围执行。
 
-根 Agent 是唯一分支和提交操作人，负责刷新基线、切分支、整理提交并整合最终结果。共享主检出可并行处理，但每个写入者必须先收到明确且互不重叠的文件所有权；写入者不切分支、不提交。共享核心、schema、授权、公共接口、依赖锁、CI/workflow 与 AGENTS 由单一写入者串行维护。
+## Agent 并行
+
+协调者先核对开放 Issue、待办池和在途分支，固定共同基线。明确授权的独立迭代可以先在本地短分支实施。每个任务只填五项：
+
+| 项目 | 内容 |
+| --- | --- |
+| 目标 | 一个可观察、可验收的结果，以及关联 Issue 或授权来源 |
+| 基线 | 起点 SHA 与隔离 worktree 路径 |
+| 可写范围 | 明确目录或文件。公共入口、依赖锁、CI 和迁移由协调者指定唯一写入者 |
+| 依赖 | 需要先确定的接口或前置任务。其他任务可并行推进 |
+| 局部验收 | 对应模块的最快检查及保留的业务契约 |
+
+- Agent 开始前确认可写范围，遇到外部文件需要配合时通知协调者。独立的前端、Go 和 CI 工作可在同一批推进；跨层公共契约先由负责人定稿。
+- 先定位领域权威和已有实现。页面结构、状态和表单优先查 `web/src/components/`、Ant Design 与设计 token；浏览器远程状态交给 TanStack Query。HTTP 处理优先在 `internal/httpapi/command.go` 找现有请求处理入口，业务编排归对应领域。
+- 交接需附变更路径、实际验证和待决项。协调者核对交叉 diff，按可回退范围独立提交。多人复审使用同一 SHA。
 
 ## 检查与证据
 
@@ -71,7 +85,7 @@ PR 快速门禁只把本次变更且仍存在的源文件交给对应 lint/forma
 
 ### 日常操作
 
-1. 开工先看本轮剩余工作，只做本轮 Issue：
+1. 开工先看本轮剩余工作和负责人明确授权的范围：
 
    ```bash
    gh api repos/Rupert-WLLP-Bai/contract-audit-workbench/milestones --jq '.[] | select(.state=="open") | .title'

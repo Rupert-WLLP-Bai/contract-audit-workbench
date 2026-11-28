@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-11-01 -->
-<!-- Updated: 2026-11-20 -->
-<!-- Revision: r6 -->
+<!-- Updated: 2026-11-28 -->
+<!-- Revision: r7 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -21,13 +21,13 @@ BASE_REF=<base-sha> make check-fast
 python3 scripts/check_fast.py --base <base-sha> --plan --github-output "$GITHUB_OUTPUT"
 ```
 
-`make check-fast` 委托 `scripts/check_fast.py`，从 PR 实际目标基线的 merge-base 计算包含已修改、新增、删除、重命名路径的差异，只运行受影响范围。`--plan` 报告 Go、web、Python、database、Poppler 和 legal-assets 准备需求。快速 Go 检查做格式、编译和受影响无数据库包测试，不跑 `go vet`；快速路径不跑浏览器。只有计划需要数据库时才准备 PostgreSQL 18 和隔离测试角色。
+`make check-fast` 委托 `scripts/check_fast.py`，从 PR 实际目标基线的 merge-base 计算包含已修改、新增、删除、重命名路径的差异，只运行受影响范围。`--plan` 报告 Go、web、Python、database、Poppler 和 legal-assets 准备需求。快速 Go 检查做格式、编译和受影响无数据库包测试，不跑 `go vet`；快速路径不跑浏览器。日常 PR 与本地快速检查将定点数据库测试记录为 `NOT_RUN`。需要专项验证时，准备隔离 PostgreSQL 18 后运行 `CAW_FAST_DATABASE=1 make check-fast`。
 
-Web 与 Python 的快速 lint/format 只接收本次变更且仍存在的源文件；删除文件不会传入 CLI，重命名只检查新路径。配置或依赖变化不扩大为全仓文件扫描。`--plan` 中的 `web_eslint_files`、`web_prettier_files` 和 `python_ruff_files` 展示实际 lint/format 文件，`web_prettier_ignore_config` 与 `python_ruff_config` 标记配置解析探针。单独修改 Ruff 配置或版本时，快速路径调用 `ruff check --show-settings scripts/check_fast.py` 解析配置，不对无关 Python 文件 lint/format；`.prettierignore` 单独变化时调用 Prettier `--file-info` 解析忽略配置。ESLint 与 Prettier 可解析的配置文件本身仍按变更文件进入对应 CLI。全仓 lint/format 只由完整 quality 的 static 阶段执行。CI 只在计划需要 Python 工具时安装 Ruff；OpenAPI 漂移检查需要 Go、Bun、Node 与冻结的 Web 依赖，因此 Go-only 计划也会先安装这些工具后再执行生成检查。
+Web 与 Python 的快速 lint/format 只接收本次变更且仍存在的源文件；删除文件不会传入 CLI，重命名只检查新路径。配置或依赖变化不扩大为全仓文件扫描。`--plan` 中的 `web_eslint_files`、`web_prettier_files` 和 `python_ruff_files` 展示实际 lint/format 文件，`web_prettier_ignore_config` 与 `python_ruff_config` 标记配置解析探针。单独修改 Ruff 配置或版本时，快速路径调用 `ruff check --show-settings scripts/check_fast.py` 解析配置，不对无关 Python 文件 lint/format；`.prettierignore` 单独变化时调用 Prettier `--file-info` 解析忽略配置。ESLint 与 Prettier 可解析的配置文件本身仍按变更文件进入对应 CLI。全仓 lint/format 只由完整 quality 的 static 阶段执行。CI 只在计划需要 Python 工具时安装 Ruff。
 
 当前未启用 React Compiler。ESLint 保留官方 recommended 配置，`rules-of-hooks` 等规则维持原强度；`refs` 与 `set-state-in-effect` 两类 Compiler 兼容诊断先以 warning 完整报告，按 [React 官方的渐进处理建议](https://react.dev/reference/eslint-plugin-react-hooks)逐步改进已有页面。warning 不表示问题已修复，也不替代角色切换、异步结果隔离或浏览器验收；现有 UI 验收继续跟踪这些诊断。
 
-OpenAPI 更新先改 Go 契约，再运行 `make generate-openapi` 生成前端类型。`make check-openapi-generated` 是只读漂移检查，运行前需要已安装 `web/bun.lock` 对应依赖；PR 中 Go-only 变更也会准备 Bun、Node 与 Web 锁定依赖后再执行它。Python 兼容入口只转发，不再实现 schema 到 TypeScript 的转换。
+OpenAPI 更新先改 Go 契约，再运行 `make generate-openapi` 生成前端类型。`make check-openapi-generated` 是只读漂移检查，运行前需要已安装 `web/bun.lock` 对应依赖；PR 的 Go 计划执行 `make check-openapi-schema`。OpenAPI 文档、wire 产物、生成器或 Web 依赖声明变化时，再执行 `make check-openapi-wire`。CI 由目标分支的固定检查器执行架构检查。新版快门禁进入目标分支后，工作流内只执行一次架构检查，且定点数据库检查默认延后。Python 兼容入口只转发，不再实现 schema 到 TypeScript 的转换。
 
 ## 定点/本地测试
 
@@ -45,7 +45,7 @@ bun run test
 bun run build
 ```
 
-需要数据库的集成检查使用隔离 `TEST_DATABASE_URL`；`MIGRATOR_DATABASE_URL` 指向同一测试库的迁移角色，`MODEL_DATABASE_URL` 指向独立非特权角色。专用角色不得是超级用户、表所有者或拥有 `BYPASSRLS`。快速检查仅在计划要求 `database=true` 时准备隔离 PostgreSQL 18。
+需要数据库的集成检查使用隔离 `TEST_DATABASE_URL`；`MIGRATOR_DATABASE_URL` 指向同一测试库的迁移角色，`MODEL_DATABASE_URL` 指向独立非特权角色。专用角色不得是超级用户、表所有者或拥有 `BYPASSRLS`。快速检查先显式启用数据库验证，再依 `database=true` 的计划准备隔离 PostgreSQL 18。
 
 
 需要固定法律来源测试资产时，先在仓外准备：

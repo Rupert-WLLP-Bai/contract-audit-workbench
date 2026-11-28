@@ -3,12 +3,12 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-25
-# Updated: 2026-11-12
-# Revision: r3
+# Updated: 2026-11-28
+# Revision: r4
 # Copyright: See LICENSE
 # End file metadata.
 
-.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated
+.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated check-openapi-schema check-openapi-wire
 PYTHON ?= python3
 GO ?= go
 BUN ?= bun
@@ -101,8 +101,12 @@ generate-openapi:
 	$(GO) generate ./internal/apidocs
 	BUN="$(BUN)" $(PYTHON) scripts/generate_openapi_types.py
 
-check-openapi-generated:
+check-openapi-generated: check-openapi-schema check-openapi-wire
+
+check-openapi-schema:
 	$(GO) run ./cmd/openapi-gen --check
+
+check-openapi-wire:
 	BUN="$(BUN)" $(PYTHON) scripts/generate_openapi_types.py --check
 
 web-client:

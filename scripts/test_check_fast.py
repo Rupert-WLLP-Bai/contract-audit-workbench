@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-14
-# Revision: r7
+# Updated: 2026-11-28
+# Revision: r8
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -59,6 +59,8 @@ def script_env(**overrides):
     env = dict(os.environ)
     for name in (
         "CAW_FAST_BASE",
+        "CAW_FAST_DATABASE",
+        "CAW_ARCHITECTURE_EXTERNAL_GUARD",
         "CAW_FAST_OUT",
         "CAW_DELIVERY_DIR",
         "CAW_METADATA_EXTERNAL_GUARD",
@@ -1379,12 +1381,29 @@ class CliBoundaryTests(unittest.TestCase):
         )
         path.chmod(0o755)
 
+    def test_database_check_is_opt_in_for_the_same_change(self):
+        write(self.root, "internal/store/session_lifecycle.go", "package store\n")
+        arguments = ("--root", str(self.root), "--base", self.base, "--plan")
+
+        default = run_script(*arguments, env=script_env())
+        self.assertEqual(default.returncode, 0, default.stderr)
+        plan = json.loads(default.stdout)
+        self.assertTrue(plan["go"])
+        self.assertFalse(plan["database"])
+        self.assertIn("database-deferred", plan["reasons"])
+
+        opted_in = run_script(*arguments, env=script_env(CAW_FAST_DATABASE="1"))
+        self.assertEqual(opted_in.returncode, 0, opted_in.stderr)
+        self.assertTrue(json.loads(opted_in.stdout)["database"])
+
     def test_missing_database_environment_blocks_before_checks(self):
         write(self.root, "internal/store/session_lifecycle.go", "package store\n")
         binaries, marker = self.fake_binaries()
         out = Path(self.temporary.name) / "fast-out"
         env = script_env(
-            PATH=str(binaries) + os.pathsep + os.environ["PATH"], FAKE_MARKER=str(marker)
+            PATH=str(binaries) + os.pathsep + os.environ["PATH"],
+            FAKE_MARKER=str(marker),
+            CAW_FAST_DATABASE="1",
         )
         result = run_script(
             "--root", str(self.root), "--base", self.base, "--out", str(out), env=env
