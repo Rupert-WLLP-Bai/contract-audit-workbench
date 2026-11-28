@@ -471,12 +471,54 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
             with self.subTest(path=path):
                 self.assertTrue(self.plan(check_fast.Change("M", path)).architecture)
 
+    def test_openapi_checks_follow_the_same_plan_as_tool_setup(self):
+        for change, expected in (
+            (check_fast.Change("M", "internal/httpapi/server.go"), (True, False, False)),
+            (
+                check_fast.Change("M", "scripts/architecture/architecture.json"),
+                (False, False, False),
+            ),
+            (check_fast.Change("D", "internal/apidocs/openapi.json"), (True, True, True)),
+            (
+                check_fast.Change(
+                    "R", "web/src/api/wire moved.ts", "web/src/api/wire.generated.ts"
+                ),
+                (False, True, True),
+            ),
+            (check_fast.Change("M", "web/scripts/generate-openapi-types.ts"), (False, True, True)),
+            (check_fast.Change("M", "web/bun.lock"), (False, True, True)),
+            (check_fast.Change("M", "web/src/app.tsx"), (False, False, True)),
+            (check_fast.Change("M", "docs/engineering/verification.md"), (False, False, False)),
+        ):
+            with self.subTest(change=change):
+                plan = self.plan(change)
+                self.assertEqual(
+                    (plan.openapi_schema, plan.openapi_wire, plan.web_dependencies), expected
+                )
+                with (
+                    patch.object(check_fast, "_resolve_binary", side_effect=lambda name: name),
+                    patch.object(check_fast, "_gofmt_binary", return_value="gofmt"),
+                ):
+                    checks = check_fast._build_checks(
+                        plan, self.root, sys.executable, self.root.parent / "check-output"
+                    )
+                self.assertEqual(
+                    [check.command for check in checks if check.name.startswith("openapi-")],
+                    [
+                        ("make", f"check-openapi-{part}")
+                        for part, enabled in zip(("schema", "wire"), expected[:2])
+                        if enabled
+                    ],
+                )
+
     def test_wire_python_test_prepares_the_typescript_consumers(self):
         with patch.object(
             check_fast, "python_tests_for", return_value=["scripts/test_generate_openapi_types.py"]
         ):
-            plan = self.plan(check_fast.Change("M", "scripts/generate_openapi_types.py"))
-        self.assertTrue(plan.web)
+            plan = self.plan(check_fast.Change("M", "scripts/test_generate_openapi_types.py"))
+        self.assertTrue(plan.web_dependencies)
+        self.assertFalse(plan.web)
+        self.assertFalse(plan.openapi_wire)
 
     def test_deleted_go_file_keeps_format_and_compile_scope(self):
         plan = self.plan(check_fast.Change("D", "internal/leaf/leaf.go"))
@@ -1317,6 +1359,7 @@ class CliBoundaryTests(unittest.TestCase):
         git(self.root, "config", "user.name", "Fast Check Test")
         git(self.root, "config", "user.email", "fast-check@example.test")
         write(self.root, "go.mod", "module example.test/project\n\ngo 1.25\n")
+        write(self.root, "Makefile", "check-openapi-schema:\n\t@true\n")
         write(self.root, "README.md", "# repo\n")
         write(self.root, "internal/decision/decision.go", "package decision\n\nvar Value = 1\n")
         write(self.root, "docs old/keep.txt", "same bytes\n")
@@ -1377,6 +1420,9 @@ class CliBoundaryTests(unittest.TestCase):
                 "architecture=true",
                 "ui_terminology=false",
                 "workflow=false",
+                "openapi_schema=true",
+                "openapi_wire=false",
+                "web_dependencies=true",
                 "poppler=false",
                 "legal_assets=false",
             ],
@@ -1530,6 +1576,7 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
         self.assertTrue(report["passed"])
         checks = {check["name"]: check for check in report["checks"]}
         self.assertEqual(checks["go-compile-all"]["status"], "PASS")
+        self.assertEqual(checks["openapi-schema"]["status"], "PASS")
         self.assertEqual(checks["go-unit"]["status"], "NOT_RUN")
 
     def test_go_unit_failure_fails_gate_when_compile_expands_to_all(self):

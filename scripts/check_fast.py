@@ -15,10 +15,9 @@ The diff spans every commit since the merge-base of ``--base`` (or
 ``CAW_FAST_BASE``, default ``origin/main``) plus staged, unstaged, and untracked
 worktree files. Deletions, renames, and paths containing spaces are preserved.
 
-``--plan`` prints one JSON line with the booleans ``go``, ``web``, ``python``,
-``database``, ``docs_build``, ``architecture`` and ``ui_terminology`` (plus ``poppler`` and ``legal_assets``). ``--github-output``
-appends those names as ``true`` or ``false`` so a GitHub Actions job can
-conditionally install tools or databases.
+``--plan`` prints one JSON line with check scopes and tool requirements.
+``--github-output`` emits the same booleans as ``true`` or ``false`` so CI can
+prepare only the tools and services needed to execute that plan.
 
 All logs and the JSON report are written outside the repository.
 """
@@ -55,8 +54,23 @@ PLAN_KEYS = (
     "architecture",
     "ui_terminology",
     "workflow",
+    "openapi_schema",
+    "openapi_wire",
+    "web_dependencies",
 )
 GITHUB_KEYS = PLAN_KEYS + ("poppler", "legal_assets")
+OPENAPI_SCHEMA = "internal/apidocs/openapi.json"
+OPENAPI_WIRE_INPUTS = frozenset(
+    {
+        OPENAPI_SCHEMA,
+        "web/src/api/wire.generated.ts",
+        "web/scripts/generate-openapi-types.ts",
+        "scripts/generate_openapi_types.py",
+        "web/package.json",
+        "web/bun.lock",
+    }
+)
+OPENAPI_WIRE_TEST = "scripts/test_generate_openapi_types.py"
 POPPLER_TEST_PACKAGES = frozenset({"./internal/documentparse"})
 LEGAL_ASSET_TEST_PACKAGES = frozenset({"./internal/httpapi", "./internal/legalnorm"})
 SKIP_PARTS = frozenset(
@@ -266,6 +280,8 @@ class Plan:
     architecture: bool = False
     ui_terminology: bool = False
     workflow: bool = False
+    openapi_schema: bool = False
+    openapi_wire: bool = False
     go_build_all: bool = False
     web_build: bool = False
     go_format_files: list[str] = field(default_factory=list)
@@ -283,6 +299,10 @@ class Plan:
     database_tests: tuple[DatabaseTarget, ...] = ()
     reasons: set[str] = field(default_factory=set)
 
+    @property
+    def web_dependencies(self) -> bool:
+        return self.web or self.openapi_wire or OPENAPI_WIRE_TEST in self.python_tests
+
     def payload(self) -> dict:
         return {
             "go": self.go,
@@ -296,6 +316,9 @@ class Plan:
             "architecture": self.architecture,
             "ui_terminology": self.ui_terminology,
             "workflow": self.workflow,
+            "openapi_schema": self.openapi_schema,
+            "openapi_wire": self.openapi_wire,
+            "web_dependencies": self.web_dependencies,
             "go_compile": "all" if self.go_build_all else "affected",
             "go_build_all": self.go_build_all,
             "go_format_files": list(self.go_format_files),
@@ -1225,6 +1248,10 @@ def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool 
 
     for change in changes:
         for path in change.affected_paths():
+            if path == OPENAPI_SCHEMA:
+                plan.openapi_schema = True
+            if path in OPENAPI_WIRE_INPUTS:
+                plan.openapi_wire = True
             if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml")):
                 plan.workflow = True
             if path.endswith(".go"):
@@ -1293,8 +1320,7 @@ def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool 
         {path for change in changes for path in change.affected_paths() if path.endswith(".py")}
     )
     plan.python_tests = python_tests_for(root, changed_python)
-    if "scripts/test_generate_openapi_types.py" in plan.python_tests:
-        plan.web = True
+    if OPENAPI_WIRE_TEST in plan.python_tests:
         plan.reasons.add("wire-typescript-consumers")
     if "scripts/test_ci_workflows.py" in plan.python_tests:
         plan.workflow = True
@@ -1310,6 +1336,7 @@ def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool 
         plan.go = True
         for target in plan.database_tests:
             plan.reasons.update(target.reasons)
+    plan.openapi_schema = plan.openapi_schema or plan.go
     return plan
 
 
@@ -1418,6 +1445,17 @@ def _build_checks(
                 timeout=120,
             )
         )
+    for enabled, part in ((plan.openapi_schema, "schema"), (plan.openapi_wire, "wire")):
+        if enabled:
+            checks.append(
+                FastCheck(
+                    f"openapi-{part}",
+                    (_resolve_binary("make"), f"check-openapi-{part}"),
+                    cwd=root,
+                    env=env,
+                    timeout=180,
+                )
+            )
     if plan.go:
         go = _resolve_binary("go")
         if plan.go_format_files:

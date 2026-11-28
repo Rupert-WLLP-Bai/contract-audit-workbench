@@ -57,24 +57,10 @@ jobs:
           --plan
           --github-output "$GITHUB_OUTPUT"
 
-      - name: Detect changed OpenAPI artifacts
-        id: openapi
-        run: |
-          set -euo pipefail
-          merge_base=$(git merge-base "$BASE_SHA" "$SUBJECT_SHA")
-          schema=$(git diff --name-only "$merge_base" "$SUBJECT_SHA" -- internal/apidocs/openapi.json)
-          wire=$(git diff --name-only "$merge_base" "$SUBJECT_SHA" -- \
-            web/src/api/wire.generated.ts web/scripts/generate-openapi-types.ts \
-            scripts/generate_openapi_types.py web/package.json web/bun.lock)
-          if [[ -n "$schema" ]]; then
-            echo "schema=true" >> "$GITHUB_OUTPUT"
-          fi
-          if [[ -n "$schema" || -n "$wire" ]]; then
-            echo "wire=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Set up Go
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true' || steps.plan.outputs.workflow == 'true' || steps.openapi.outputs.schema == 'true'
+        if: >-
+          steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true' ||
+          steps.plan.outputs.workflow == 'true' || steps.plan.outputs.openapi_schema != 'false'
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
@@ -84,18 +70,14 @@ jobs:
         if: steps.plan.outputs.workflow == 'true'
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
-      - name: Download Go modules
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
-        run: go mod download
-
       - name: Set up Bun
-        if: steps.plan.outputs.web == 'true' || steps.plan.outputs.docs_build == 'true' || steps.openapi.outputs.wire == 'true'
+        if: steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.web_dependencies != 'false'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.3'
 
       - name: Set up Node
-        if: steps.plan.outputs.web == 'true' || steps.plan.outputs.docs_build == 'true' || steps.openapi.outputs.wire == 'true'
+        if: steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.web_dependencies != 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '24'
@@ -111,17 +93,14 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
 
       - name: Install web dependencies
-        if: steps.plan.outputs.web == 'true' || steps.openapi.outputs.wire == 'true'
+        if: steps.plan.outputs.web_dependencies != 'false'
         working-directory: web
         run: bun install --frozen-lockfile
 
-      - name: Check Go OpenAPI schema
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true' || steps.openapi.outputs.schema == 'true'
-        run: make check-openapi-schema
-
-      - name: Check frontend wire generation
-        if: steps.openapi.outputs.wire == 'true'
-        run: make check-openapi-wire
+      # A fixed target older than the shared plan cannot run either check.
+      - name: Check OpenAPI for target bases with the old plan
+        if: steps.plan.outputs.openapi_schema == ''
+        run: make check-openapi-generated
 
       - name: Install scoped system packages
         if: steps.plan.outputs.poppler == 'true' || steps.plan.outputs.database == 'true'

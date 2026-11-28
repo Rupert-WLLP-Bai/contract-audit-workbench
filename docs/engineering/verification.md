@@ -27,7 +27,9 @@ Web 与 Python 的快速 lint/format 只接收本次变更且仍存在的源文�
 
 当前未启用 React Compiler。ESLint 保留官方 recommended 配置，`rules-of-hooks` 等规则维持原强度；`refs` 与 `set-state-in-effect` 两类 Compiler 兼容诊断先以 warning 完整报告，按 [React 官方的渐进处理建议](https://react.dev/reference/eslint-plugin-react-hooks)逐步改进已有页面。warning 不表示问题已修复，也不替代角色切换、异步结果隔离或浏览器验收；现有 UI 验收继续跟踪这些诊断。
 
-OpenAPI 更新先改 Go 契约，再运行 `make generate-openapi` 生成前端类型。`make check-openapi-generated` 是只读漂移检查，运行前需要已安装 `web/bun.lock` 对应依赖；PR 的 Go 计划执行 `make check-openapi-schema`。OpenAPI 文档、wire 产物、生成器或 Web 依赖声明变化时，再执行 `make check-openapi-wire`。CI 由目标分支的固定检查器执行架构检查。新版快门禁进入目标分支后，工作流内只执行一次架构检查，且定点数据库检查默认延后。Python 兼容入口只转发，不再实现 schema 到 TypeScript 的转换。
+OpenAPI 更新先改 Go 契约，再运行 `make generate-openapi` 生成前端类型。`make check-openapi-generated` 是只读漂移检查，运行前需要已安装 `web/bun.lock` 对应依赖。本地 `make check-fast` 和 PR CI 共用 `openapi_schema` 与 `openapi_wire` 计划。Go 检查和 OpenAPI 文档变更会检查 schema，OpenAPI 文档、wire 产物、生成器或 Web 依赖声明变更会检查前端 wire。CI 通过 `web_dependencies` 准备 Web 或生成器测试所需的依赖。只改 Go 时无需安装 Web 依赖，Go 按需下载模块。旧目标分支的检查器若还没有这些计划字段，PR 过渡时执行完整 OpenAPI 漂移检查。
+
+CI 由目标分支的固定检查器执行架构检查。新版快门禁进入目标分支后，工作流内只执行一次架构检查，且定点数据库检查默认延后。Python 兼容入口调用锁定的 TypeScript 生成器。
 
 ## 定点/本地测试
 
