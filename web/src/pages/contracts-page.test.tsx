@@ -54,11 +54,17 @@ vi.mock("../api/idempotency", async (importOriginal) => {
   return { ...actual, pendingMutationKey: vi.fn(actual.pendingMutationKey) };
 });
 
-vi.mock("../api/queries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../api/queries")>();
+vi.mock("../api/queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/queries")>()),
+  useSession: () => ({ data: source.actor }),
+  useCases: () => ({ data: [], isSuccess: true, isError: false }),
+  useCaseDetail: () => ({ data: undefined, isError: false }),
+}));
+
+vi.mock("../features/contracts/queries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../features/contracts/queries")>();
   return {
     ...actual,
-    useSession: () => ({ data: source.actor }),
     useContractLedger: (filter: ContractLedgerFilter) => {
       source.ledgerFilter(filter);
       return {
@@ -88,8 +94,6 @@ vi.mock("../api/queries", async (importOriginal) => {
       source.realSavedViews ? actual.useReplaceContractSavedView() : { mutateAsync: vi.fn() },
     useDeleteContractSavedView: () =>
       source.realSavedViews ? actual.useDeleteContractSavedView() : { mutateAsync: vi.fn() },
-    useCases: () => ({ data: [], isSuccess: true, isError: false }),
-    useCaseDetail: () => ({ data: undefined, isError: false }),
   };
 });
 

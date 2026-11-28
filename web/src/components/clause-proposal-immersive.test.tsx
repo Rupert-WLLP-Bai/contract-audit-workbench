@@ -25,11 +25,13 @@ vi.mock("../api/queries", () => ({
   queryKeys: {},
   useSession: () => ({ isSuccess: true, isFetching: false, data: { id: "reviewer" } }),
   useCaseClauseProposals: list,
-  useContractLedger: () => ({ data: { pages: [] } }),
   useCreateClauseProposal: () => mutation,
   useDeriveClauseProposalText: () => mutation,
   useUploadDocument: () => mutation,
   useDecideClauseProposal: () => mutation,
+}));
+vi.mock("../features/contracts/queries", () => ({
+  useContractLedger: () => ({ data: { pages: [] } }),
 }));
 
 const date = "2026-11-19T10:00:00Z";

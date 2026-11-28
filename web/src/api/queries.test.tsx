@@ -11,15 +11,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import * as clauseProposals from "./clause-proposals";
+import * as contracts from "./contracts";
 import * as api from "./endpoints";
 import { ApiError, captureCommandContext, setSessionIdentity } from "./http";
 import { actorReadContextKey } from "../domain/actor-read-context";
+import { useContractLedger } from "../features/contracts/queries";
 import { revalidateSessionContext } from "../features/session/session-mutations";
 import {
   clearIdentityQueries,
   queryKeys,
   useCaseDetail,
   useCaseReviewHistory,
+  useDecideClauseProposal,
   useReview,
   useReviewDiagnostics,
   useSession,
@@ -310,6 +314,49 @@ describe("query hook gates", () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     setSessionIdentity(null);
+  });
+
+  it("refreshes the active contract ledger after a clause proposal decision", async () => {
+    const list = vi
+      .spyOn(contracts, "listContractLedger")
+      .mockResolvedValue({ items: [], next_cursor: null, has_more: false });
+    vi.spyOn(clauseProposals, "decideClauseProposal").mockResolvedValue({
+      id: "proposal",
+      case_id: "case",
+      run_id: "run",
+      attempt_id: "attempt",
+      input_hash: "frozen-input",
+      evidence_verified: true,
+      created_at: "2026-11-28T00:00:00Z",
+      created_by: "reviewer",
+      proposed_text: "验收后付款",
+      reason: "明确付款条件",
+      history: [],
+      status: "accept",
+      version: 2,
+    });
+    const client = testClient();
+    const { result, unmount } = renderHook(
+      () => ({
+        ledger: useContractLedger({ text: "设备" }, "reviewer-context", true),
+        decision: useDecideClauseProposal("case", "proposal"),
+      }),
+      { wrapper: testWrapper(client) },
+    );
+    try {
+      await waitFor(() => expect(result.current.ledger.isSuccess).toBe(true));
+      expect(list).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await result.current.decision.mutateAsync({
+          value: { action: "accept", confirmed: true, expected_version: 1 },
+          idempotencyKey: "decision-key",
+        });
+      });
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      client.clear();
+    }
   });
 
   it("does not retry the session query and keys it by audience", async () => {

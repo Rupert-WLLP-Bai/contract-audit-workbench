@@ -33,7 +33,6 @@ import {
 } from "../api/http";
 import {
   useCaseClauseProposals,
-  useContractLedger,
   useCreateClauseProposal,
   useDecideClauseProposal,
   useDeriveClauseProposalText,
@@ -57,6 +56,7 @@ import type {
 } from "../api/types";
 import { actorReadContextKey } from "../domain/actor-read-context";
 import { resolveAnchor, sliceByCodePoints } from "../domain/text";
+import { useContractLedger } from "../features/contracts/queries";
 import {
   clearPendingMutationKey,
   fileSha256,

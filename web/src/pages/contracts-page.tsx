@@ -56,17 +56,7 @@ import {
   type DraftItem,
   type MaterialRef,
 } from "../api/contracts";
-import {
-  queryKeys,
-  useCaseDetail,
-  useCases,
-  useContractLedger,
-  useContractSavedViews,
-  useCreateContractSavedView,
-  useDeleteContractSavedView,
-  useReplaceContractSavedView,
-  useSession,
-} from "../api/queries";
+import { queryKeys, useCaseDetail, useCases, useSession } from "../api/queries";
 import {
   clearPendingMutationKey,
   idempotencyActorScope,
@@ -88,6 +78,13 @@ import { ContractLifecycleOverviewPanel } from "../components/contract-lifecycle
 import { ContractSourceCapabilityPanel } from "../components/contract-source-capability-panel";
 import { formatDateTime } from "../domain/review";
 import { compactTime } from "../domain/time";
+import {
+  useContractLedger,
+  useContractSavedViews,
+  useCreateContractSavedView,
+  useDeleteContractSavedView,
+  useReplaceContractSavedView,
+} from "../features/contracts/queries";
 import "./contracts-page.css";
 import type { InputRef, TableColumnsType } from "antd";
 
