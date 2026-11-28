@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 )
 
 const experienceClientCredential = "experience-client-test-private-key-0001"
@@ -66,7 +66,7 @@ func TestNewAcceptsPositiveNanosecondTimeout(t *testing.T) {
 }
 
 func TestAcceptExperienceResultSendsFencedIdentityAndAcceptsNoContent(t *testing.T) {
-	delivery := store.ExperienceResultDelivery{
+	delivery := knowledgeApp.ExperienceResultDelivery{
 		TenantID: "tenant-a", JobID: "job-1", Generation: 7,
 		InputSHA256: strings.Repeat("a", 64), ResultSHA256: strings.Repeat("b", 64),
 	}
@@ -77,12 +77,16 @@ func TestAcceptExperienceResultSendsFencedIdentityAndAcceptsNoContent(t *testing
 		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Contract-Service-Key") != experienceClientCredential {
 			t.Errorf("request headers = %#v", r.Header)
 		}
-		var got store.ExperienceResultDelivery
+		var got map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 			t.Errorf("decode delivery: %v", err)
 		}
-		if !reflect.DeepEqual(got, delivery) {
-			t.Errorf("delivery = %+v, want %+v", got, delivery)
+		want := map[string]any{
+			"tenant_id": "tenant-a", "job_id": "job-1", "generation": float64(7),
+			"input_sha256": strings.Repeat("a", 64), "result_sha256": strings.Repeat("b", 64),
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("delivery = %+v, want %+v", got, want)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -106,10 +110,10 @@ func TestAcceptExperienceResultRejectsNonNoContentResponseAndNilContext(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.AcceptExperienceResult(context.Background(), store.ExperienceResultDelivery{}); err == nil || err.Error() != "core result delivery returned HTTP 202" {
+	if err := client.AcceptExperienceResult(context.Background(), knowledgeApp.ExperienceResultDelivery{}); err == nil || err.Error() != "core result delivery returned HTTP 202" {
 		t.Fatalf("AcceptExperienceResult error = %v", err)
 	}
-	if err := client.AcceptExperienceResult(nil, store.ExperienceResultDelivery{}); err == nil || err.Error() != "result delivery context is required" {
+	if err := client.AcceptExperienceResult(nil, knowledgeApp.ExperienceResultDelivery{}); err == nil || err.Error() != "result delivery context is required" {
 		t.Fatalf("nil context error = %v", err)
 	}
 }
@@ -135,7 +139,7 @@ func TestAcceptExperienceResultPropagatesCallerCancellation(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- client.AcceptExperienceResult(ctx, store.ExperienceResultDelivery{}) }()
+	go func() { done <- client.AcceptExperienceResult(ctx, knowledgeApp.ExperienceResultDelivery{}) }()
 	select {
 	case <-entered:
 	case <-time.After(time.Second):

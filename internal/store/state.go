@@ -29,6 +29,7 @@ import (
 	"contractaudit/internal/docir"
 	"contractaudit/internal/docversion"
 	"contractaudit/internal/execution"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	"contractaudit/internal/telemetry"
 
@@ -66,7 +67,7 @@ type Store struct {
 	clauseOriginalReader   ClauseOriginalReader
 	requireRemoteDocuments bool
 	toolEvidence           ToolEvidenceReader
-	experienceAcceptor     ExperienceResultAcceptor
+	experienceAcceptor     knowledgeApp.ExperienceResultAcceptor
 	telemetry              atomic.Pointer[telemetry.Exporter]
 	metricWorkerID         atomic.Value
 	clmMetrics             atomic.Pointer[CLMMetricsSnapshot]

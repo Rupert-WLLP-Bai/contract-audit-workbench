@@ -19,6 +19,7 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	einomodel "github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -398,7 +399,7 @@ func (s *Store) runExperienceDistill(ctx context.Context, claim JobClaim) error 
 		}
 		return fail("experience_result_persistence_failed", err)
 	}
-	if err := acceptor.AcceptExperienceResult(ctx, ExperienceResultDelivery{TenantID: claim.TenantID, JobID: claim.JobID,
+	if err := acceptor.AcceptExperienceResult(ctx, knowledgeApp.ExperienceResultDelivery{TenantID: claim.TenantID, JobID: claim.JobID,
 		Generation: claim.Generation, InputSHA256: work.InputSHA256, ResultSHA256: digest}); err != nil {
 		observed, lookupErr := s.recoverExperienceDistill(ctx, claim, work)
 		if lookupErr == nil && observed.Accepted {

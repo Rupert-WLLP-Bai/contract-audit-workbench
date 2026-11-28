@@ -25,6 +25,7 @@ import (
 	"contractaudit/internal/documentclient"
 	"contractaudit/internal/experienceclient"
 	"contractaudit/internal/jev"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
@@ -208,7 +209,7 @@ func ConfiguredIntakeUploader() (store.CaseIntakeUploader, error) {
 	return documentclient.NewIntakeUploader(endpoint, credential, 5*time.Minute)
 }
 
-func configuredExperienceResultAcceptor() (store.ExperienceResultAcceptor, error) {
+func configuredExperienceResultAcceptor() (knowledgeApp.ExperienceResultAcceptor, error) {
 	endpoint := strings.TrimSpace(os.Getenv("CORE_SERVICE_URL"))
 	credential := strings.TrimSpace(os.Getenv("WORKER_CORE_TOKEN"))
 	if endpoint == "" && credential == "" {

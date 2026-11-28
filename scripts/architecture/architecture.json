@@ -73,7 +73,6 @@
       "internal/bootstrap",
       "internal/documentclient",
       "internal/documentservice",
-      "internal/experienceclient",
       "internal/httpapi",
       "internal/modelgateway",
       "internal/toolgateway"
@@ -175,7 +174,9 @@
           "internal/knowledge/model",
           "internal/knowledge/app"
         ],
-        "transport": [],
+        "transport": [
+          "internal/experienceclient"
+        ],
         "postgres": [
           "internal/knowledge/postgres"
         ]

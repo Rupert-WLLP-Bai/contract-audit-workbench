@@ -13,6 +13,7 @@ package store
 import (
 	"context"
 	"contractaudit/internal/accounts"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	modelapi "contractaudit/internal/model"
 	"encoding/json"
 	"errors"
@@ -63,7 +64,7 @@ type uncertainExperienceDelivery struct {
 	commit bool
 }
 
-func (a uncertainExperienceDelivery) AcceptExperienceResult(ctx context.Context, delivery ExperienceResultDelivery) error {
+func (a uncertainExperienceDelivery) AcceptExperienceResult(ctx context.Context, delivery knowledgeApp.ExperienceResultDelivery) error {
 	if a.commit {
 		if err := a.core.AcceptExperienceResult(ctx, delivery); err != nil {
 			return err
@@ -77,7 +78,7 @@ type canceledExperienceDelivery struct {
 	cancel context.CancelFunc
 }
 
-func (a canceledExperienceDelivery) AcceptExperienceResult(ctx context.Context, delivery ExperienceResultDelivery) error {
+func (a canceledExperienceDelivery) AcceptExperienceResult(ctx context.Context, delivery knowledgeApp.ExperienceResultDelivery) error {
 	if err := a.core.AcceptExperienceResult(ctx, delivery); err != nil {
 		return err
 	}
@@ -139,7 +140,7 @@ func TestDistillationFreezesSourcePolicyAndReconcilesLostResponse(t *testing.T) 
 		!reflect.DeepEqual(candidate.Content.PolicyRefs, []ExperiencePolicyRef{frozenPolicy.Ref}) {
 		t.Fatalf("candidate did not retain the exact frozen policy: %+v %+v", frozenPolicy, candidate.Content.PolicyRefs)
 	}
-	if err := st.AcceptExperienceResult(ctx, ExperienceResultDelivery{TenantID: feedback.TenantID, JobID: claim.JobID,
+	if err := st.AcceptExperienceResult(ctx, knowledgeApp.ExperienceResultDelivery{TenantID: feedback.TenantID, JobID: claim.JobID,
 		Generation: claim.Generation, InputSHA256: candidate.InputSHA256, ResultSHA256: candidate.ResultSHA256}); err != nil {
 		t.Fatalf("accepted receipt could not be replayed: %v", err)
 	}
@@ -501,4 +502,4 @@ func TestLegacyFeedbackCannotInventPolicyContext(t *testing.T) {
 	requireFeedbackFault(t, err, 409)
 }
 
-var _ ExperienceResultAcceptor = uncertainExperienceDelivery{}
+var _ knowledgeApp.ExperienceResultAcceptor = uncertainExperienceDelivery{}

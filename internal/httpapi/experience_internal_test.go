@@ -11,10 +11,13 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	knowledgeApp "contractaudit/internal/knowledge/app"
 )
 
 func TestExperienceResultEndpointHasIndependentWorkerCredential(t *testing.T) {
@@ -47,5 +50,32 @@ func TestExperienceResultEndpointHasIndependentWorkerCredential(t *testing.T) {
 				t.Fatalf("status=%d want=%d body=%s", rec.Code, test.status, rec.Body.String())
 			}
 		})
+	}
+}
+
+type experienceResultRecorder struct {
+	delivery knowledgeApp.ExperienceResultDelivery
+}
+
+func (r *experienceResultRecorder) AcceptExperienceResult(_ context.Context, delivery knowledgeApp.ExperienceResultDelivery) error {
+	r.delivery = delivery
+	return nil
+}
+
+func TestExperienceResultEndpointPassesExactIdentityToAcceptor(t *testing.T) {
+	worker := strings.Repeat("w", 40)
+	acceptor := &experienceResultRecorder{}
+	body := `{"tenant_id":"t-1","job_id":"job-2","generation":3,"input_sha256":"input","result_sha256":"result"}`
+	req := httptest.NewRequest(http.MethodPost, "/internal/v1/experience-results", strings.NewReader(body))
+	req.Header.Set("X-Contract-Service-Key", worker)
+	rec := httptest.NewRecorder()
+
+	experienceResultHandler(acceptor, worker).ServeHTTP(rec, req)
+
+	want := knowledgeApp.ExperienceResultDelivery{
+		TenantID: "t-1", JobID: "job-2", Generation: 3, InputSHA256: "input", ResultSHA256: "result",
+	}
+	if rec.Code != http.StatusNoContent || acceptor.delivery != want {
+		t.Fatalf("status=%d delivery=%+v, want status=%d delivery=%+v", rec.Code, acceptor.delivery, http.StatusNoContent, want)
 	}
 }
