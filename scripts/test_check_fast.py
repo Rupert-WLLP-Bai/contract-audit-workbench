@@ -824,6 +824,23 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         self.assertIn(check_fast.CLM_OUTBOX_RELAY_TESTS[0], targets["./internal/clmoutbox"].tests)
         self.assertFalse(any(target.needs_model for target in targets.values()))
 
+    def test_moved_core_session_resolver_selects_authentication_and_context_fence(self):
+        path = "internal/operationauthority/session_resolver.go"
+        plan = self.plan(check_fast.Change("M", path))
+        targets = {target.package: set(target.tests) for target in plan.database_tests}
+        self.assertEqual(set(targets), {"./internal/store", "./internal/bootstrap"})
+        self.assertTrue(
+            (
+                set(check_fast.AUTH_TESTS)
+                | set(check_fast.SESSION_TESTS)
+                | set(check_fast.CONTEXT_FENCE_TESTS)
+                | set(check_fast.TENANT_IDENTITY_TESTS)
+            ).issubset(targets["./internal/store"])
+        )
+        self.assertEqual(
+            targets["./internal/bootstrap"], set(check_fast.TENANT_AUTHORITY_BOOTSTRAP_TESTS)
+        )
+
     def test_context_fence_sources_select_the_frozen_store_postgres_case(self):
         self.assertTrue(check_fast.CONTEXT_FENCE_PATHS)
         for path in sorted(check_fast.CONTEXT_FENCE_PATHS):

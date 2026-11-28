@@ -391,8 +391,13 @@ def _normalize_stem(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
 
 
+CORE_SESSION_RESOLVER_PATH = "internal/operationauthority/session_resolver.go"
+
+
 def _is_auth(path: str) -> bool:
-    if path.startswith(("internal/identity/", "internal/access/", "internal/accounts/")):
+    if path == CORE_SESSION_RESOLVER_PATH or path.startswith(
+        ("internal/identity/", "internal/access/", "internal/accounts/")
+    ):
         return True
     if path.startswith("internal/store/") and "authorization" in _stem(path):
         return True
@@ -402,7 +407,7 @@ def _is_auth(path: str) -> bool:
 
 
 def _is_session(path: str) -> bool:
-    if path.startswith("internal/identity/"):
+    if path == CORE_SESSION_RESOLVER_PATH or path.startswith("internal/identity/"):
         return True
     return "session" in _stem(path) and path.startswith(("internal/store/", "internal/httpapi/"))
 
@@ -455,7 +460,6 @@ TENANT_AUTHORITY_CORE_PATHS = frozenset(
         "internal/model/scope.go",
         "internal/httpapi/case_intake.go",
         "internal/httpapi/claim_authority.go",
-        "internal/httpapi/core_session_resolver.go",
         "internal/httpapi/document_intake_authority.go",
         "internal/httpapi/document_intake_authority_test.go",
         "internal/httpapi/operation_authority.go",
@@ -782,7 +786,7 @@ CONTEXT_FENCE_PATHS = frozenset(
         "internal/accounts/accounts.go",
         "internal/httpapi/context_session.go",
         "internal/httpapi/context_support.go",
-        "internal/httpapi/core_session_resolver.go",
+        CORE_SESSION_RESOLVER_PATH,
         "internal/httpapi/operation_authority.go",
         "internal/httpapi/server.go",
         "internal/httpapi/services.go",
