@@ -270,7 +270,7 @@ function RoundHistory({
         <Alert
           type="error"
           showIcon
-          message="轮次历史没有加载"
+          title="轮次历史没有加载"
           description={errorMessage(history.error)}
         />
       ) : null}

@@ -355,7 +355,7 @@ export function ContractReferencesPanel({
               当前快照没有主体、材料或采购结果引用；核对仍会验证来源案件读权限。
             </p>
           ) : null}
-          {error !== null ? <Alert type="error" showIcon message={error} /> : null}
+          {error !== null ? <Alert type="error" showIcon title={error} /> : null}
           {check !== null && caseVisible ? (
             <div className="contracts-page-reference-result">
               <p className="meta">

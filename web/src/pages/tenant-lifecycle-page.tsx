@@ -311,7 +311,7 @@ function OperationCreator({
           <Alert
             className="lifecycle-alert"
             type="error"
-            message="当前身份没有平台租户生命周期操作权限。"
+            title="当前身份没有平台租户生命周期操作权限。"
           />
         ) : null}
       </Form>
@@ -420,7 +420,7 @@ function OperationDetail({
       <Card title="操作详情">
         <Alert
           type={isForbidden(detail.error) ? "error" : "warning"}
-          message={
+          title={
             isForbidden(detail.error) ? "当前身份无权查看该操作。" : errorMessage(detail.error)
           }
         />
@@ -510,7 +510,7 @@ function OperationDetail({
             className="lifecycle-alert"
             type="warning"
             showIcon
-            message="外部操作结果待核对"
+            title="外部操作结果待核对"
             description="当前操作锁定在此处。先从外部权威核对结果并留下回执；不要直接重放可能已经执行的动作。"
           />
         ) : null}
@@ -526,7 +526,7 @@ function OperationDetail({
             className="lifecycle-alert"
             type="error"
             showIcon
-            message="当前操作已终止"
+            title="当前操作已终止"
             description="失败操作不能重放。修复前置问题并重新核对租户状态后，需登记新的显式操作；当前记录和回执会保留。"
           />
         ) : operation.status !== "completed" ? (
@@ -595,7 +595,7 @@ function OperationDetail({
             )}
             {notice ? <p role="status">{notice}</p> : null}
             {mutation.isError && isForbidden(mutation.error) ? (
-              <Alert type="error" message="当前身份不能提交此操作回执。" />
+              <Alert type="error" title="当前身份不能提交此操作回执。" />
             ) : null}
           </section>
         ) : (
