@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Owns the Ant Design task and knowledge creation forms, including field validation and capture of authorized write inputs.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { Button, Form, Input, Select } from "antd";
 import { useRef, type ComponentRef } from "react";
 import { captureCommandContextIfAvailable, sessionIdentityFor } from "../../api/http";

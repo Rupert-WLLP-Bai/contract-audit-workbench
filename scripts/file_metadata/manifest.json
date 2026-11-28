@@ -767,6 +767,7 @@
       "web/src/features/review/single-contract-coverage.test.ts",
       "web/src/features/review/work-items.test.ts",
       "web/src/features/review/work-items.ts",
+      "web/src/features/workbench/create-forms.tsx",
       "web/src/features/workbench/previews.tsx",
       "web/src/features/workbench/records.ts",
       "web/src/pages/agent-studio-page.css",
@@ -1169,7 +1170,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "09aa48a977f699684ea127a5755095445fa9609a",
+          "commit": "15c0bac2b7e406ba670c9fe6e1488014b4c22f2e",
           "path": ".github/workflows/pr-fast.yml",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -8612,7 +8613,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
+          "commit": "15c0bac2b7e406ba670c9fe6e1488014b4c22f2e",
           "path": "docs/engineering/verification.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -65256,7 +65257,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
+          "commit": "15c0bac2b7e406ba670c9fe6e1488014b4c22f2e",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -66921,7 +66922,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
+          "commit": "15c0bac2b7e406ba670c9fe6e1488014b4c22f2e",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -74993,15 +74994,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "89837eab5e6f636e4551d696464a841445da06eb",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
           "path": "web/src/api/queries.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -78408,15 +78409,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
           "path": "web/src/components/evidence-request-panel.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90423,7 +90424,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
           "path": "web/src/pages/workbench-module-page.css",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -90471,12 +90472,60 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
           "path": "web/src/pages/workbench-module-page.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r15",
+      "copyright": [
+        {
+          "holder": "Bai Junhao",
+          "notice": "See LICENSE",
+          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
+          "verbatim": false
+        }
+      ],
+      "handling": "header-and-manifest",
+      "header_state": "pending-header-application"
+    },
+    "web/src/features/workbench/create-forms.tsx": {
+      "purpose": "Owns the Ant Design task and knowledge creation forms, including field validation and capture of authorized write inputs.",
+      "authors": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321",
+          "role": "project-author",
+          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
+        }
+      ],
+      "maintainers": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321"
+        }
+      ],
+      "created": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-first-introduction",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
+          "path": "web/src/features/workbench/create-forms.tsx",
+          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "updated": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-last-content-change",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
+          "path": "web/src/features/workbench/create-forms.tsx",
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "revision": "r1",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90615,7 +90664,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
+          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
           "path": "web/src/pages/workbench-module-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
