@@ -77915,15 +77915,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/components/contract-assets-panel.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -78299,15 +78299,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "a19f18535f84a22a1eba74634d9a785899f8e09a",
           "path": "web/src/components/contract-references-panel.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -78347,15 +78347,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/components/contract-references-panel.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -83048,15 +83048,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/components/tenant-cost-policy-panel.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -87954,15 +87954,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "04e15af0cc256f187e9bd794f3d622965645450c",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/pages/approval-tasks-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -88538,7 +88538,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "648b600d35b07881e6fbbb943f11aa58faf6900e",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/pages/contracts-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -88967,15 +88967,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-19",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "af463f5aa7da15df8fecd3d91bcdcfc20d71086f",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/pages/jurisdiction-operations-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90650,7 +90650,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "19e0ac76ea8ed273bc2a5e81f374e3c0e75dc96c",
+          "commit": "66cffb2d81233fe5e52290d098fcfe59ceae9cbc",
           "path": "web/src/pages/tenant-lifecycle-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
