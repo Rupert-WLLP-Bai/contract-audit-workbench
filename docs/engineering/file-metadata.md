@@ -20,6 +20,12 @@ python3 scripts/file_metadata/manifest_tool.py refresh --repo . --base origin/ma
 
 预览输出可审查的 Git 补丁。新增文件需要经审核的清单记录，重命名需要先迁移该记录。文件头缺失、署名变更和策略变更走下文的审核流程。
 
+PR 独立的元数据步骤可用相同入口复跑。它把当前检出绑定到指定候选提交，从目标 BASE 读取校验模块，并在输出目录生成 `file-metadata-base-guard.json`。
+
+```bash
+python3 scripts/check_fast.py --base origin/main --metadata-only "$(git rev-parse HEAD)" --out /tmp/caw-metadata-check
+```
+
 <a id="canonical-record"></a>
 ## 权威记录
 

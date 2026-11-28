@@ -1318,6 +1318,58 @@ class CliBoundaryTests(unittest.TestCase):
         self.assertEqual(result.status, "FAIL")
         self.assertIn("missing or incomplete", result.reason)
 
+    def metadata_only(self, base: str, subject: str):
+        out = Path(self.temporary.name) / "independent-metadata"
+        artifact = out / "file-metadata-base-guard.json"
+        artifact.unlink(missing_ok=True)
+        result = run_script(
+            "--root", str(self.root), "--base", base, "--metadata-only", subject, "--out", str(out)
+        )
+        report = json.loads(artifact.read_text(encoding="utf-8")) if artifact.is_file() else None
+        return result, report
+
+    def test_independent_metadata_uses_fixed_base_without_other_check_tools(self):
+        self.metadata_fixture_tools(
+            'import json,sys; print("diagnostic", file=sys.stderr); '
+            'print(json.dumps({"status":"PASS","proof":123}))\n'
+        )
+        base = commit(self.root, "trusted metadata tools")
+        write(self.root, "scripts/file_metadata/gate_adapter.py", "raise SystemExit(12)\n")
+        subject = commit(self.root, "candidate verifier drift")
+        result, report = self.metadata_only(base, subject)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["proof"], 123)
+        self.assertEqual((report["base"], report["subject"]), (base, subject))
+        self.assertEqual(json.loads(result.stdout)["subject"], subject)
+
+    def test_independent_metadata_checks_legacy_baseline_without_candidate_code(self):
+        write(
+            self.root,
+            "scripts/file_metadata/policy.json",
+            json.dumps({"manifest_status": "populated-from-issue-115-baseline"}),
+        )
+        write(self.root, "scripts/file_metadata/manifest.json", '{"files":{"tracked":{}}}')
+        base = commit(self.root, "recognized legacy registry")
+        self.metadata_fixture_tools("raise SystemExit(12)\n")
+        subject = commit(self.root, "candidate tools must not run")
+        result, report = self.metadata_only(base, subject)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["status"], "NOT_RUN")
+        self.assertEqual(report["mode"], "fixed-base-foundation")
+
+    def test_independent_metadata_rejects_wrong_subject_and_partial_tools(self):
+        write(self.root, "scripts/file_metadata/gate_adapter.py", "# incomplete verifier\n")
+        partial = commit(self.root, "partial metadata tools")
+        result, report = self.metadata_only(partial, self.base)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("fixed subject", result.stderr)
+        self.assertIsNone(report)
+        result, report = self.metadata_only(partial, partial)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertIn("missing or incomplete", report["reason"])
+
     def test_metadata_status_and_exit_code_must_agree(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

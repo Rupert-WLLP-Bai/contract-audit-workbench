@@ -94,6 +94,22 @@ class TrustedRunnerTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn(f"ARCH {self.repo}/scripts/architecture", p.stdout)
 
+    def test_metadata_preserves_worktree_for_fixed_verifier_without_go_dependency(self):
+        self.git("rm", "-q", "scripts/go_test_scope.py")
+        self.write("scripts/check_fast.py", 'import sys\nprint("BASE METADATA", *sys.argv[1:])\n')
+        self.git("add", ".")
+        self.git("commit", "-qm", "base with metadata controller")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("scripts/check_fast.py", 'print("CANDIDATE")\n')
+        self.git("add", ".")
+        self.git("commit", "-qm", "candidate changes controller")
+        subject = self.git("rev-parse", "HEAD").strip()
+        self.write("untracked.txt", "available to the fixed metadata verifier\n")
+        p = self.run_gate("metadata", "--out", "/tmp/metadata", base=base, subject=subject)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"BASE METADATA --base {base} --metadata-only {subject}", p.stdout)
+        self.assertNotIn("CANDIDATE", p.stdout)
+
     def test_wrong_sha_and_dirty_tree_rejected(self):
         p = self.run_gate("fast", subject=self.base)
         self.assertNotEqual(p.returncode, 0)
@@ -109,6 +125,9 @@ class TrustedRunnerTests(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("reserved", p.stderr)
         p = self.run_gate("architecture", "--fixture", "anything")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("reserved", p.stderr)
+        p = self.run_gate("metadata", "--metadata-only", self.base)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("reserved", p.stderr)
 

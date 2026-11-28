@@ -9,10 +9,12 @@
 # Copyright: See LICENSE
 # End file metadata.
 
-"""Run a fixed BASE gate controller against a clean, fixed subject checkout.
+"""Run a fixed BASE gate controller against a fixed subject checkout.
 
 This protects controller selection against accidental candidate changes. It is
 not a security boundary against a modified workflow or a compromised host.
+The metadata verifier inspects checkout changes itself. Other modes require a
+clean checkout before and after running.
 """
 
 import argparse
@@ -27,6 +29,7 @@ CONTROLLERS = {
     "fast": ("scripts/check_fast.py", ("go_test_scope",)),
     "quality": ("scripts/verify.py", ("source_identity",)),
     "architecture": ("scripts/architecture/check_architecture.py", ()),
+    "metadata": ("scripts/check_fast.py", ()),
 }
 
 
@@ -41,11 +44,11 @@ def git(repo, *args):
     return result.stdout
 
 
-def require_clean(repo, subject):
+def require_subject(repo, subject, *, clean):
     head = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
     if head != subject:
         raise RuntimeError(f"HEAD {head} does not match subject {subject}")
-    if git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=normal"):
+    if clean and git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=normal"):
         raise RuntimeError("subject working tree is dirty")
 
 
@@ -78,17 +81,19 @@ def execute(repo, base, subject, mode, arguments):
     os.environ["CAW_TRUSTED_GATE_SUBJECT"] = subject
     if arguments and arguments[0] == "--":
         arguments = arguments[1:]
-    reserved = (
-        {"--base", "--root"}
-        if mode == "fast"
-        else ({"--base", "--repo", "--fixture"} if mode == "architecture" else set())
-    )
+    reserved = {
+        "fast": {"--base", "--root", "--metadata-only"},
+        "architecture": {"--base", "--repo", "--fixture"},
+        "metadata": {"--base", "--root", "--metadata-only", "--plan", "--github-output"},
+    }.get(mode, set())
     if any(arg.split("=", 1)[0] in reserved for arg in arguments):
         raise RuntimeError("controller identity arguments are reserved by the runner")
     if mode == "fast":
         arguments = ["--base", base, *arguments]
     if mode == "architecture":
         arguments = ["--repo", str(repo), "--base", base, *arguments]
+    if mode == "metadata":
+        arguments = ["--base", base, "--metadata-only", subject, *arguments]
     sys.argv = [target, *arguments]
     namespace = {"__name__": "__main__", "__file__": target, "__package__": None}
     exec(compile(source, target, "exec"), namespace)
@@ -109,14 +114,15 @@ def main():
         actual = git(repo, "rev-parse", "--verify", sha + "^{commit}").decode().strip()
         if actual != sha:
             raise RuntimeError("commit identity mismatch")
-    require_clean(repo, args.subject)
+    clean = args.mode != "metadata"
+    require_subject(repo, args.subject, clean=clean)
     try:
         execute(repo, args.base, args.subject, args.mode, remaining)
     except SystemExit as exc:
         code = exc.code
     else:
         code = 0
-    require_clean(repo, args.subject)
+    require_subject(repo, args.subject, clean=clean)
     return code
 
 
