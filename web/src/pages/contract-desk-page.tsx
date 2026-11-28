@@ -14,7 +14,8 @@ import { useMemo } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { getCase, getReview, listMaterialParsedDocuments } from "../api/endpoints";
 import { errorMessage, isForbidden } from "../api/http";
-import { queryKeys, useSession, useWorkbench } from "../api/queries";
+import { queryKeys, useSession } from "../api/queries";
+import { useWorkbench } from "../api/workbench-queries";
 import type {
   ReviewWorkspace,
   WorkbenchDocument,

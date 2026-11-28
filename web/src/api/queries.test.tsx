@@ -20,7 +20,6 @@ import {
   useCaseDetail,
   useCaseReviewHistory,
   useCreateRulePack,
-  useKnowledge,
   useReview,
   useReviewDiagnostics,
   useRulePack,
@@ -30,6 +29,7 @@ import {
   useTemplates,
   useTestRulePack,
 } from "./queries";
+import { useKnowledge } from "./workbench-queries";
 import type { Actor, ReviewWorkspace } from "./types";
 
 function workspace(state: string): ReviewWorkspace {

@@ -47,6 +47,8 @@ vi.mock("../api/endpoints", async (original) => ({
 vi.mock("../api/queries", async (original) => ({
   ...(await original<typeof import("../api/queries")>()),
   useSession: () => ({ data: actor, isSuccess: true, isFetching: false }),
+}));
+vi.mock("../api/workbench-queries", () => ({
   useWorkbench: (_period: string, scope: string) => ({
     data: scope ? api.snapshot : null,
     isSuccess: Boolean(scope),

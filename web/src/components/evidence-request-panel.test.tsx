@@ -17,9 +17,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { clearAllEvidenceDrafts } from "../features/review/evidence-request-drafts";
 import { queryKeys } from "../api/queries";
+import { workbenchSnapshotKey } from "../api/workbench-queries";
 import { getCase, getSession } from "../api/endpoints";
 import type { EvidenceQuote } from "../api/evidence-workflow";
 import type { BusinessAgentReview } from "../api/business-agent-review";
+import { actorReadContextKey } from "../domain/actor-read-context";
 import type {
   Actor,
   CaseDetail,
@@ -304,7 +306,8 @@ function open({
       agentReview ? { ...selectedWorkspace, agent_review: agentReview } : selectedWorkspace,
     );
   }
-  if (tasks) client.setQueryData(queryKeys.workbench("week"), { tasks });
+  if (tasks && sessionActor)
+    client.setQueryData(workbenchSnapshotKey("week", actorReadContextKey(sessionActor)), { tasks });
   const path = `/cases/case-1/reviews/${runId}${urlAttempt ? `?attempt_id=${urlAttempt}` : ""}`;
   render(
     <QueryClientProvider client={client}>

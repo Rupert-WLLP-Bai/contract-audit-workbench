@@ -23,6 +23,7 @@ import {
 } from "./features/review/evidence-request-drafts";
 import { actorReadContextKey } from "./domain/actor-read-context";
 import { queryKeys } from "./api/queries";
+import { workbenchSnapshotKey } from "./api/workbench-queries";
 import { AdminApp } from "./admin-app";
 import { App } from "./app";
 import type { WireSchemas } from "./api/wire.generated";
@@ -3253,7 +3254,9 @@ describe("application routes and API contract", () => {
     try {
       api.fail("GET /api/workbench?period=week&task_capabilities=1", 403);
       act(() => {
-        void client.invalidateQueries({ queryKey: queryKeys.workbench("week") });
+        void client.invalidateQueries({
+          queryKey: workbenchSnapshotKey("week", actorReadContextKey(actor)),
+        });
       });
       expect(
         await screen.findByText("无法确认案件任务的访问权限，暂不恢复补件创建草稿。"),

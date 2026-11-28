@@ -11,7 +11,7 @@
 import { Button, Form, Input, Select } from "antd";
 import { useRef, type ComponentRef } from "react";
 import { captureCommandContextIfAvailable, sessionIdentityFor } from "../../api/http";
-import { useCreateKnowledge, useCreateWorkbenchTask } from "../../api/queries";
+import { useCreateKnowledge, useCreateWorkbenchTask } from "../../api/workbench-queries";
 import type { Actor, KnowledgeInput, WorkbenchSnapshot } from "../../api/types";
 import { caseSelectPresentation } from "../../components/case-select-presentation";
 import { ErrorNotice } from "../../components/error-notice";

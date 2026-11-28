@@ -24,7 +24,6 @@ import {
   isForbidden,
   isUnauthenticated,
   setSessionIdentity,
-  type CommandContext,
 } from "./http";
 import {
   clearPendingMutationKey,
@@ -52,12 +51,8 @@ import type {
   RemediationVerifyInput,
   ReportCreateInput,
   SessionAudience,
-  WorkbenchPeriod,
   CaseProfileInput,
-  WorkbenchTaskInput,
-  WorkbenchTaskUpdateInput,
   CaseRelationInput,
-  KnowledgeInput,
   LLMEndpointInput,
   LLMModelSelectionInput,
   ReviewWorkspace,
@@ -123,10 +118,6 @@ export const queryKeys = {
   rulePack: (packId: string, version: string) =>
     ["admin", "rulepacks", "detail", packId, version] as const,
   rulePackHistory: (packId: string) => ["admin", "rulepacks", "history", packId] as const,
-  workbench: (period: WorkbenchPeriod, actorScope?: string) =>
-    actorScope === undefined
-      ? (["workbench", period] as const)
-      : (["workbench", period, actorScope] as const),
   workbenchPrefix: ["workbench"] as const,
   subjectsPrefix: ["subjects"] as const,
   subjects: (query: string, cursor: string | null, caseId?: string) =>
@@ -314,15 +305,7 @@ export function useCases() {
     queryFn: ({ signal }) => api.listCases(signal),
   });
 }
-export function useWorkbench(period: WorkbenchPeriod = "week", actorScope?: string) {
-  return useQuery({
-    queryKey: queryKeys.workbench(period, actorScope),
-    queryFn: ({ signal }) => api.getWorkbench(period, signal),
-    enabled: actorScope === undefined || actorScope !== "",
-    staleTime: 30_000,
-  });
-}
-function invalidateCaseViews(
+export function invalidateCaseViews(
   queryClient: QueryClient,
   caseId: string,
   options: { caseList?: boolean; workbench?: boolean } = {},
@@ -470,47 +453,6 @@ export function useUpdateCaseProfile(caseId: string) {
   });
 }
 
-export function useCreateWorkbenchTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      caseId,
-      input,
-      context,
-    }: {
-      caseId: string;
-      input: WorkbenchTaskInput;
-      context: CommandContext;
-    }) => {
-      assertCommandContextCurrent(context);
-      return api.createWorkbenchTask(caseId, input);
-    },
-    onSuccess: (_task, { caseId }) => invalidateCaseViews(queryClient, caseId, { workbench: true }),
-    onError: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.workbenchPrefix }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.session }),
-      ]);
-    },
-  });
-}
-
-export function useUpdateWorkbenchTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { caseId: string; taskId: string; update: WorkbenchTaskUpdateInput }) =>
-      api.updateWorkbenchTask(input.caseId, input.taskId, input.update),
-    onSuccess: (_task, input) =>
-      invalidateCaseViews(queryClient, input.caseId, { workbench: true }),
-    onError: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.workbenchPrefix }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.session }),
-      ]);
-    },
-  });
-}
-
 export function useCreateCaseRelation(caseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -532,29 +474,6 @@ export function useDeleteCaseRelation(caseId: string) {
         caseList: true,
         workbench: true,
       }),
-  });
-}
-
-export function useCreateKnowledge() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ input, context }: { input: KnowledgeInput; context: CommandContext }) => {
-      assertCommandContextCurrent(context);
-      return api.createKnowledge(input);
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.workbenchPrefix,
-      });
-    },
-  });
-}
-
-export function useKnowledge(knowledgeId: string, versionId: string) {
-  return useQuery({
-    queryKey: ["knowledge", knowledgeId, versionId] as const,
-    queryFn: ({ signal }) => api.getKnowledge(knowledgeId, versionId, signal),
-    enabled: knowledgeId !== "" && versionId !== "",
   });
 }
 

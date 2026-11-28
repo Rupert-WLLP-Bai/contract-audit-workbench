@@ -16,7 +16,9 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { queryKeys } from "../api/queries";
+import { workbenchSnapshotKey } from "../api/workbench-queries";
 import * as statusText from "../components/status-text";
+import { actorReadContextKey } from "../domain/actor-read-context";
 import type {
   Actor,
   KnowledgeInput,
@@ -1495,7 +1497,10 @@ describe("workbench knowledge", () => {
       (entry) => entry.version_id !== policyV1,
     );
     await act(async () => {
-      await client.refetchQueries({ queryKey: queryKeys.workbench("week") });
+      const actor = client.getQueryData<Actor>(queryKeys.session) ?? null;
+      await client.refetchQueries({
+        queryKey: workbenchSnapshotKey("week", actorReadContextKey(actor)),
+      });
     });
     await waitFor(() => expect(screen.getByText("指定记录暂不可查看。")).toBeInTheDocument());
     expect(rows.getByRole("row", { name: /采购安全制度.*2\.0\.0/ })).toBeInTheDocument();
