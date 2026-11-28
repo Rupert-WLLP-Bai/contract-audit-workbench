@@ -65702,7 +65702,7 @@
       }
     },
     "scripts/file_metadata/manifest_tool.py": {
-      "purpose": "Read-only manifest inventory/validation prototype for FILE-01/02.",
+      "purpose": "Validates file metadata and prepares a Git patch for refreshing committed provenance and existing header mirrors.",
       "authors": [
         {
           "name": "Bai Junhao",

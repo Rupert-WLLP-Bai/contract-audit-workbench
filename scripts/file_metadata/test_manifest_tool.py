@@ -10,7 +10,9 @@
 
 """Targeted safety fixtures for manifest validation (source checkout is read-only)."""
 
+from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +28,7 @@ from git_inventory import (  # noqa: E402
     manifest_self_updated,
     GitInventoryError,
 )
+from metadata_core import STYLES, insert_header  # noqa: E402
 
 REPO = HERE.parents[1]
 
@@ -630,6 +633,250 @@ class ManifestPrototypeTests(unittest.TestCase):
         self.assertEqual(manifest_self_updated().value, "unknown")
         with self.assertRaises(GitInventoryError):
             manifest_self_updated("other.json")
+
+
+class MetadataRefreshTests(unittest.TestCase):
+    SOURCE = "scripts/fixture source.py"
+    DATA = "scripts/fixture-data.json"
+    DELETED = "scripts/deleted.py"
+    MANIFEST = "scripts/file_metadata/manifest.json"
+    SCHEMA = "scripts/file_metadata/schema.json"
+    POLICY = "scripts/file_metadata/policy.json"
+
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory(prefix="file-meta-refresh-")
+        self.addCleanup(fixture.cleanup)
+        self.repo = Path(fixture.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.autocrlf", "false")
+        (self.repo / self.MANIFEST).parent.mkdir(parents=True)
+        for path in (self.SCHEMA, self.POLICY):
+            (self.repo / path).write_bytes((REPO / path).read_bytes())
+        self.source = self.repo / self.SOURCE
+        self.source.write_bytes(
+            b"#!/usr/bin/env python3\r\n# coding: utf-8\r\n"
+            b"print('initial')\r\n# Updated: 2025-01-01\r\n# Revision: r1\r\n"
+        )
+        (self.repo / self.DATA).write_bytes(b'{"value":1}\n')
+        (self.repo / self.DELETED).write_bytes(b"print('only in baseline')\n")
+        (self.repo / self.MANIFEST).write_bytes(b"{}\n")
+        introduction = self.commit("Introduce fixture files", "2025-01-01")
+
+        reviewed = mt.load_json(REPO / self.MANIFEST)["files"]
+        policy = mt.Policy(mt.load_json(self.repo / self.POLICY))
+        inventory = GitRepo(self.repo)
+        files = {}
+        for path in (self.SOURCE, self.DATA, self.DELETED, self.MANIFEST, self.SCHEMA, self.POLICY):
+            record = deepcopy(
+                reviewed.get(path, reviewed["scripts/file_metadata/test_manifest_tool.py"])
+            )
+            if path in (self.SOURCE, self.DELETED):
+                record["purpose"] = (
+                    f"Provides the tracked Python fixture for refresh testing at {path}."
+                )
+            if path == self.DATA:
+                record = deepcopy(reviewed[self.SCHEMA])
+                record["purpose"] = (
+                    "Stores a strict JSON fixture to exercise manifest-only metadata refresh."
+                )
+                record["exception"].update(
+                    source=path, reason=f"{path} must remain valid strict JSON."
+                )
+            rule = policy.classify(path)
+            kind, style, _ = mt._native(rule, path)
+            evidence = inventory.path_provenance(
+                path, subject=introduction, style=style, handling=rule["handling"], file_kind=kind
+            )
+            updated = manifest_self_updated() if path == self.MANIFEST else evidence.updated
+            record.update(
+                created={"value": evidence.created.value, "source": evidence.created.source},
+                updated={"value": updated.value, "source": updated.source},
+                revision="r1",
+            )
+            files[path] = record
+
+        self.original_manifest = {
+            "schema_version": 1,
+            "inventory": {
+                "baseline_head": introduction,
+                "baseline_timestamp": "2025-01-01T12:00:00+00:00",
+                "tracked_file_count": len(files),
+                "explicit_additions": [],
+                "excluded_untracked_paths": [],
+            },
+            "files": files,
+        }
+        (self.repo / self.MANIFEST).write_text(
+            json.dumps(self.original_manifest, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        self.source.write_bytes(
+            insert_header(
+                self.source.read_bytes(),
+                files[self.SOURCE],
+                style=STYLES["hash"],
+                handling="header-and-manifest",
+                file_kind="python",
+                mode="100644",
+            )
+        )
+        self.base = self.commit("Review fixture attribution and install the mirror", "2025-01-02")
+        self.subject_source = self.source.read_bytes().replace(
+            b"print('initial')", b"print('edited')"
+        )
+        self.source.write_bytes(self.subject_source)
+        (self.repo / self.DATA).write_bytes(b'{"value":2}\n')
+        self.content_commit = self.commit("Edit the Python and JSON fixtures", "2025-02-03")
+        (self.repo / self.DELETED).unlink()
+        self.subject = self.commit("Remove the old source", "2025-02-04")
+
+    def git(self, *args, data=None, env=None):
+        return subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            input=data,
+            env=env,
+            check=True,
+            capture_output=True,
+        ).stdout
+
+    def commit(self, message, day):
+        stamp = f"{day}T12:00:00+00:00"
+        self.git("add", "-A")
+        self.git(
+            "commit",
+            "-qm",
+            message,
+            env={**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp},
+        )
+        return self.git("rev-parse", "HEAD").decode("ascii").strip()
+
+    def test_refresh_preview_uses_pinned_commits_without_writing(self):
+        patch = mt.refresh_metadata(self.repo, self.base, self.subject)
+        self.assertTrue(patch)
+        self.git("apply", "--check", "-", data=patch)
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+
+        self.git("checkout", "--quiet", "--detach", self.base)
+        local_edit = b"print('dirty worktree')\n"
+        self.source.write_bytes(local_edit)
+        before = self.git("status", "--porcelain")
+        self.assertEqual(mt.refresh_metadata(self.repo, self.base, self.subject), patch)
+        self.assertEqual(self.git("status", "--porcelain"), before)
+        self.assertEqual(self.source.read_bytes(), local_edit)
+
+    def test_refresh_apply_updates_body_provenance_and_existing_mirror(self):
+        patch = mt.refresh_metadata(self.repo, self.base, self.subject)
+        self.assertEqual(mt.refresh_metadata(self.repo, self.base, self.subject, apply=True), patch)
+        self.assertEqual(self.git("rev-parse", "HEAD").decode("ascii").strip(), self.subject)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), b"")
+        self.assertEqual(
+            set(self.git("diff", "--name-only", "-z").decode("utf-8").split("\0")[:-1]),
+            {self.MANIFEST, self.SOURCE},
+        )
+        self.assertEqual(
+            self.source.read_bytes(),
+            self.subject_source.replace(
+                b"# Updated: 2025-01-01\r\n", b"# Updated: 2025-02-03\r\n", 1
+            ).replace(b"# Revision: r1\r\n", b"# Revision: r2\r\n", 1),
+        )
+        self.assertEqual((self.repo / self.DATA).read_bytes(), b'{"value":2}\n')
+
+        manifest = mt.load_json(self.repo / self.MANIFEST)
+        mt.validate_schema(manifest, mt.load_json(self.repo / self.SCHEMA))
+        for path in (self.SOURCE, self.DATA):
+            record = manifest["files"][path]
+            self.assertEqual(record["revision"], "r2")
+            self.assertEqual(record["updated"]["value"], "2025-02-03")
+            self.assertEqual(record["updated"]["source"]["kind"], "git-last-content-change")
+            self.assertEqual(record["updated"]["source"]["commit"], self.content_commit)
+            self.assertEqual(record["updated"]["source"]["path"], path)
+            self.assertEqual(
+                {key: value for key, value in record.items() if key not in {"revision", "updated"}},
+                {
+                    key: value
+                    for key, value in self.original_manifest["files"][path].items()
+                    if key not in {"revision", "updated"}
+                },
+            )
+        self.assertNotIn(self.DELETED, manifest["files"])
+
+    def test_refresh_apply_rejects_a_clean_wrong_head(self):
+        self.git("checkout", "--quiet", "--detach", self.base)
+        with self.assertRaises(mt.ManifestError):
+            mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+
+    def test_refresh_apply_rejects_uncommitted_changes(self):
+        untracked = self.repo / "local.txt"
+        untracked.write_bytes(b"keep local work\n")
+        before = self.git("status", "--porcelain")
+        with self.assertRaises(mt.ManifestError):
+            mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        self.assertEqual(self.git("status", "--porcelain"), before)
+        self.assertEqual(untracked.read_bytes(), b"keep local work\n")
+
+    def test_refresh_rejects_mode_changes_hidden_by_git_status(self):
+        self.git("config", "core.filemode", "false")
+        self.source.chmod(0o755)
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+        with self.assertRaisesRegex(mt.ManifestError, "worktree bytes or mode"):
+            mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        self.assertTrue(self.source.stat().st_mode & 0o111)
+
+    def test_refresh_rejects_body_changes_hidden_by_assume_unchanged(self):
+        self.git("update-index", "--assume-unchanged", "--", self.SOURCE)
+        local = self.subject_source.replace(b"print('edited')", b"print('local')")
+        self.source.write_bytes(local)
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+        with self.assertRaisesRegex(mt.ManifestError, "worktree bytes or mode"):
+            mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        self.assertEqual(self.source.read_bytes(), local)
+
+    def test_refresh_rejects_same_name_recreated_in_history(self):
+        self.source.unlink()
+        self.commit("Delete the old source identity", "2025-02-05")
+        self.source.write_bytes(self.subject_source.replace(b"print('edited')", b"print('new')"))
+        subject = self.commit("Create a different source with the same name", "2025-02-06")
+        with self.assertRaisesRegex(mt.ManifestError, "interrupted file identity"):
+            mt.refresh_metadata(self.repo, self.base, subject)
+
+    def test_refresh_rejects_a_new_path_without_a_reviewed_record(self):
+        new_path = "scripts/unreviewed path.py"
+        (self.repo / new_path).write_bytes(b"print('new unreviewed code')\n")
+        subject = self.commit("Track an unreviewed path", "2025-02-05")
+        with self.assertRaises(mt.ManifestError) as rejected:
+            mt.refresh_metadata(self.repo, self.base, subject, apply=True)
+        self.assertIn(new_path, str(rejected.exception))
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+
+    def test_refresh_is_idempotent_after_committing_the_patch(self):
+        mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        refreshed = self.commit("Apply metadata refresh", "2025-02-05")
+        self.assertEqual(mt.refresh_metadata(self.repo, self.base, refreshed, apply=True), b"")
+        self.assertEqual(self.git("status", "--porcelain"), b"")
+
+    def test_refresh_mode_change_preserves_reviewed_updated_provenance(self):
+        mt.refresh_metadata(self.repo, self.base, self.subject, apply=True)
+        refreshed = self.commit("Apply metadata refresh", "2025-02-05")
+        reviewed = mt.load_json(self.repo / self.MANIFEST)["files"][self.SOURCE]
+        body = self.source.read_bytes()
+        self.source.write_bytes(body.replace(b"print('edited')", b"print('temporary')"))
+        self.commit("Temporarily edit the source", "2025-02-06")
+        self.source.write_bytes(body)
+        self.commit("Revert the temporary edit", "2025-02-07")
+        self.source.chmod(0o755)
+        subject = self.commit("Change only the executable bit", "2025-02-08")
+
+        mt.refresh_metadata(self.repo, refreshed, subject, apply=True)
+        record = mt.load_json(self.repo / self.MANIFEST)["files"][self.SOURCE]
+        self.assertEqual(record["revision"], "r3")
+        self.assertEqual(record["updated"], reviewed["updated"])
+        self.assertEqual(
+            self.source.read_bytes(), body.replace(b"# Revision: r2\r\n", b"# Revision: r3\r\n", 1)
+        )
 
 
 if __name__ == "__main__":

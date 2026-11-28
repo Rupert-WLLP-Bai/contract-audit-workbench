@@ -8,7 +8,7 @@
 # Copyright: See LICENSE
 # End file metadata.
 
-.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated check-openapi-schema check-openapi-wire
+.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated check-openapi-schema check-openapi-wire metadata-refresh
 PYTHON ?= python3
 GO ?= go
 BUN ?= bun
@@ -36,6 +36,7 @@ help:
 	@echo "web-client / web-admin / web-portal  build independent static entry artifacts"
 	@echo "test-unit         discover safe no-database Go tests and run them with race detection"
 	@echo "check-fast        scoped PR checks from BASE_REF (default origin/main; CAW_FAST_BASE also works)"
+	@echo "metadata-refresh  update existing header mirrors and manifest from committed Git history"
 	@echo "verify            format, vet, race, coverage, HTTP system tests, web build, evaluator"
 	@echo "acceptance        verify plus real Chromium user journey (release gate)"
 	@echo "browser-distributed  drive the running distributed stack (client+admin+portal) in Edge"
@@ -126,6 +127,9 @@ test-unit:
 
 check-fast:
 	GO="$(GO)" BUN="$(BUN)" $(PYTHON) scripts/check_fast.py --base "$(BASE_REF)"
+
+metadata-refresh:
+	$(PYTHON) scripts/file_metadata/manifest_tool.py refresh --repo . --base "$(BASE_REF)" --subject HEAD --apply
 
 verify:
 	$(PYTHON) scripts/verify.py
