@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Projects authorized workbench snapshots into ordered records, searchable details, status labels, and module-specific filters without depending on React or remote state.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { paths } from "../../api/paths";
 import type { Knowledge, WorkbenchSnapshot } from "../../api/types";
 import {
