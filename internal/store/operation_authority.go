@@ -22,6 +22,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/config"
 	"contractaudit/internal/model"
+	"contractaudit/internal/toolcontract"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -83,7 +84,7 @@ func (s *Store) resolveOperationAuthority(ctx context.Context, scope model.Deleg
 		return accounts.User{}, errAttemptAuthorizationRevoked
 	}
 	phase := "worker_start"
-	authority, err := s.resolveWorkerClaimAuthority(ctx, ToolInvocationContext{TenantID: scope.TenantID, OrgID: scope.OrgID, JobID: scope.JobID, WorkerID: scope.WorkerID, Generation: scope.Generation, CaseID: scope.CaseID, RunID: scope.RunID, AttemptID: scope.AttemptID}, phase, scope.ActorID)
+	authority, err := s.resolveWorkerClaimAuthority(ctx, toolcontract.InvocationContext{TenantID: scope.TenantID, OrgID: scope.OrgID, JobID: scope.JobID, WorkerID: scope.WorkerID, Generation: scope.Generation, CaseID: scope.CaseID, RunID: scope.RunID, AttemptID: scope.AttemptID}, phase, scope.ActorID)
 	if err != nil {
 		return accounts.User{}, err
 	}
@@ -549,5 +550,5 @@ func (s *Store) ResolveOperationAuthority(ctx context.Context, scope model.Deleg
 
 // IsOperationAuthorityRefusal classifies protocol/scope denial without claiming revocation.
 func IsOperationAuthorityRefusal(err error) bool {
-	return errors.Is(err, errAttemptAuthorizationRevoked) || errors.Is(err, ErrToolScopeUnavailable)
+	return errors.Is(err, errAttemptAuthorizationRevoked) || errors.Is(err, toolcontract.ErrScopeUnavailable)
 }

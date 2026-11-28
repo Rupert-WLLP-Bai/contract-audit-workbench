@@ -30,6 +30,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/model"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
 	"github.com/jackc/pgx/v5"
 )
@@ -78,7 +79,7 @@ func TestDistributedMembershipAdmissionAndModelSettlement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := httpapi.NewCoreSessionResolver(env.coreAuthorityURL, "", "test", true, 5*time.Second)
+	resolver, err := operationauthority.NewSessionResolver(env.coreAuthorityURL, "", "test", true, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

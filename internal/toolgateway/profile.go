@@ -15,13 +15,12 @@ import (
 	"net/http"
 
 	"contractaudit/internal/accounts"
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 const (
 	ProtocolVersion = "2026-07-28"
 	ToolName        = "frozen_evidence_read"
-	ToolVersion     = "frozen-evidence/v1"
 
 	maxRequestBytes  = 64 << 10
 	maxToolResult    = 64 << 10
@@ -36,8 +35,8 @@ const (
 // The concrete PostgreSQL Store implements it directly.
 type Backend interface {
 	AuthenticateSession(ctx context.Context, token string) (accounts.User, string, error)
-	WorkspaceAttempt(user accounts.User, caseID, runID, attemptID string) (store.Workspace, error)
-	ReserveToolCall(ctx context.Context, user accounts.User, in store.ToolCallRequest) (string, error)
+	ReadToolEvidence(user accounts.User, caseID, runID, attemptID string) (toolcontract.FrozenWorkspace, error)
+	ReserveToolCall(ctx context.Context, user accounts.User, in toolcontract.CallRequest) (string, error)
 	FinishToolCall(ctx context.Context, user accounts.User, callID, status string, outputBytes int64) error
 }
 
@@ -56,7 +55,7 @@ type Options struct {
 // tool call may use. The concrete PostgreSQL store implements it; a backend
 // without it serves session-scoped callers only.
 type ClaimResolver interface {
-	AuthorizeToolResolution(ctx context.Context, request store.ToolInvocationContext) (store.ToolAuthority, error)
+	AuthorizeToolResolution(ctx context.Context, request toolcontract.InvocationContext) (toolcontract.Authority, error)
 }
 
 // NewHandler builds a stateless MCP HTTP handler for the 2026-07-28 profile.
@@ -64,5 +63,3 @@ type ClaimResolver interface {
 func NewHandler(st Backend, opts Options) http.Handler {
 	return newHandler(st, opts)
 }
-
-var _ Backend = (*store.Store)(nil)

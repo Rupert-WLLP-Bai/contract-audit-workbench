@@ -29,13 +29,14 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 type protocolBoundaryBackend struct {
 	*gatewayFakeStore
 	userErr       error
 	audienceErr   error
-	workspaceRead func(int) (store.Workspace, error)
+	workspaceRead func(int) (toolcontract.FrozenWorkspace, error)
 	reserveID     *string
 	reserveErr    error
 	finishErr     error
@@ -54,15 +55,15 @@ func (b *protocolBoundaryBackend) AuthenticateSession(ctx context.Context, token
 	return user, audience, err
 }
 
-func (b *protocolBoundaryBackend) WorkspaceAttempt(user accounts.User, caseID, runID, attemptID string) (store.Workspace, error) {
+func (b *protocolBoundaryBackend) ReadToolEvidence(user accounts.User, caseID, runID, attemptID string) (toolcontract.FrozenWorkspace, error) {
 	if b.workspaceRead != nil {
 		b.workspaceCalls++
 		return b.workspaceRead(b.workspaceCalls)
 	}
-	return b.gatewayFakeStore.WorkspaceAttempt(user, caseID, runID, attemptID)
+	return b.gatewayFakeStore.ReadToolEvidence(user, caseID, runID, attemptID)
 }
 
-func (b *protocolBoundaryBackend) ReserveToolCall(ctx context.Context, user accounts.User, in store.ToolCallRequest) (string, error) {
+func (b *protocolBoundaryBackend) ReserveToolCall(ctx context.Context, user accounts.User, in toolcontract.CallRequest) (string, error) {
 	id, _ := b.gatewayFakeStore.ReserveToolCall(ctx, user, in)
 	if b.onReserve != nil {
 		b.onReserve(ctx)
@@ -81,15 +82,15 @@ func (b *protocolBoundaryBackend) FinishToolCall(ctx context.Context, user accou
 type protocolBoundaryResolver struct {
 	*gatewayFakeStore
 	resolveCalls int
-	resolve      func(int, store.ToolInvocationContext) (store.ToolAuthority, error)
+	resolve      func(int, toolcontract.InvocationContext) (toolcontract.Authority, error)
 }
 
-func (b *protocolBoundaryResolver) AuthorizeToolResolution(_ context.Context, in store.ToolInvocationContext) (store.ToolAuthority, error) {
+func (b *protocolBoundaryResolver) AuthorizeToolResolution(_ context.Context, in toolcontract.InvocationContext) (toolcontract.Authority, error) {
 	b.resolveCalls++
 	if b.resolve != nil {
 		return b.resolve(b.resolveCalls, in)
 	}
-	return store.ToolAuthority{User: b.user}, nil
+	return toolcontract.Authority{User: b.user}, nil
 }
 
 type protocolUnreadableBody struct{}
@@ -663,22 +664,22 @@ func TestProtocolBoundaryReportsUnknownMethods(t *testing.T) {
 func TestProtocolBoundaryRejectsWrongFrozenAttemptBindingsBeforeReservation(t *testing.T) {
 	for _, test := range []struct {
 		name   string
-		mutate func(*store.Workspace)
+		mutate func(*toolcontract.FrozenWorkspace)
 		status int
 	}{
-		{"foreign case", func(w *store.Workspace) { w.Case.ID = "other-case" }, 404},
-		{"foreign tenant", func(w *store.Workspace) { w.Case.TenantID = "private-other-tenant" }, 404},
-		{"foreign run", func(w *store.Workspace) { w.Snapshot.RunID = "other-run" }, 404},
-		{"missing execution", func(w *store.Workspace) { w.Execution = nil }, 404},
-		{"missing attempt", func(w *store.Workspace) { w.Execution.Attempt = nil }, 404},
-		{"foreign attempt", func(w *store.Workspace) { w.Execution.Attempt.ID = "other-attempt" }, 404},
-		{"attempt belongs to another run", func(w *store.Workspace) { w.Execution.Attempt.RunID = "other-run" }, 404},
-		{"unfrozen history", func(w *store.Workspace) { w.Execution.Attempt.HistoryKind = "legacy" }, 404},
-		{"missing input hash", func(w *store.Workspace) { w.Execution.Attempt.InputHash = nil }, 404},
-		{"empty input hash", func(w *store.Workspace) { empty := ""; w.Execution.Attempt.InputHash = &empty }, 404},
-		{"wrong business line", func(w *store.Workspace) { w.Case.BusinessLine = "SMB" }, 422},
-		{"wrong scenario", func(w *store.Workspace) { w.Case.Scenario = "cloud_services" }, 422},
-		{"wrong contract type", func(w *store.Workspace) { w.Case.ContractType = "purchase" }, 422},
+		{"foreign case", func(w *toolcontract.FrozenWorkspace) { w.Case.ID = "other-case" }, 404},
+		{"foreign tenant", func(w *toolcontract.FrozenWorkspace) { w.Case.TenantID = "private-other-tenant" }, 404},
+		{"foreign run", func(w *toolcontract.FrozenWorkspace) { w.SnapshotRunID = "other-run" }, 404},
+
+		{"missing attempt", func(w *toolcontract.FrozenWorkspace) { w.Attempt = nil }, 404},
+		{"foreign attempt", func(w *toolcontract.FrozenWorkspace) { w.Attempt.ID = "other-attempt" }, 404},
+		{"attempt belongs to another run", func(w *toolcontract.FrozenWorkspace) { w.Attempt.RunID = "other-run" }, 404},
+		{"unfrozen history", func(w *toolcontract.FrozenWorkspace) { w.Attempt.HistoryKind = "legacy" }, 404},
+		{"missing input hash", func(w *toolcontract.FrozenWorkspace) { w.Attempt.InputHash = nil }, 404},
+		{"empty input hash", func(w *toolcontract.FrozenWorkspace) { empty := ""; w.Attempt.InputHash = &empty }, 404},
+		{"wrong business line", func(w *toolcontract.FrozenWorkspace) { w.Case.BusinessLine = "SMB" }, 422},
+		{"wrong scenario", func(w *toolcontract.FrozenWorkspace) { w.Case.Scenario = "cloud_services" }, 422},
+		{"wrong contract type", func(w *toolcontract.FrozenWorkspace) { w.Case.ContractType = "purchase" }, 422},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := testBackend(t)
@@ -702,11 +703,11 @@ func TestProtocolBoundaryRejectsSourceAndParsedArtifactIdentityMismatch(t *testi
 		name   string
 		mutate func(*gatewayFakeStore)
 	}{
-		{"empty pinned parse id", func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.ParsedDocumentIDs = []string{""} }},
+		{"empty pinned parse id", func(b *gatewayFakeStore) { b.workspace.Attempt.ParsedDocumentIDs = []string{""} }},
 		{"duplicate pinned parse", func(b *gatewayFakeStore) {
-			b.workspace.Execution.Attempt.ParsedDocumentIDs = []string{"parsed-1", "parsed-1"}
+			b.workspace.Attempt.ParsedDocumentIDs = []string{"parsed-1", "parsed-1"}
 		}},
-		{"missing pinned parse", func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.ParsedDocumentIDs = []string{"missing-parse"} }},
+		{"missing pinned parse", func(b *gatewayFakeStore) { b.workspace.Attempt.ParsedDocumentIDs = []string{"missing-parse"} }},
 		{"duplicate selected document", func(b *gatewayFakeStore) {
 			b.workspace.Documents = append(b.workspace.Documents, b.workspace.Documents[0])
 		}},
@@ -803,7 +804,7 @@ func TestProtocolBoundaryIgnoresUnselectedArtifactsAndUnsupportedStatements(t *t
 		other := testBackend(t)
 		protocolSourceText(other, "电路 LINE-001：最低保障带宽 999 Mbit/s。")
 		other.workspace.Documents[0].ParsedDocument.ID = "parsed-newer"
-		backend.workspace.Documents = append([]store.Interpreted{{}, other.workspace.Documents[0]}, backend.workspace.Documents...)
+		backend.workspace.Documents = append([]toolcontract.EvidenceDocument{{}, other.workspace.Documents[0]}, backend.workspace.Documents...)
 		response := httptest.NewRecorder()
 		NewHandler(backend, Options{}).ServeHTTP(response, protocolRequest(t, "tools/call", nil))
 		evidence := protocolEvidence(t, response)
@@ -853,9 +854,9 @@ func TestProtocolBoundaryRejectsEvidenceProcessingAndResponseLimits(t *testing.T
 		code   string
 	}{
 		{"too many pinned documents", func(b *gatewayFakeStore) {
-			b.workspace.Execution.Attempt.ParsedDocumentIDs = make([]string, 129)
-			for i := range b.workspace.Execution.Attempt.ParsedDocumentIDs {
-				b.workspace.Execution.Attempt.ParsedDocumentIDs[i] = fmt.Sprintf("parsed-%d", i)
+			b.workspace.Attempt.ParsedDocumentIDs = make([]string, 129)
+			for i := range b.workspace.Attempt.ParsedDocumentIDs {
+				b.workspace.Attempt.ParsedDocumentIDs[i] = fmt.Sprintf("parsed-%d", i)
 			}
 		}, 413, "evidence_too_large"},
 		{"source byte budget", func(b *gatewayFakeStore) { protocolSourceText(b, strings.Repeat("说明。", (2<<20)/9+1)) }, 413, "evidence_too_large"},
@@ -900,26 +901,32 @@ func TestProtocolBoundaryRejectsEvidenceProcessingAndResponseLimits(t *testing.T
 func TestProtocolBoundaryWithholdsEvidenceWhenFrozenIdentityChangesDuringRead(t *testing.T) {
 	for _, test := range []struct {
 		name   string
-		mutate func(*store.Workspace)
+		mutate func(*toolcontract.FrozenWorkspace)
 		status int
 		code   string
 	}{
-		{"input hash changed", func(w *store.Workspace) { changed := "changed-input"; w.Execution.Attempt.InputHash = &changed }, 409, "frozen_attempt_changed"},
-		{"source digest changed", func(w *store.Workspace) { w.Documents[0].Document.Digest = "changed-original" }, 409, "frozen_attempt_changed"},
-		{"original parsed digest changed", func(w *store.Workspace) { w.Documents[0].ParsedDocument.OriginalDigest = "changed-original" }, 409, "frozen_attempt_changed"},
-		{"parser compiler release drift", func(w *store.Workspace) { w.Documents[0].ParsedDocument.ParserVersion = "2" }, 409, "frozen_attempt_changed"},
-		{"parser configuration drift", func(w *store.Workspace) { w.Documents[0].ParsedDocument.ConfigHash = "changed-config" }, 409, "frozen_attempt_changed"},
-		{"normalization release drift", func(w *store.Workspace) { w.Documents[0].ParsedDocument.NormalizationVersion = "norm-v2" }, 409, "frozen_attempt_changed"},
-		{"normalized source digest drift", func(w *store.Workspace) { w.Documents[0].ParsedDocument.NormalizedDigest = "changed-normalized" }, 409, "frozen_attempt_changed"},
-		{"parsed artifact digest drift", func(w *store.Workspace) { w.Documents[0].ParsedDocument.ArtifactDigest = "changed-artifact" }, 409, "frozen_attempt_changed"},
-		{"tenant authorization changed", func(w *store.Workspace) { w.Case.TenantID = "private-other-tenant" }, 404, ""},
-		{"attempt binding changed", func(w *store.Workspace) { w.Execution.Attempt.ID = "other-attempt" }, 404, ""},
+		{"input hash changed", func(w *toolcontract.FrozenWorkspace) { changed := "changed-input"; w.Attempt.InputHash = &changed }, 409, "frozen_attempt_changed"},
+		{"source digest changed", func(w *toolcontract.FrozenWorkspace) { w.Documents[0].Document.Digest = "changed-original" }, 409, "frozen_attempt_changed"},
+		{"original parsed digest changed", func(w *toolcontract.FrozenWorkspace) {
+			w.Documents[0].ParsedDocument.OriginalDigest = "changed-original"
+		}, 409, "frozen_attempt_changed"},
+		{"parser compiler release drift", func(w *toolcontract.FrozenWorkspace) { w.Documents[0].ParsedDocument.ParserVersion = "2" }, 409, "frozen_attempt_changed"},
+		{"parser configuration drift", func(w *toolcontract.FrozenWorkspace) { w.Documents[0].ParsedDocument.ConfigHash = "changed-config" }, 409, "frozen_attempt_changed"},
+		{"normalization release drift", func(w *toolcontract.FrozenWorkspace) { w.Documents[0].ParsedDocument.NormalizationVersion = "norm-v2" }, 409, "frozen_attempt_changed"},
+		{"normalized source digest drift", func(w *toolcontract.FrozenWorkspace) {
+			w.Documents[0].ParsedDocument.NormalizedDigest = "changed-normalized"
+		}, 409, "frozen_attempt_changed"},
+		{"parsed artifact digest drift", func(w *toolcontract.FrozenWorkspace) {
+			w.Documents[0].ParsedDocument.ArtifactDigest = "changed-artifact"
+		}, 409, "frozen_attempt_changed"},
+		{"tenant authorization changed", func(w *toolcontract.FrozenWorkspace) { w.Case.TenantID = "private-other-tenant" }, 404, ""},
+		{"attempt binding changed", func(w *toolcontract.FrozenWorkspace) { w.Attempt.ID = "other-attempt" }, 404, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := &protocolBoundaryBackend{gatewayFakeStore: testBackend(t)}
 			changed := testBackend(t).workspace
 			test.mutate(&changed)
-			backend.workspaceRead = func(call int) (store.Workspace, error) {
+			backend.workspaceRead = func(call int) (toolcontract.FrozenWorkspace, error) {
 				if call == 1 {
 					return backend.workspace, nil
 				}
@@ -1115,21 +1122,21 @@ func TestProtocolBoundaryRechecksWorkerAuthorityBeforeDeliveringEvidence(t *test
 		status int
 		code   int
 	}{
-		{"claim already stale", 1, store.ErrToolScopeUnavailable, 409, codeInvalidRequest},
-		{"claim revoked after read", 2, store.ErrToolScopeUnavailable, 409, codeInvalidRequest},
+		{"claim already stale", 1, toolcontract.ErrScopeUnavailable, 409, codeInvalidRequest},
+		{"claim revoked after read", 2, toolcontract.ErrScopeUnavailable, 409, codeInvalidRequest},
 		{"authority storage fails after read", 2, errors.New("private-worker-store-failure"), 500, codeInternalError},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := &protocolBoundaryResolver{gatewayFakeStore: testBackend(t)}
-			backend.resolve = func(call int, in store.ToolInvocationContext) (store.ToolAuthority, error) {
+			backend.resolve = func(call int, in toolcontract.InvocationContext) (toolcontract.Authority, error) {
 				if in.TenantID != backend.user.TenantID || in.OrgID != backend.user.OrgID || in.JobID != "job-1" ||
 					in.WorkerID != "worker-1" || in.Generation != 1 || in.CaseID != "case-1" || in.RunID != "run-1" || in.AttemptID != "attempt-1" {
 					t.Error("worker authority resolution did not bind all claim and request identities")
 				}
 				if call == test.failAt {
-					return store.ToolAuthority{}, test.err
+					return toolcontract.Authority{}, test.err
 				}
-				return store.ToolAuthority{User: backend.user}, nil
+				return toolcontract.Authority{User: backend.user}, nil
 			}
 			request := protocolWorkerRequest(t, backend.gatewayFakeStore, nil)
 			response := httptest.NewRecorder()
@@ -1237,15 +1244,15 @@ type protocolRecheckBudgetBackend struct {
 	recheckErr error
 }
 
-func (b *protocolRecheckBudgetBackend) WorkspaceAttempt(user accounts.User, caseID, runID, attemptID string) (store.Workspace, error) {
-	workspace, err := b.gatewayFakeStore.WorkspaceAttempt(user, caseID, runID, attemptID)
+func (b *protocolRecheckBudgetBackend) ReadToolEvidence(user accounts.User, caseID, runID, attemptID string) (toolcontract.FrozenWorkspace, error) {
+	workspace, err := b.gatewayFakeStore.ReadToolEvidence(user, caseID, runID, attemptID)
 	if b.workspaceCalls == 2 && b.recheckErr != nil {
-		return store.Workspace{}, b.recheckErr
+		return toolcontract.FrozenWorkspace{}, b.recheckErr
 	}
 	return workspace, err
 }
 
-func (b *protocolRecheckBudgetBackend) ReserveToolCall(ctx context.Context, user accounts.User, in store.ToolCallRequest) (string, error) {
+func (b *protocolRecheckBudgetBackend) ReserveToolCall(ctx context.Context, user accounts.User, in toolcontract.CallRequest) (string, error) {
 	if b.pending {
 		return "", fault.New(429, "tool_quota_exceeded", "An unfinished tool call occupies the remaining budget.")
 	}

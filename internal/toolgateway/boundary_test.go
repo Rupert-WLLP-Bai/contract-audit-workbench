@@ -25,19 +25,19 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 type gatewayFakeStore struct {
 	user             accounts.User
 	sessionAudience  string
-	workspace        store.Workspace
+	workspace        toolcontract.FrozenWorkspace
 	workspaceErr     error
 	userCalls        int
 	workspaceCalls   int
 	reserveCalls     int
 	finishCalls      int
-	reserveRequest   store.ToolCallRequest
+	reserveRequest   toolcontract.CallRequest
 	finishStatus     string
 	finishOutputSize int64
 	cancelRequest    context.CancelFunc
@@ -54,15 +54,15 @@ func (f *gatewayFakeStore) AuthenticateSession(_ context.Context, token string) 
 	return f.user, f.sessionAudience, nil
 }
 
-func (f *gatewayFakeStore) WorkspaceAttempt(_ accounts.User, _, _, _ string) (store.Workspace, error) {
+func (f *gatewayFakeStore) ReadToolEvidence(_ accounts.User, _, _, _ string) (toolcontract.FrozenWorkspace, error) {
 	f.workspaceCalls++
 	if f.workspaceErr != nil {
-		return store.Workspace{}, f.workspaceErr
+		return toolcontract.FrozenWorkspace{}, f.workspaceErr
 	}
 	return f.workspace, nil
 }
 
-func (f *gatewayFakeStore) ReserveToolCall(_ context.Context, _ accounts.User, in store.ToolCallRequest) (string, error) {
+func (f *gatewayFakeStore) ReserveToolCall(_ context.Context, _ accounts.User, in toolcontract.CallRequest) (string, error) {
 	f.reserveCalls++
 	f.reserveRequest = in
 	if f.cancelRequest != nil {
@@ -350,9 +350,9 @@ func TestFrozenEvidenceAcceptsMaximumLengthSelectionIDs(t *testing.T) {
 	runID := strings.Repeat("r", 119) + "zZ9-_.:0A"
 	attemptID := strings.Repeat("a", 119) + "zZ9-_.:0A"
 	backend.workspace.Case.ID = caseID
-	backend.workspace.Snapshot.RunID = runID
-	backend.workspace.Execution.Attempt.ID = attemptID
-	backend.workspace.Execution.Attempt.RunID = runID
+	backend.workspace.SnapshotRunID = runID
+	backend.workspace.Attempt.ID = attemptID
+	backend.workspace.Attempt.RunID = runID
 	backend.workspace.Documents[0].Document.CaseID = caseID
 	request := mcpRequest("tools/call", ToolName, map[string]any{
 		"case_id": caseID, "run_id": runID, "attempt_id": attemptID,
@@ -376,14 +376,14 @@ func TestFrozenEvidenceRejectsMismatchedWorkspaceBindingBeforeReservation(t *tes
 	}{
 		{name: "case identity", mutate: func(b *gatewayFakeStore) { b.workspace.Case.ID = "other-case" }},
 		{name: "tenant identity", mutate: func(b *gatewayFakeStore) { b.workspace.Case.TenantID = "other-tenant" }},
-		{name: "snapshot run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Snapshot.RunID = "other-run" }},
-		{name: "missing execution", mutate: func(b *gatewayFakeStore) { b.workspace.Execution = nil }},
-		{name: "missing attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt = nil }},
-		{name: "attempt identity", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.ID = "other-attempt" }},
-		{name: "attempt run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.RunID = "other-run" }},
-		{name: "non-frozen attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.HistoryKind = "current" }},
-		{name: "missing frozen input hash", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.InputHash = nil }},
-		{name: "empty frozen input hash", mutate: func(b *gatewayFakeStore) { empty := ""; b.workspace.Execution.Attempt.InputHash = &empty }},
+		{name: "snapshot run identity", mutate: func(b *gatewayFakeStore) { b.workspace.SnapshotRunID = "other-run" }},
+
+		{name: "missing attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt = nil }},
+		{name: "attempt identity", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.ID = "other-attempt" }},
+		{name: "attempt run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.RunID = "other-run" }},
+		{name: "non-frozen attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.HistoryKind = "current" }},
+		{name: "missing frozen input hash", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.InputHash = nil }},
+		{name: "empty frozen input hash", mutate: func(b *gatewayFakeStore) { empty := ""; b.workspace.Attempt.InputHash = &empty }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := testBackend(t)
@@ -518,7 +518,7 @@ func TestFrozenEvidenceReadReturnsSelectedFrozenCitationAndChargesSerializedCont
 	if backend.reserveCalls != 1 || backend.finishCalls != 1 || backend.finishStatus != "completed" {
 		t.Fatalf("reservation lifecycle=%d/%d status=%s", backend.reserveCalls, backend.finishCalls, backend.finishStatus)
 	}
-	if backend.reserveRequest.ToolVersion != ToolVersion || backend.reserveRequest.CapabilityID != evidence.CapabilityID || backend.reserveRequest.Deadline.IsZero() {
+	if backend.reserveRequest.ToolVersion != toolcontract.EvidenceToolVersion || backend.reserveRequest.CapabilityID != evidence.CapabilityID || backend.reserveRequest.Deadline.IsZero() {
 		t.Fatalf("reservation did not carry frozen tool identity: %+v", backend.reserveRequest)
 	}
 	if backend.finishOutputSize != int64(len(response.Result.Content[0].Text)) {
@@ -571,17 +571,17 @@ func testBackend(t *testing.T) *gatewayFakeStore {
 	inputHash := "frozen-input-hash"
 	return &gatewayFakeStore{
 		user: user,
-		workspace: store.Workspace{
-			Case:     store.Case{ID: "case-1", TenantID: user.TenantID, BusinessLine: "ENT", Scenario: "telecom_dedicated_line", ContractType: "service"},
-			Snapshot: store.RunSnapshot{RunID: "run-1"},
-			Execution: &store.Execution{Attempt: &store.Attempt{
+		workspace: toolcontract.FrozenWorkspace{
+			Case:          toolcontract.CaseScope{ID: "case-1", TenantID: user.TenantID, BusinessLine: "ENT", Scenario: "telecom_dedicated_line", ContractType: "service"},
+			SnapshotRunID: "run-1",
+			Attempt: &toolcontract.FrozenAttempt{
 				ID: "attempt-1", RunID: "run-1", HistoryKind: "frozen", InputHash: &inputHash,
 				ParsedDocumentIDs: []string{"parsed-1"},
-			}},
-			Documents: []store.Interpreted{{
-				Document: store.Document{ID: "doc-1", TenantID: user.TenantID, CaseID: "case-1", Role: "draft_contract", Filename: "draft.txt", Digest: "original-digest"},
+			},
+			Documents: []toolcontract.EvidenceDocument{{
+				Document: toolcontract.OriginalDocument{ID: "doc-1", TenantID: user.TenantID, CaseID: "case-1", Role: "draft_contract", Filename: "draft.txt", Digest: "original-digest"},
 				Ready:    true, Text: text,
-				ParsedDocument: &store.ParsedDocument{
+				ParsedDocument: &toolcontract.ParsedDocument{
 					ID: "parsed-1", DocumentID: "doc-1", OriginalDigest: "original-digest", ParserID: "text-parser", ParserVersion: "1",
 					ConfigHash: "config-hash", NormalizationVersion: "norm-v1", NormalizedDigest: normalizedDigest,
 					ArtifactDigest: "artifact-digest", Status: "ready", Text: text,

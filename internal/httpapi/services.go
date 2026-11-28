@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
 )
 
@@ -190,7 +191,7 @@ func buildServiceHandler(st *store.Store, opt Options, role, credential string) 
 		mux.HandleFunc("/internal/v1/document/intake-authority", documentIntakeAuthorityHandler(st, opt.DocumentIntakeCredential))
 	}
 	if role == "core" {
-		mux.HandleFunc("/internal/v1/session-authority", coreSessionAuthorityHandler(st))
+		mux.HandleFunc(operationauthority.SessionAuthorityPath, coreSessionAuthorityHandler(st))
 		mux.HandleFunc("/internal/v1/session-operation-ticket", sessionOperationTicketHandler(st))
 		if opt.DocumentIntakeCredential != "" {
 			mux.HandleFunc("/internal/v1/document/operation-ticket", documentOperationTicketHandler(st, opt.DocumentIntakeCredential))

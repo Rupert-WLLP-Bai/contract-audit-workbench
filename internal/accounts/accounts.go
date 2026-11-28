@@ -13,7 +13,10 @@
 package accounts
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -230,4 +233,17 @@ func (user User) CommandAuthority() (CommandAuthority, bool) {
 		return CommandAuthority{}, false
 	}
 	return *user.commandAuthority, true
+}
+
+// SessionTokenDigest also hashes presented digest strings, so a stored digest
+// cannot itself be used as a bearer credential.
+func SessionTokenDigest(token string) string {
+	digest := sha256.Sum256([]byte(token))
+	return "sha256:" + hex.EncodeToString(digest[:])
+}
+
+// ValidContextVersion accepts the canonical decimal form of a positive version.
+func ValidContextVersion(raw string) bool {
+	version, err := strconv.ParseInt(raw, 10, 64)
+	return err == nil && version > 0 && strconv.FormatInt(version, 10) == raw
 }

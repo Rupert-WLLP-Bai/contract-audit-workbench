@@ -50,7 +50,7 @@ func (s *Store) EstablishSession(user accounts.User, audience string) (string, e
 		return "", err
 	}
 	item := session{
-		Token: sessionTokenDigest(token), ActorID: current.ID, Issuer: current.Issuer, Subject: current.Subject,
+		Token: accounts.SessionTokenDigest(token), ActorID: current.ID, Issuer: current.Issuer, Subject: current.Subject,
 		TenantID: current.TenantID, OrgID: current.OrgID, Audience: audience,
 		ExpiresAt: time.Now().UTC().Add(7 * 24 * time.Hour).Format(timeLayout),
 	}
@@ -112,7 +112,7 @@ func (s *Store) Logout(token string) error {
 }
 func (s *Store) LogoutContext(ctx context.Context, token string) error {
 	proof, ok := contextProof(ctx)
-	if !ok || proof.digest != sessionTokenDigest(token) {
+	if !ok || proof.digest != accounts.SessionTokenDigest(token) {
 		return fault.New(401, "session_invalid", "会话上下文不可用")
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})

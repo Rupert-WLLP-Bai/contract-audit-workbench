@@ -104,7 +104,7 @@ func TestCaseIntakeRecoversAcrossBoundSessionsPostgres(t *testing.T) {
 	err = env.harness.pool.QueryRow(ctx, `SELECT o.command_session,o.command_version,e.session_digest,e.context_version,e.request_digest,e.response_digest
 		FROM case_intake_operations o JOIN case_intake_completion_events e USING (tenant_id,operation_id) WHERE o.operation_id=$1`, first.OperationID).
 		Scan(&originalSession, &originalVersion, &completingSession, &completingVersion, &requestDigest, &responseDigest)
-	if err != nil || originalSession != sessionTokenDigest(tokenA) || originalVersion != 1 || completingSession != sessionTokenDigest(tokenB) || completingVersion != 1 || responseDigest != complete.Digest || requestDigest != requestDigestExpected {
+	if err != nil || originalSession != accounts.SessionTokenDigest(tokenA) || originalVersion != 1 || completingSession != accounts.SessionTokenDigest(tokenB) || completingVersion != 1 || responseDigest != complete.Digest || requestDigest != requestDigestExpected {
 		t.Fatalf("original stamp or atomic current-session audit changed: err=%v", err)
 	}
 	if err := env.harness.pool.QueryRow(ctx, `SELECT request_json FROM case_intake_requests WHERE operation_id=$1`, first.OperationID).Scan(&currentRequest); err != nil || !bytes.Equal(originalRequest, currentRequest) {
@@ -425,7 +425,7 @@ func TestCaseIntakeSessionRecoveryBoundariesPostgres(t *testing.T) {
 	if !ok {
 		t.Fatal("current session did not carry command proof")
 	}
-	stale := BindCommandUser(userB, tokenB, "999", proof.Revision)
+	stale := accounts.WithCommandAuthority(userB, accounts.CommandAuthority{SessionDigest: accounts.SessionTokenDigest(tokenB), ContextVersion: "999", Revision: proof.Revision})
 	if _, err := core.BeginCaseIntake(ctxB, stale, value); err == nil {
 		t.Fatal("old context version entered intake recovery")
 	}

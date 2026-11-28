@@ -231,7 +231,7 @@ func (s *Store) sessionFromDB(ctx context.Context, token string) (session, accou
 	if token == "" {
 		return session{}, accounts.User{}, fault.Unauthenticated("登录已失效或账号密码不正确")
 	}
-	return s.sessionFromDigest(ctx, sessionTokenDigest(token))
+	return s.sessionFromDigest(ctx, accounts.SessionTokenDigest(token))
 }
 
 func (s *Store) sessionFromDigest(ctx context.Context, digest string) (session, accounts.User, error) {

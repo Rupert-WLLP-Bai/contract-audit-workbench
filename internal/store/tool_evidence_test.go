@@ -23,6 +23,7 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/rulepack"
 	"contractaudit/internal/telecom"
+	"contractaudit/internal/toolcontract"
 )
 
 type scriptedToolEvidenceReader struct {
@@ -117,7 +118,7 @@ func newToolEvidenceFixture(t *testing.T) toolEvidenceFixture {
 func buildToolPayload(t *testing.T, fixture toolEvidenceFixture, capability string, facts ...rulepack.Fact) json.RawMessage {
 	t.Helper()
 	body := toolEvidencePayload{
-		SchemaVersion: toolEvidenceSchemaVersion, ToolVersion: toolEvidenceToolVersion,
+		SchemaVersion: toolcontract.EvidenceSchemaVersion, ToolVersion: toolcontract.EvidenceToolVersion,
 		CaseID: fixture.claim.CaseID, RunID: fixture.runID, AttemptID: fixture.attemptID,
 		CapabilityID: capability, Status: toolEvidenceStatusEmpty,
 	}

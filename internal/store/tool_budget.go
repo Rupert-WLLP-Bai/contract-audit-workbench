@@ -20,25 +20,19 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/toolcontract"
 	"github.com/jackc/pgx/v5"
 )
 
 const (
-	toolCallVersion           = "frozen-evidence/v1"
 	toolCallAttemptLimit      = 32
 	toolCallTenantMinuteLimit = 120
 	toolCallOutputLimit       = 64 << 10
 )
 
-// ToolCallRequest identifies one bounded read against an exact frozen attempt.
-type ToolCallRequest struct {
-	CaseID, RunID, AttemptID, CapabilityID, ToolVersion string
-	Deadline                                            time.Time
-}
-
 // ReserveToolCall atomically checks the current authorization and shared PG
 // budgets before recording one consumed tool invocation.
-func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in ToolCallRequest) (string, error) {
+func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in toolcontract.CallRequest) (string, error) {
 	ctx = commandContext(ctx, user)
 	if ctx == nil {
 		ctx = context.Background()
@@ -59,7 +53,7 @@ func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in Tool
 	if err != nil {
 		return "", err
 	}
-	if caseItem.BusinessLine != "ENT" || caseItem.Scenario != "telecom_dedicated_line" || caseItem.ContractType != "service" {
+	if !toolcontract.SupportsDedicatedLineService(caseItem.BusinessLine, caseItem.Scenario, caseItem.ContractType) {
 		return "", fault.Invalid("工具能力不适用于此类案件")
 	}
 
@@ -78,7 +72,7 @@ func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in Tool
 	if err != nil {
 		return "", err
 	}
-	if caseItem.BusinessLine != "ENT" || caseItem.Scenario != "telecom_dedicated_line" || caseItem.ContractType != "service" {
+	if !toolcontract.SupportsDedicatedLineService(caseItem.BusinessLine, caseItem.Scenario, caseItem.ContractType) {
 		return "", fault.Invalid("工具能力不适用于此类案件")
 	}
 	var databaseNow time.Time
@@ -190,7 +184,7 @@ func (s *Store) FinishToolCall(ctx context.Context, user accounts.User, callID, 
 	return tx.Commit(ctx)
 }
 
-func validateToolCallRequest(in ToolCallRequest, now time.Time) error {
+func validateToolCallRequest(in toolcontract.CallRequest, now time.Time) error {
 	if !validToolBudgetID(in.CaseID) || !validToolBudgetID(in.RunID) || !validToolBudgetID(in.AttemptID) {
 		return fault.Invalid("案件、审查和执行编号的长度或格式不符合要求")
 	}
@@ -199,7 +193,7 @@ func validateToolCallRequest(in ToolCallRequest, now time.Time) error {
 	default:
 		return fault.Invalid("工具能力不受支持")
 	}
-	if in.ToolVersion != toolCallVersion {
+	if in.ToolVersion != toolcontract.EvidenceToolVersion {
 		return fault.Invalid("工具版本不受支持")
 	}
 	if in.Deadline.IsZero() || !in.Deadline.After(now) || in.Deadline.After(now.Add(60*time.Second)) {

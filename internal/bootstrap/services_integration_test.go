@@ -43,7 +43,9 @@ import (
 	"contractaudit/internal/documentservice"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 	"contractaudit/internal/toolgateway"
 	"github.com/jackc/pgx/v5"
 )
@@ -483,7 +485,7 @@ func TestToolGatewaySessionAuthorityPreservesDatabaseMembershipOverHTTP(t *testi
 	if err != nil || login.SessionToken == "" || !login.User.HasResolvedMembership() {
 		t.Fatalf("resolve verified OIDC login: result=%+v err=%v", login, err)
 	}
-	resolver, err := toolgateway.NewCoreSessionResolver(env.coreAuthorityURL, "", true, "test", 5*time.Second)
+	resolver, err := operationauthority.NewClientSessionResolver(env.coreAuthorityURL, "", "test", true, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +566,7 @@ func TestToolGatewayClaimAuthorityRechecksLiveFrozenJobThroughCoreHTTP(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := store.ToolInvocationContext{TenantID: claim.TenantID, OrgID: claim.OrgID, JobID: claim.JobID,
+	request := toolcontract.InvocationContext{TenantID: claim.TenantID, OrgID: claim.OrgID, JobID: claim.JobID,
 		WorkerID: claim.WorkerID, Generation: claim.Generation, CaseID: claim.CaseID, RunID: claim.RunID, AttemptID: claim.AttemptID}
 	for i := range 2 {
 		authority, err := resolver.AuthorizeToolResolution(env.ctx, request)

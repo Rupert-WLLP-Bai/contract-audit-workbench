@@ -25,6 +25,7 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/model"
+	"contractaudit/internal/toolcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -32,7 +33,7 @@ import (
 type crossOrgToolAuthority struct{ core *Store }
 
 func (a crossOrgToolAuthority) ResolveOperation(ctx context.Context, scope model.DelegatedScope) (accounts.User, error) {
-	authority, err := a.core.ResolveWorkerClaimAuthority(ctx, ToolInvocationContext{
+	authority, err := a.core.ResolveWorkerClaimAuthority(ctx, toolcontract.InvocationContext{
 		TenantID: scope.TenantID, OrgID: scope.OrgID, CaseID: scope.CaseID,
 		JobID: scope.JobID, WorkerID: scope.WorkerID, Generation: scope.Generation,
 		RunID: scope.RunID, AttemptID: scope.AttemptID,
@@ -43,7 +44,7 @@ func (a crossOrgToolAuthority) ResolveOperation(ctx context.Context, scope model
 	encoded, err := json.Marshal(scope)
 	proof, ok := authority.User.CommandAuthority()
 	if err != nil || !ok || authority.User.ID != scope.ActorID || !bytes.Equal(proof.OperationScope, encoded) {
-		return accounts.User{}, ErrToolScopeUnavailable
+		return accounts.User{}, toolcontract.ErrScopeUnavailable
 	}
 	return authority.User, nil
 }
@@ -266,7 +267,7 @@ func TestCrossOrganizationGenerationPreservesCaseIdentity(t *testing.T) {
 		if _, err := execution.prepareAttempt(claimContext, claim.RunID, claim.AttemptID, models); err != nil {
 			t.Fatalf("freeze cross-organization attempt: %v", err)
 		}
-		request := ToolInvocationContext{
+		request := toolcontract.InvocationContext{
 			TenantID: claim.TenantID, OrgID: claim.OrgID, JobID: claim.JobID,
 			WorkerID: claim.WorkerID, Generation: claim.Generation, CaseID: claim.CaseID,
 			RunID: claim.RunID, AttemptID: claim.AttemptID,
@@ -277,12 +278,12 @@ func TestCrossOrganizationGenerationPreservesCaseIdentity(t *testing.T) {
 		}
 		forged := request
 		forged.OrgID = collaborator.OrgID
-		if _, err := tool.AuthorizeToolResolution(workerContext, forged); !errors.Is(err, ErrToolScopeUnavailable) {
+		if _, err := tool.AuthorizeToolResolution(workerContext, forged); !errors.Is(err, toolcontract.ErrScopeUnavailable) {
 			t.Fatalf("actor home organization replaced the authoritative case organization: %v", err)
 		}
 		crosswalk.Memberships[1].Grants = []access.Grant{}
 		applyCrosswalk(t)
-		if _, err := tool.AuthorizeToolResolution(workerContext, request); !errors.Is(err, ErrToolScopeUnavailable) {
+		if _, err := tool.AuthorizeToolResolution(workerContext, request); !errors.Is(err, toolcontract.ErrScopeUnavailable) {
 			t.Fatalf("revoked cross-organization grant still authorized frozen tool evidence: %v", err)
 		}
 	})

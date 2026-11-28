@@ -133,6 +133,21 @@ class NamedPolicyTests(unittest.TestCase):
         legacy["ratchet"]["legacy_store_importers"].append("internal/modelgateway")
         self.assertEqual(self.inspect(records, legacy)["violations"], [])
 
+    def test_tool_gateway_cannot_reach_store_through_authority(self):
+        gateway = "contractaudit/internal/toolgateway"
+        authority = "contractaudit/internal/operationauthority"
+        store = "contractaudit/internal/store"
+        records = self.records() + [
+            {"ImportPath": gateway, "GoFiles": ["profile.go"], "Imports": [authority]},
+            {"ImportPath": authority, "GoFiles": ["session.go"], "Imports": [store]},
+        ]
+        matches = [
+            item["path"]
+            for item in self.inspect(records)["violations"]
+            if item["rule"] == "toolgateway-no-transitive-store"
+        ]
+        self.assertEqual(matches, [[gateway, authority, store]])
+
     def test_gateway_forbids_both_direct_orchestration_edges(self):
         report = self.inspect(
             self.records(

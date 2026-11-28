@@ -71,8 +71,7 @@
     "legacy_store_importers": [
       "internal/bootstrap",
       "internal/documentservice",
-      "internal/httpapi",
-      "internal/toolgateway"
+      "internal/httpapi"
     ],
     "domains": [
       {

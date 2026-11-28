@@ -20,6 +20,7 @@ import (
 
 	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 const maxClaimAuthorityRequest = 4 << 10
@@ -52,7 +53,7 @@ func claimAuthorityHandler(st *store.Store, credential, phase string) http.Handl
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid claim authority request", "code": "claim_invalid"})
 			return
 		}
-		authority, err := st.ResolveWorkerClaimAuthority(r.Context(), store.ToolInvocationContext{
+		authority, err := st.ResolveWorkerClaimAuthority(r.Context(), toolcontract.InvocationContext{
 			TenantID: request.TenantID, OrgID: request.OrgID, JobID: request.JobID, WorkerID: request.WorkerID,
 			Generation: request.Generation, CaseID: request.CaseID, RunID: request.RunID, AttemptID: request.AttemptID,
 		}, phase)

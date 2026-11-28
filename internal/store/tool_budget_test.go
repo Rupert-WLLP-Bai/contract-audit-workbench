@@ -19,6 +19,7 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/toolcontract"
 )
 
 func newFrozenToolBudgetFixture(t *testing.T) (durableFixture, bool) {
@@ -43,10 +44,10 @@ func toolBudgetScopeFor(fixture durableFixture) toolBudgetScope {
 	return toolBudgetScope{caseID: fixture.caseID, runID: fixture.runID, attemptID: fixture.attemptID}
 }
 
-func toolBudgetRequest(scope toolBudgetScope) ToolCallRequest {
-	return ToolCallRequest{
+func toolBudgetRequest(scope toolBudgetScope) toolcontract.CallRequest {
+	return toolcontract.CallRequest{
 		CaseID: scope.caseID, RunID: scope.runID, AttemptID: scope.attemptID,
-		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolCallVersion,
+		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolcontract.EvidenceToolVersion,
 		Deadline: time.Now().UTC().Add(50 * time.Second),
 	}
 }

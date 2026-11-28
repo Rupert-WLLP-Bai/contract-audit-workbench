@@ -33,6 +33,7 @@ import (
 	"contractaudit/internal/config"
 	"contractaudit/internal/documentservice"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/process"
 )
 
@@ -76,7 +77,7 @@ func run() error {
 	// browser's Origin unchanged, so this hop needs the same allowlist as the
 	// gateway: otherwise every browser write through the edge is refused as an
 	// untrusted origin even though the edge accepted it.
-	sessionResolver, err := httpapi.NewCoreSessionResolver(serviceConfig.CoreAuthorityURL, serviceConfig.CoreAuthorityCAFile, serviceConfig.AppEnv, serviceConfig.AllowInsecureDev, 5*time.Second)
+	sessionResolver, err := operationauthority.NewSessionResolver(serviceConfig.CoreAuthorityURL, serviceConfig.CoreAuthorityCAFile, serviceConfig.AppEnv, serviceConfig.AllowInsecureDev, 5*time.Second)
 	if err != nil {
 		return err
 	}

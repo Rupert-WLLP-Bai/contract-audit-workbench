@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 func TestSessionResolverFromEnvRequiresBoundedAuthorityTransport(t *testing.T) {
@@ -63,11 +63,11 @@ func (b *fakeBackend) AuthenticateSession(context.Context, string) (accounts.Use
 	return accounts.User{ID: "demo-admin", Role: "admin", TenantID: "local-demo", OrgID: "demo-org", Enabled: true}, "client", nil
 }
 
-func (b *fakeBackend) WorkspaceAttempt(accounts.User, string, string, string) (store.Workspace, error) {
-	return store.Workspace{}, nil
+func (b *fakeBackend) ReadToolEvidence(accounts.User, string, string, string) (toolcontract.FrozenWorkspace, error) {
+	return toolcontract.FrozenWorkspace{}, nil
 }
 
-func (b *fakeBackend) ReserveToolCall(context.Context, accounts.User, store.ToolCallRequest) (string, error) {
+func (b *fakeBackend) ReserveToolCall(context.Context, accounts.User, toolcontract.CallRequest) (string, error) {
 	return "call_1", nil
 }
 
@@ -75,9 +75,9 @@ func (b *fakeBackend) FinishToolCall(context.Context, accounts.User, string, str
 	return nil
 }
 
-func (b *fakeBackend) AuthorizeToolResolution(context.Context, store.ToolInvocationContext) (store.ToolAuthority, error) {
+func (b *fakeBackend) AuthorizeToolResolution(context.Context, toolcontract.InvocationContext) (toolcontract.Authority, error) {
 	b.resolutions.Add(1)
-	return store.ToolAuthority{User: accounts.User{ID: "demo-admin", TenantID: "local-demo", OrgID: "demo-org", Enabled: true}}, nil
+	return toolcontract.Authority{User: accounts.User{ID: "demo-admin", TenantID: "local-demo", OrgID: "demo-org", Enabled: true}}, nil
 }
 
 func workerRequest(t *testing.T, serviceKey string, jobContext string) *http.Request {

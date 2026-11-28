@@ -532,7 +532,7 @@ func (f *oidcHTTPFixture) logoutSession(t *testing.T, client *http.Client, audie
 		store.SessionContext
 		Audience string `json:"audience"`
 	}
-	if err := json.Unmarshal(session.body, &metadata); err != nil || metadata.Audience != audience || !store.ValidContextVersion(metadata.ActiveContext.ContextVersion) || metadata.CSRFToken == "" {
+	if err := json.Unmarshal(session.body, &metadata); err != nil || metadata.Audience != audience || !accounts.ValidContextVersion(metadata.ActiveContext.ContextVersion) || metadata.CSRFToken == "" {
 		t.Fatalf("invalid logout session context audience=%q: %v", audience, err)
 	}
 	request, err := http.NewRequest(http.MethodDelete, f.base+path, nil)

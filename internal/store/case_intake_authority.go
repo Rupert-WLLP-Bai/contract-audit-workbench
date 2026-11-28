@@ -64,7 +64,7 @@ func (s *Store) CreateDocumentIntakeTicket(ctx context.Context, user accounts.Us
 	}
 	ticketDigest := identityTokenDigest(ticket)
 	bodyHash := caseIntakeDigest(body)
-	sessionDigest := sessionTokenDigest(sessionToken)
+	sessionDigest := accounts.SessionTokenDigest(sessionToken)
 	proof, hasProof := contextProof(ctx)
 	contextVersion, versionErr := strconv.ParseInt(proof.version, 10, 64)
 	if !hasProof || proof.digest != sessionDigest || versionErr != nil || contextVersion < 1 || strconv.FormatInt(contextVersion, 10) != proof.version {

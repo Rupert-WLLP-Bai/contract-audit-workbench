@@ -10,7 +10,11 @@
 
 package store
 
-import "context"
+import (
+	"context"
+
+	"contractaudit/internal/accounts"
+)
 
 type admissionSessionContextKey struct{}
 
@@ -21,7 +25,7 @@ func WithAdmissionSessionToken(ctx context.Context, token string) context.Contex
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return context.WithValue(ctx, admissionSessionContextKey{}, sessionTokenDigest(token))
+	return context.WithValue(ctx, admissionSessionContextKey{}, accounts.SessionTokenDigest(token))
 }
 
 func admissionSessionDigest(ctx context.Context) string {

@@ -85,7 +85,7 @@ func (s *Store) RequestSupportGrant(ctx context.Context, user accounts.User, cas
 	return s.supportCommand(ctx, user, "request", "", caseID, input.PrincipalID, "", input)
 }
 func (s *Store) ChangeSupportGrant(ctx context.Context, user accounts.User, id, action, expected string) (SupportGrant, error) {
-	if !canonicalUUID(id) || !ValidContextVersion(expected) || (action != "approve" && action != "revoke") {
+	if !canonicalUUID(id) || !accounts.ValidContextVersion(expected) || (action != "approve" && action != "revoke") {
 		return SupportGrant{}, fault.Invalid("支援授权命令无效")
 	}
 	return s.supportCommand(ctx, user, action, id, "", "", expected, SupportGrantRequest{})

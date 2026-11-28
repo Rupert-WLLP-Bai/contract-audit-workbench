@@ -13,6 +13,8 @@ package store
 import (
 	"context"
 	"errors"
+
+	"contractaudit/internal/accounts"
 )
 
 // ClauseOriginalReader reads through Document's currently authorized original
@@ -41,7 +43,7 @@ func (s *Store) readClauseOriginal(ctx context.Context, doc Document) ([]byte, e
 	if reader == nil || token == "" {
 		return nil, errors.New("authorized document original reader unavailable")
 	}
-	if proof, ok := contextProof(ctx); ok && proof.digest != "" && proof.digest != sessionTokenDigest(token) {
+	if proof, ok := contextProof(ctx); ok && proof.digest != "" && proof.digest != accounts.SessionTokenDigest(token) {
 		return nil, errors.New("document session does not match command authority")
 	}
 	body, err := reader.ReadClauseOriginal(ctx, doc.CaseID, doc.ID, token)

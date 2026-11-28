@@ -14,7 +14,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 func TestEvidencePayloadPublicBoundaryRejectsIdentityAndAuthorizationDrift(t *testing.T) {
@@ -46,7 +46,7 @@ func TestEvidencePayloadIgnoresMalformedUnpinnedSourceThroughHandler(t *testing.
 	unselected.Document.TenantID = "tenant-other"
 	unselected.ParsedDocument.ID = "parsed-unpinned"
 	unselected.ParsedDocument.Text = string([]byte{0xff})
-	backend.workspace.Documents = append([]store.Interpreted{unselected}, backend.workspace.Documents...)
+	backend.workspace.Documents = append([]toolcontract.EvidenceDocument{unselected}, backend.workspace.Documents...)
 
 	response := httptest.NewRecorder()
 	NewHandler(backend, Options{}).ServeHTTP(response, protocolRequest(t, "tools/call", nil))
@@ -76,7 +76,7 @@ func TestEvidencePayloadPublicBoundaryDeniesDisabledPrincipalBeforeReservation(t
 
 func TestEvidencePayloadPublicBoundaryReturnsEmptyResultWithoutSources(t *testing.T) {
 	backend := testBackend(t)
-	backend.workspace.Execution.Attempt.ParsedDocumentIDs = nil
+	backend.workspace.Attempt.ParsedDocumentIDs = nil
 	backend.workspace.Documents = nil
 	response := httptest.NewRecorder()
 	NewHandler(backend, Options{}).ServeHTTP(response, protocolRequest(t, "tools/call", nil))

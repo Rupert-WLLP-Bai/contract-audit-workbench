@@ -18,14 +18,13 @@ import (
 	"time"
 
 	"contractaudit/internal/rulepack"
+	"contractaudit/internal/toolcontract"
 )
 
 // These mirror the frozen-evidence transport contract. The tool gateway keeps
 // its payload types private, so the worker decodes the same documented JSON into
 // its own types; any drift fails the identity guard instead of being accepted.
 const (
-	toolEvidenceSchemaVersion = "frozen-evidence/v1"
-	toolEvidenceToolVersion   = "frozen-evidence/v1"
 	toolEvidenceStatusFound   = "found"
 	toolEvidenceStatusEmpty   = "no_supported_statement"
 	maxToolEvidenceFacts      = 32
@@ -253,7 +252,7 @@ func validateToolEvidencePayload(raw json.RawMessage, claim JobClaim, runID, att
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return nil, toolEvidenceRejected, "tool_evidence_payload_invalid", 0, errToolEvidenceContract
 	}
-	if payload.SchemaVersion != toolEvidenceSchemaVersion || payload.ToolVersion != toolEvidenceToolVersion ||
+	if payload.SchemaVersion != toolcontract.EvidenceSchemaVersion || payload.ToolVersion != toolcontract.EvidenceToolVersion ||
 		payload.CaseID != claim.CaseID || payload.RunID != runID || payload.AttemptID != attemptID ||
 		payload.CapabilityID != capability.CapabilityID {
 		return nil, toolEvidenceRejected, "tool_evidence_binding_mismatch", 0, errToolEvidenceContract

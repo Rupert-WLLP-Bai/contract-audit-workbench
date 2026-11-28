@@ -161,7 +161,7 @@ func assertCrossOrganizationMembershipScope(t *testing.T, ctx context.Context, a
 	if err = setLocalScope(ctx, bindTx, userScope(login.User)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = bindTx.Exec(ctx, `SELECT tenant_identity_bind_admission($1,'cross-org-job')`, sessionTokenDigest(login.SessionToken)); err != nil {
+	if _, err = bindTx.Exec(ctx, `SELECT tenant_identity_bind_admission($1,'cross-org-job')`, accounts.SessionTokenDigest(login.SessionToken)); err != nil {
 		t.Fatalf("authorized cross-org admission rejected: %v", err)
 	}
 	if err = bindTx.Commit(ctx); err != nil {

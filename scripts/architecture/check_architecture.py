@@ -488,9 +488,9 @@ def inspect_policies(records: list[dict], config: dict, report: dict) -> None:
     }
 
 
-def inspect_gateway_reachability(module: str, imports: dict[str, list[str]], report: dict) -> None:
-    gateway = module + "internal/modelgateway"
-    forbidden = (module + "internal/store", module + "internal/agentflow")
+def inspect_gateway_reachability(
+    gateway: str, forbidden: tuple[str, ...], rule: str, imports: dict[str, list[str]], report: dict
+) -> None:
     queue = deque([(gateway,)])
     visited = {gateway}
     while queue:
@@ -504,8 +504,8 @@ def inspect_gateway_reachability(module: str, imports: dict[str, list[str]], rep
                     report["violations"].append(
                         {
                             "policy_id": "domain-ratchet",
-                            "check_id": "modelgateway-no-transitive-store-or-agentflow",
-                            "rule": "modelgateway-no-transitive-store-or-agentflow",
+                            "check_id": rule,
+                            "rule": rule,
                             "from": gateway,
                             "to": target,
                             "path": [*path, target],
@@ -586,7 +586,13 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
     if missing:
         raise Blocked(f"registered domain packages missing from GoList: {sorted(missing)}")
     if "internal/modelgateway" not in legacy:
-        inspect_gateway_reachability(module, production_imports, report)
+        inspect_gateway_reachability(
+            module + "internal/modelgateway",
+            (module + "internal/store", module + "internal/agentflow"),
+            "modelgateway-no-transitive-store-or-agentflow",
+            production_imports,
+            report,
+        )
         if "scope" in report:
             report["scope"]["imports"] = (
                 "production Imports with targeted Model Gateway reachability"
@@ -594,6 +600,20 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
             report["scope"]["transitive_dependencies_included"] = True
             report["scope"]["modelgateway_store_indirect_path_policy"] = (
                 "Model Gateway cannot reach Store or agentflow through production imports"
+            )
+    if "internal/toolgateway" not in legacy:
+        inspect_gateway_reachability(
+            module + "internal/toolgateway",
+            (module + "internal/store",),
+            "toolgateway-no-transitive-store",
+            production_imports,
+            report,
+        )
+        if "scope" in report:
+            report["scope"]["imports"] = "production Imports with targeted gateway reachability"
+            report["scope"]["transitive_dependencies_included"] = True
+            report["scope"]["toolgateway_store_indirect_path_policy"] = (
+                "Tool Gateway cannot reach Store through production imports"
             )
     report["ratchet"] = {
         "status": "FAIL"
