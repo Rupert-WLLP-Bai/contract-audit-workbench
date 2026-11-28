@@ -11,11 +11,15 @@
 package httpapi_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"maps"
 	"math"
 	"net/http"
@@ -33,6 +37,7 @@ import (
 	"unicode/utf8"
 
 	"contractaudit/internal/apidocs"
+	"contractaudit/internal/clmsource"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/store"
 )
@@ -213,155 +218,70 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 			return true
 		})
 	}
-	// Declared internal endpoints are separately mounted on the service mux. Their mux
-	// patterns have no method, so derive POST only after checking the actual
-	// factory and its method guard. Other service RPCs are outside this check.
-	serviceFile, err := parser.ParseFile(token.NewFileSet(), "services.go", nil, 0)
+	// Signed source routes are mounted on the Core service mux. Verify the
+	// mounted behavior so the shared method guard can change implementation.
+	const tenantID = "tenant-a"
+	payment := httpapi.PaymentReceiptSourceCredential{
+		TenantID: tenantID, SourceID: "finance-a", KeyID: "payment-key", Secret: strings.Repeat("p", 32),
+	}
+	asset := httpapi.AssetReceiptSourceCredential{
+		TenantID: tenantID, SourceID: "erp-a", KeyID: "asset-key", Secret: strings.Repeat("a", 32),
+	}
+	observation := httpapi.ContractSourceCredential{
+		TenantID: tenantID, SourceID: "contract-a", KeyID: "contract-key", Secret: strings.Repeat("c", 32),
+		Kind: clmsource.SourceReal, ReadOnly: true, VersionOrdering: clmsource.VersionOpaque,
+		AllowedCases: []store.ContractSourceCaseScope{{OrgID: "org-a", CaseID: "case-a"}},
+	}
+	core, err := httpapi.ServiceHandler(&store.Store{}, httpapi.Options{
+		Durable: true, PaymentReceiptSources: []httpapi.PaymentReceiptSourceCredential{payment},
+		AssetReceiptSources:       []httpapi.AssetReceiptSourceCredential{asset},
+		ContractSourceCredentials: []httpapi.ContractSourceCredential{observation},
+	}, "core", strings.Repeat("g", 32))
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipts := map[string]struct{ factory, option string }{
-		"/internal/v1/payment-receipts":             {"paymentReceiptHandler", "PaymentReceiptSources"},
-		"/internal/v1/asset-receipts":               {"assetReceiptHandler", "AssetReceiptSources"},
-		"/internal/v1/contract-source-observations": {"contractSourceObservationHandler", "ContractSourceCredentials"},
-	}
-	seenReceipts := map[string]bool{}
-	for path, expected := range receipts {
-		guarded := false
-		for _, source := range extraRoutes {
-			for _, decl := range source.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok || fn.Name.Name != expected.factory || fn.Body == nil {
-					continue
-				}
-				for _, stmt := range fn.Body.List {
-					ret, ok := stmt.(*ast.ReturnStmt)
-					if !ok || len(ret.Results) != 1 {
-						continue
-					}
-					wrap, ok := ret.Results[0].(*ast.CallExpr)
-					if !ok || len(wrap.Args) != 1 {
-						continue
-					}
-					selector, ok := wrap.Fun.(*ast.SelectorExpr)
-					if !ok || selector.Sel.Name != "HandlerFunc" {
-						continue
-					}
-					pkg, ok := selector.X.(*ast.Ident)
-					if !ok || pkg.Name != "http" {
-						continue
-					}
-					callback, ok := wrap.Args[0].(*ast.FuncLit)
-					if !ok {
-						continue
-					}
-					for _, statement := range callback.Body.List {
-						condition, ok := statement.(*ast.IfStmt)
-						if !ok || condition.Else != nil {
-							continue
-						}
-						comparison, ok := condition.Cond.(*ast.BinaryExpr)
-						if !ok || comparison.Op != token.NEQ {
-							continue
-						}
-						left, lok := comparison.X.(*ast.SelectorExpr)
-						right, rok := comparison.Y.(*ast.SelectorExpr)
-						if !lok || !rok {
-							continue
-						}
-						lx, lok := left.X.(*ast.Ident)
-						rx, rok := right.X.(*ast.Ident)
-						if !lok || !rok || lx.Name != "r" || left.Sel.Name != "Method" || rx.Name != "http" || right.Sel.Name != "MethodPost" {
-							continue
-						}
-						if len(condition.Body.List) < 2 {
-							continue
-						}
-						last := condition.Body.List[len(condition.Body.List)-1]
-						if ret, ok := last.(*ast.ReturnStmt); !ok || len(ret.Results) != 0 {
-							continue
-						}
-						for _, inner := range condition.Body.List[:len(condition.Body.List)-1] {
-							expr, ok := inner.(*ast.ExprStmt)
-							if !ok {
-								continue
-							}
-							call, ok := expr.X.(*ast.CallExpr)
-							if !ok || len(call.Args) != 1 {
-								continue
-							}
-							method, ok := call.Fun.(*ast.SelectorExpr)
-							if !ok || method.Sel.Name != "WriteHeader" {
-								continue
-							}
-							w, ok := method.X.(*ast.Ident)
-							status, sok := call.Args[0].(*ast.SelectorExpr)
-							if !ok || w.Name != "w" || !sok {
-								continue
-							}
-							statusPkg, ok := status.X.(*ast.Ident)
-							if ok && statusPkg.Name == "http" && status.Sel.Name == "StatusMethodNotAllowed" {
-								guarded = true
-							}
-						}
-					}
-				}
+	for _, source := range []struct {
+		path, headerPrefix, preamble, authCode, invalidBody string
+		sourceID, keyID, secret                             string
+	}{
+		{"/internal/v1/payment-receipts", "X-Payment-Source-", "", "payment_source_unauthenticated", "invalid receipt payload", payment.SourceID, payment.KeyID, payment.Secret},
+		{"/internal/v1/asset-receipts", "X-Asset-Source-", "asset_receipt\n/internal/v1/asset-receipts\n", "asset_source_unauthenticated", "invalid asset receipt payload", asset.SourceID, asset.KeyID, asset.Secret},
+		{"/internal/v1/contract-source-observations", "X-CLM-Source-", "clm_contract_source_observation/v1\nPOST\n/internal/v1/contract-source-observations\n", "contract_source_unauthenticated", "invalid contract source payload", observation.SourceID, observation.KeyID, observation.Secret},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions, http.MethodTrace, http.MethodConnect} {
+			wrongMethod := httptest.NewRecorder()
+			core.ServeHTTP(wrongMethod, httptest.NewRequest(method, source.path, nil))
+			if wrongMethod.Code != http.StatusMethodNotAllowed || wrongMethod.Header().Get("Allow") != http.MethodPost {
+				t.Fatalf("%s %s must return 405 and Allow POST, got %d %v", method, source.path, wrongMethod.Code, wrongMethod.Header())
 			}
 		}
-		if !guarded {
-			t.Fatalf("%s lacks its POST method guard", expected.factory)
+		unsigned := httptest.NewRecorder()
+		core.ServeHTTP(unsigned, httptest.NewRequest(http.MethodPost, source.path, nil))
+		var failure map[string]string
+		if err := json.Unmarshal(unsigned.Body.Bytes(), &failure); err != nil || unsigned.Code != http.StatusUnauthorized || failure["code"] != source.authCode {
+			t.Fatalf("%s unsigned POST must reach its own source check, got %d %s", source.path, unsigned.Code, unsigned.Body)
 		}
-		ast.Inspect(serviceFile, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok || len(call.Args) != 2 {
-				return true
-			}
-			method, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || method.Sel.Name != "Handle" {
-				return true
-			}
-			mux, ok := method.X.(*ast.Ident)
-			if !ok || mux.Name != "mux" {
-				return true
-			}
-			literal, literalOK := call.Args[0].(*ast.BasicLit)
-			actualPath := ""
-			if literalOK && literal.Kind == token.STRING {
-				actualPath = routeLiteral(literal)
-			}
-			factory, factoryOK := call.Args[1].(*ast.CallExpr)
-			name := ""
-			if factoryOK {
-				if id, ok := factory.Fun.(*ast.Ident); ok {
-					name = id.Name
-				}
-			}
-			if actualPath != path && name != expected.factory {
-				return true
-			}
-			if actualPath != path || name != expected.factory || len(factory.Args) != 2 {
-				t.Fatalf("invalid %s registration", path)
-			}
-			storeArg, ok := factory.Args[0].(*ast.Ident)
-			option, optionOK := factory.Args[1].(*ast.SelectorExpr)
-			if !ok || storeArg.Name != "st" || !optionOK || option.Sel.Name != expected.option {
-				t.Fatalf("invalid %s factory arguments", path)
-			}
-			opt, ok := option.X.(*ast.Ident)
-			if !ok || opt.Name != "opt" || seenReceipts[path] {
-				t.Fatalf("invalid or duplicate %s registration", path)
-			}
-			seenReceipts[path] = true
-			key := http.MethodPost + " " + actualPath
-			if _, exists := routes[key]; exists {
-				t.Fatalf("duplicate registered route: %s", key)
-			}
-			routes[key] = name
-			return true
-		})
-		if !seenReceipts[path] {
-			t.Fatalf("missing %s registration", path)
+		// An authenticated but unknown field exercises the mounted credential
+		// mapping and strict decoder without reaching the database.
+		const body = `{"unknown_field":true}`
+		stamp := strconv.FormatInt(time.Now().Unix(), 10)
+		mac := hmac.New(sha256.New, []byte(source.secret))
+		_, _ = io.WriteString(mac, source.preamble+tenantID+"\n"+source.sourceID+"\n"+source.keyID+"\n"+stamp+"\n"+body)
+		request := httptest.NewRequest(http.MethodPost, source.path, strings.NewReader(body))
+		request.Header.Set(source.headerPrefix+"Key-ID", source.keyID)
+		request.Header.Set(source.headerPrefix+"Timestamp", stamp)
+		request.Header.Set(source.headerPrefix+"Signature", hex.EncodeToString(mac.Sum(nil)))
+		invalid := httptest.NewRecorder()
+		core.ServeHTTP(invalid, request)
+		failure = nil
+		if err := json.Unmarshal(invalid.Body.Bytes(), &failure); err != nil || invalid.Code != http.StatusBadRequest || failure["code"] != "invalid_request" || failure["error"] != source.invalidBody {
+			t.Fatalf("%s signed POST must reach strict decoding, got %d %s", source.path, invalid.Code, invalid.Body)
 		}
+		key := http.MethodPost + " " + source.path
+		if _, exists := routes[key]; exists {
+			t.Fatalf("duplicate registered route: %s", key)
+		}
+		routes[key] = source.authCode
 	}
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
 	jsonFields := map[string][]string{}
