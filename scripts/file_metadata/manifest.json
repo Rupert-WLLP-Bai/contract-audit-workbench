@@ -245,6 +245,7 @@
       "internal/httpapi/session_authority.go",
       "internal/httpapi/session_authority_test.go",
       "internal/httpapi/signed_evidence_internal_test.go",
+      "internal/httpapi/signed_sources.go",
       "internal/httpapi/template_authority_test.go",
       "internal/httpapi/tenant_config.go",
       "internal/httpapi/tenant_config_test.go",
@@ -766,6 +767,7 @@
       "web/src/features/review/single-contract-coverage.test.ts",
       "web/src/features/review/work-items.test.ts",
       "web/src/features/review/work-items.ts",
+      "web/src/features/workbench/previews.tsx",
       "web/src/features/workbench/records.ts",
       "web/src/pages/agent-studio-page.css",
       "web/src/pages/agent-studio-page.test.tsx",
@@ -2747,15 +2749,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-02",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "7f1f06abdfef98522175869a25209c256bead977",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "cmd/openapi-gen/main.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -26122,7 +26124,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e8615d160de87fe6e57b2dc02229f5525c7c1903",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_assets.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -26167,15 +26169,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-01",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "1a9eae002a4d9e6321d3cbb91faa9660ace34da9",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_assets_test.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -26649,7 +26651,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e8615d160de87fe6e57b2dc02229f5525c7c1903",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_payments.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -26694,15 +26696,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-01",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "1a9eae002a4d9e6321d3cbb91faa9660ace34da9",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_payments_test.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -26837,15 +26839,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-01",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "85b967aff3c499236b047483521087eba693f812",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_sources.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -26885,15 +26887,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-01",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "85b967aff3c499236b047483521087eba693f812",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/contract_sources_test.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -28505,7 +28507,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e8615d160de87fe6e57b2dc02229f5525c7c1903",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/openapi_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -29735,15 +29737,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "59883ce3dcc2c1f7d1ffd63bc14837d9d937ae5d",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
           "path": "internal/httpapi/services.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -30604,6 +30606,54 @@
         }
       },
       "revision": "r2",
+      "copyright": [
+        {
+          "holder": "Bai Junhao",
+          "notice": "See LICENSE",
+          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
+          "verbatim": false
+        }
+      ],
+      "handling": "header-and-manifest",
+      "header_state": "pending-header-application"
+    },
+    "internal/httpapi/signed_sources.go": {
+      "purpose": "Verifies exact HTTP bodies for independent payment, asset, and contract observation sources, then decodes inputs and writes the common replay receipt.",
+      "authors": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321",
+          "role": "project-author",
+          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
+        }
+      ],
+      "maintainers": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321"
+        }
+      ],
+      "created": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-first-introduction",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
+          "path": "internal/httpapi/signed_sources.go",
+          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "updated": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-last-content-change",
+          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
+          "path": "internal/httpapi/signed_sources.go",
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "revision": "r1",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90370,15 +90420,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "515c94f4a6aacb2611035ebb94d3e6e2b6d4877d",
+          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
           "path": "web/src/pages/workbench-module-page.css",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90421,12 +90471,60 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "53450fab17fa4055171ae2fecbe7b23eaba74a0a",
+          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
           "path": "web/src/pages/workbench-module-page.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r15",
+      "copyright": [
+        {
+          "holder": "Bai Junhao",
+          "notice": "See LICENSE",
+          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
+          "verbatim": false
+        }
+      ],
+      "handling": "header-and-manifest",
+      "header_state": "pending-header-application"
+    },
+    "web/src/features/workbench/previews.tsx": {
+      "purpose": "Loads frozen workbench reports and evidence originals in short-lived actor-scoped queries and releases original-file object URLs on removal.",
+      "authors": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321",
+          "role": "project-author",
+          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
+        }
+      ],
+      "maintainers": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321"
+        }
+      ],
+      "created": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-first-introduction",
+          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
+          "path": "web/src/features/workbench/previews.tsx",
+          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "updated": {
+        "value": "2026-11-28",
+        "source": {
+          "kind": "git-last-content-change",
+          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
+          "path": "web/src/features/workbench/previews.tsx",
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "revision": "r1",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -90517,7 +90615,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "53450fab17fa4055171ae2fecbe7b23eaba74a0a",
+          "commit": "40fc668701168f61c74f0c765a73db1d1ffb303c",
           "path": "web/src/pages/workbench-module-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }

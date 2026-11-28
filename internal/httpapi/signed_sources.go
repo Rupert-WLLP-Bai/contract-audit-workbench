@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Verifies exact HTTP bodies for independent payment, asset, and contract observation sources, then decodes inputs and writes the common replay receipt.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 package httpapi
 
 import (
