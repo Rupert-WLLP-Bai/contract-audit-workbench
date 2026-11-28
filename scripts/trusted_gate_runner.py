@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # File metadata (manifest mirror):
-# Purpose: Loads fixed target-base gate controllers and dependencies from Git blobs while binding their execution paths to a clean subject checkout and preserving controller exit results.
+# Purpose: Runs target-base controllers and dependencies from Git blobs, binds their execution to the fixed subject, and lets the metadata verifier inspect checkout differences.
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-03
-# Updated: 2026-11-15
-# Revision: r3
+# Updated: 2026-11-28
+# Revision: r4
 # Copyright: See LICENSE
 # End file metadata.
 

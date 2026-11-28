@@ -1,10 +1,10 @@
 # File metadata (manifest mirror):
-# Purpose: Proves fixed-base controllers execute against the subject root while candidate noops, missing dependencies, dirty checkouts and conflicting identity arguments cannot silently pass.
+# Purpose: Verifies fixed-base controller selection, subject and argument binding, clean checkouts for scoped gates, and independent metadata evaluation of checkout changes.
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-03
-# Updated: 2026-11-15
-# Revision: r3
+# Updated: 2026-11-28
+# Revision: r4
 # Copyright: See LICENSE
 # End file metadata.
 
