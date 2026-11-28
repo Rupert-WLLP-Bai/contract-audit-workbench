@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/platform/outbox"
 	"contractaudit/internal/rulepack"
 	"github.com/jackc/pgx/v5"
 )
@@ -529,7 +530,7 @@ func stateDelta(previous, next state) (state, state, error) {
 	if old.Jobs, changed.Jobs, err = deltaRowsBy(previous.Jobs, next.Jobs, func(v Job) string { return v.ID }, sameJob, false); err != nil {
 		return state{}, state{}, err
 	}
-	if old.Outbox, changed.Outbox, err = deltaRows(previous.Outbox, next.Outbox, func(v OutboxRecord) string { return v.ID }, false); err != nil {
+	if old.Outbox, changed.Outbox, err = deltaRows(previous.Outbox, next.Outbox, func(v outbox.Record) string { return v.ID }, false); err != nil {
 		return state{}, state{}, err
 	}
 	if old.Generations, changed.Generations, err = deltaRows(previous.Generations, next.Generations, func(v generationRecord) string { return v.Record.ID }, false); err != nil {

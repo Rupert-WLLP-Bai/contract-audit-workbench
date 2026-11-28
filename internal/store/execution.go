@@ -31,6 +31,7 @@ import (
 	"contractaudit/internal/fault"
 	"contractaudit/internal/model"
 
+	"contractaudit/internal/platform/outbox"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -612,7 +613,7 @@ func (s *Store) startReview(ctx context.Context, user accounts.User, caseID, bus
 				return err
 			}
 			st.Jobs = append(st.Jobs, Job{ID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, RunID: runID, AttemptID: attemptID, ActorID: user.ID, PrincipalID: user.PrincipalID, MembershipID: user.MembershipID, IdentityCaptured: true, Kind: "review", State: "queued", TenantLiveEpoch: epoch, CreatedAt: acceptedAt, UpdatedAt: acceptedAt})
-			st.Outbox = append(st.Outbox, OutboxRecord{ID: outboxID, JobID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, EventType: "review.accepted", Payload: string(payload), State: "pending", CreatedAt: acceptedAt})
+			st.Outbox = append(st.Outbox, outbox.Record{ID: outboxID, JobID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, EventType: "review.accepted", Payload: string(payload), State: "pending", CreatedAt: acceptedAt})
 		}
 		for _, selection := range selections {
 			selection.AttemptID = attemptID
@@ -901,7 +902,7 @@ func (s *Store) retry(ctx context.Context, user accounts.User, caseID, runID str
 				return err
 			}
 			st.Jobs = append(st.Jobs, Job{ID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, RunID: runID, AttemptID: attemptID, ActorID: user.ID, PrincipalID: user.PrincipalID, MembershipID: user.MembershipID, IdentityCaptured: true, Kind: "review", State: "queued", TenantLiveEpoch: epoch, CreatedAt: acceptedAt, UpdatedAt: acceptedAt})
-			st.Outbox = append(st.Outbox, OutboxRecord{ID: outboxID, JobID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, EventType: "review.accepted", Payload: string(payload), State: "pending", CreatedAt: acceptedAt})
+			st.Outbox = append(st.Outbox, outbox.Record{ID: outboxID, JobID: jobID, TenantID: caseItem.TenantID, OrgID: caseItem.OwnerOrgID, CaseID: caseID, EventType: "review.accepted", Payload: string(payload), State: "pending", CreatedAt: acceptedAt})
 		}
 		for i := range st.Runs {
 			if st.Runs[i].ID == runID {

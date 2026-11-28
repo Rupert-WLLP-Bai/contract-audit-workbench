@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"contractaudit/internal/outboxrelay"
+	"contractaudit/internal/platform/outbox"
 	"contractaudit/internal/store"
 
 	"github.com/nats-io/nats.go"
@@ -127,7 +128,7 @@ func (h *eventWakeups) run(ctx context.Context) {
 }
 
 func (h *eventWakeups) deliver(message *nats.Msg) {
-	var notice store.OutboxRecord
+	var notice outbox.Record
 	if json.Unmarshal(message.Data, &notice) != nil || notice.EventType != "review.accepted" {
 		return
 	}

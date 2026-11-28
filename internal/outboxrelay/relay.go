@@ -34,7 +34,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/outbox"
 )
 
 const (
@@ -172,9 +172,9 @@ func (c Config) Enabled() bool { return c.URL != "" }
 
 // Store is the frozen outbox surface the relay depends on.
 type Store interface {
-	ClaimOutbox(ctx context.Context, owner string, limit int, lease time.Duration) ([]store.OutboxClaim, error)
-	AckOutbox(ctx context.Context, claim store.OutboxClaim) error
-	ReleaseOutbox(ctx context.Context, claim store.OutboxClaim, reasonCode string, retryAfter time.Duration) error
+	ClaimOutbox(ctx context.Context, owner string, limit int, lease time.Duration) ([]outbox.Claim, error)
+	AckOutbox(ctx context.Context, claim outbox.Claim) error
+	ReleaseOutbox(ctx context.Context, claim outbox.Claim, reasonCode string, retryAfter time.Duration) error
 }
 
 // Broker publishes one message and returns only after the broker has durably
@@ -349,7 +349,7 @@ func (r *Relay) Step(ctx context.Context) (int, error) {
 		firstErr  error
 		published atomic.Int64
 	)
-	work := make(chan store.OutboxClaim)
+	work := make(chan outbox.Claim)
 	for range r.config.Concurrency {
 		wg.Add(1)
 		go func() {
@@ -380,7 +380,7 @@ func (r *Relay) Step(ctx context.Context) (int, error) {
 // nothing — the acknowledgement itself can be lost — so the row stays pending
 // and is retried with a bounded delay; the stable message id plus the broker's
 // duplicate window keep at-least-once delivery safe.
-func (r *Relay) deliver(ctx context.Context, claim store.OutboxClaim) (int, error) {
+func (r *Relay) deliver(ctx context.Context, claim outbox.Claim) (int, error) {
 	deadline := r.publishDeadline(claim)
 	if deadline <= 0 {
 		// Too little lease left to publish safely: hand the row back for the
@@ -403,7 +403,7 @@ func (r *Relay) deliver(ctx context.Context, claim store.OutboxClaim) (int, erro
 	}
 	// The broker acknowledged durably; only now may the row be delivered.
 	if err := r.store.AckOutbox(ctx, claim); err != nil {
-		if errors.Is(err, store.ErrOutboxClaimLost) {
+		if errors.Is(err, outbox.ErrClaimLost) {
 			return 0, nil // another relay owns it; drop the claim silently
 		}
 		return 0, fmt.Errorf("acknowledge outbox %s: %w", claim.Event.ID, err)
@@ -413,7 +413,7 @@ func (r *Relay) deliver(ctx context.Context, claim store.OutboxClaim) (int, erro
 
 // publishDeadline bounds one publish inside the claim's own lease, leaving a
 // safety margin so the row is never published after its lease elapsed.
-func (r *Relay) publishDeadline(claim store.OutboxClaim) time.Duration {
+func (r *Relay) publishDeadline(claim outbox.Claim) time.Duration {
 	remaining := time.Until(claim.LeaseUntil) - leaseSafetyMargin
 	if remaining <= 0 {
 		return 0
@@ -424,7 +424,7 @@ func (r *Relay) publishDeadline(claim store.OutboxClaim) time.Duration {
 	return r.config.PublishTimeout
 }
 
-func (r *Relay) release(ctx context.Context, claim store.OutboxClaim, reason string) {
+func (r *Relay) release(ctx context.Context, claim outbox.Claim, reason string) {
 	r.releaseAfter(ctx, claim, reason, r.nextBackoff(reason))
 }
 
@@ -432,10 +432,10 @@ func (r *Relay) release(ctx context.Context, claim store.OutboxClaim, reason str
 // delay. The release runs without the caller's cancellation: a shutdown must
 // still hand rows back, otherwise they would sit claimed until their lease
 // expires.
-func (r *Relay) releaseAfter(ctx context.Context, claim store.OutboxClaim, reason string, delay time.Duration) {
+func (r *Relay) releaseAfter(ctx context.Context, claim outbox.Claim, reason string, delay time.Duration) {
 	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.config.PublishTimeout)
 	defer cancel()
-	if err := r.store.ReleaseOutbox(releaseCtx, claim, reason, delay); err != nil && !errors.Is(err, store.ErrOutboxClaimLost) {
+	if err := r.store.ReleaseOutbox(releaseCtx, claim, reason, delay); err != nil && !errors.Is(err, outbox.ErrClaimLost) {
 		log.Printf("outbox relay release failed for %s: %v", claim.Event.ID, err)
 	}
 }
@@ -456,7 +456,7 @@ func (r *Relay) nextBackoff(reason string) time.Duration {
 	return delay
 }
 
-func encodeClaim(claim store.OutboxClaim) ([]byte, error) {
+func encodeClaim(claim outbox.Claim) ([]byte, error) {
 	// The payload is a notification, never authority: it repeats only the row's
 	// own identity and content for the wake-up reader.
 	return jsonMarshal(claim.Event)

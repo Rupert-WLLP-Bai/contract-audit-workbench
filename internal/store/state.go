@@ -32,6 +32,7 @@ import (
 	"contractaudit/internal/model"
 	"contractaudit/internal/telemetry"
 
+	"contractaudit/internal/platform/outbox"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -119,7 +120,7 @@ type state struct {
 	Snapshots               []RunSnapshot              `json:"snapshots"`
 	Audits                  []AuditRecord              `json:"audits"`
 	Jobs                    []Job                      `json:"jobs"`
-	Outbox                  []OutboxRecord             `json:"outbox"`
+	Outbox                  []outbox.Record            `json:"outbox"`
 	Generations             []generationRecord         `json:"generations"`
 	Remediations            []remediationRecord        `json:"remediations"`
 	Reports                 []frozenReport             `json:"reports"`
@@ -205,7 +206,7 @@ func (st *state) normalize() {
 		st.Jobs = []Job{}
 	}
 	if st.Outbox == nil {
-		st.Outbox = []OutboxRecord{}
+		st.Outbox = []outbox.Record{}
 	}
 	if st.Generations == nil {
 		st.Generations = []generationRecord{}

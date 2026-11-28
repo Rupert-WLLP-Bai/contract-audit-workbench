@@ -1,0 +1,36 @@
+// Package outbox owns the durable review notification and lease contract.
+package outbox
+
+import (
+	"errors"
+	"time"
+)
+
+// Record is the durable acceptance notice committed with the attempt and job.
+type Record struct {
+	ID          string  `json:"id"`
+	JobID       string  `json:"job_id"`
+	TenantID    string  `json:"tenant_id"`
+	OrgID       string  `json:"org_id"`
+	CaseID      string  `json:"case_id"`
+	EventType   string  `json:"event_type"`
+	Payload     string  `json:"payload"`
+	State       string  `json:"state"`
+	CreatedAt   string  `json:"created_at"`
+	DeliveredAt *string `json:"delivered_at,omitempty"`
+}
+
+// Claim is one durable outbox event a relay may publish. Event carries the
+// existing immutable notification metadata only; Token is the monotonic fencing
+// value of this claim and must be presented again to acknowledge or release it.
+type Claim struct {
+	Event      Record
+	Owner      string
+	Token      int64
+	LeaseUntil time.Time
+}
+
+// ErrClaimLost reports that the relay no longer holds the claim it tries
+// to acknowledge or release: another relay took the event over after the lease
+// expired, or the claim token was superseded.
+var ErrClaimLost = errors.New("outbox claim is no longer held")

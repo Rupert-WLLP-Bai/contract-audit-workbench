@@ -77,7 +77,6 @@
       "internal/experienceclient",
       "internal/httpapi",
       "internal/modelgateway",
-      "internal/outboxrelay",
       "internal/toolgateway"
     ],
     "domains": [
@@ -98,9 +97,12 @@
       {
         "id": "platform",
         "app": [
-          "internal/platform/postgres"
+          "internal/platform/postgres",
+          "internal/platform/outbox"
         ],
-        "transport": [],
+        "transport": [
+          "internal/outboxrelay"
+        ],
         "postgres": [
           "internal/clmoutbox/postgres"
         ]

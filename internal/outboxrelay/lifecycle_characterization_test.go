@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/outbox"
 )
 
 type closeTrackingBroker struct {
@@ -36,7 +36,7 @@ type countingClaimStore struct {
 	attempts atomic.Int32
 }
 
-func (s *countingClaimStore) ClaimOutbox(context.Context, string, int, time.Duration) ([]store.OutboxClaim, error) {
+func (s *countingClaimStore) ClaimOutbox(context.Context, string, int, time.Duration) ([]outbox.Claim, error) {
 	s.attempts.Add(1)
 	return nil, errors.New("database unavailable")
 }
@@ -46,7 +46,7 @@ type cancelOnClaimStore struct {
 	cancel context.CancelFunc
 }
 
-func (s *cancelOnClaimStore) ClaimOutbox(context.Context, string, int, time.Duration) ([]store.OutboxClaim, error) {
+func (s *cancelOnClaimStore) ClaimOutbox(context.Context, string, int, time.Duration) ([]outbox.Claim, error) {
 	s.cancel()
 	return nil, context.Canceled
 }
@@ -55,7 +55,7 @@ func (s *cancelOnClaimStore) ClaimOutbox(context.Context, string, int, time.Dura
 // step failure.
 func TestRelayRunStopsWithItsContextAndSurvivesStepFailures(t *testing.T) {
 	t.Run("already cancelled", func(t *testing.T) {
-		st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_1", time.Minute)}}
+		st := &fakeStore{claims: []outbox.Claim{claim("outbox_1", time.Minute)}}
 		relay, err := New(st, &fakeBroker{}, testConfig())
 		if err != nil {
 			t.Fatal(err)
@@ -115,7 +115,7 @@ func TestRelayRunStopsWithItsContextAndSurvivesStepFailures(t *testing.T) {
 	})
 
 	t.Run("successful step then cancellation", func(t *testing.T) {
-		st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_1", time.Minute)}, ackReady: make(chan struct{}, 1)}
+		st := &fakeStore{claims: []outbox.Claim{claim("outbox_1", time.Minute)}, ackReady: make(chan struct{}, 1)}
 		broker := &fakeBroker{}
 		relay, err := New(st, broker, testConfig())
 		if err != nil {
@@ -214,7 +214,7 @@ func TestServeBoundsReconnectsAndClosesEveryBroker(t *testing.T) {
 	t.Run("cancellation closes the running broker", func(t *testing.T) {
 		broker := &closeTrackingBroker{}
 		ctx, cancel := context.WithCancel(context.Background())
-		st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_1", time.Minute)}, ackReady: make(chan struct{}, 1)}
+		st := &fakeStore{claims: []outbox.Claim{claim("outbox_1", time.Minute)}, ackReady: make(chan struct{}, 1)}
 		done := make(chan error, 1)
 		go func() {
 			done <- Serve(ctx, st, testConfig(), func(context.Context, Config) (Broker, error) {

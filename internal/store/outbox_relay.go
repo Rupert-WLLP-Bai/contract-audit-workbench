@@ -12,17 +12,13 @@ package store
 
 import (
 	"context"
+	"contractaudit/internal/platform/outbox"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"strings"
 	"time"
 )
-
-// ErrOutboxClaimLost reports that the relay no longer holds the claim it tries
-// to acknowledge or release: another relay took the event over after the lease
-// expired, or the claim token was superseded.
-var ErrOutboxClaimLost = errors.New("outbox claim is no longer held")
 
 const (
 	outboxMinLease     = time.Millisecond
@@ -31,22 +27,12 @@ const (
 	outboxMaxReason    = 64
 )
 
-// OutboxClaim is one durable outbox event a relay may publish. Event carries the
-// existing immutable notification metadata only; Token is the monotonic fencing
-// value of this claim and must be presented again to acknowledge or release it.
-type OutboxClaim struct {
-	Event      OutboxRecord
-	Owner      string
-	Token      int64
-	LeaseUntil time.Time
-}
-
 // ClaimOutbox claims up to limit retry-eligible pending events for owner in one
 // statement, so no transaction is ever held across a network publish. Rows
 // already claimed by another live lease are skipped (SKIP LOCKED); a row whose
 // lease expired or whose backoff elapsed becomes claimable again, and every
 // claim increments the fencing token.
-func (s *Store) ClaimOutbox(ctx context.Context, owner string, limit int, lease time.Duration) ([]OutboxClaim, error) {
+func (s *Store) ClaimOutbox(ctx context.Context, owner string, limit int, lease time.Duration) ([]outbox.Claim, error) {
 	owner = strings.TrimSpace(owner)
 	if ctx == nil || owner == "" || len(owner) > 128 || limit <= 0 || limit > 512 {
 		return nil, errors.New("outbox claim request is invalid")
@@ -85,9 +71,9 @@ func (s *Store) ClaimOutbox(ctx context.Context, owner string, limit int, lease 
 		return nil, fmt.Errorf("claim outbox events: %w", err)
 	}
 	defer rows.Close()
-	var claims []OutboxClaim
+	var claims []outbox.Claim
 	for rows.Next() {
-		var claim OutboxClaim
+		var claim outbox.Claim
 		var deliveredAt *string
 		var leaseUntil *time.Time
 		if err := rows.Scan(&claim.Event.ID, &claim.Event.JobID, &claim.Event.TenantID, &claim.Event.OrgID, &claim.Event.CaseID,
@@ -114,7 +100,7 @@ func (s *Store) ClaimOutbox(ctx context.Context, owner string, limit int, lease 
 // AckOutbox marks one claimed event delivered. Call it only after the broker
 // confirmed durability: a crash between publish and ACK leaves the row pending,
 // so the same stable event id is published again rather than lost.
-func (s *Store) AckOutbox(ctx context.Context, claim OutboxClaim) error {
+func (s *Store) AckOutbox(ctx context.Context, claim outbox.Claim) error {
 	if ctx == nil || claim.Event.ID == "" || strings.TrimSpace(claim.Owner) == "" || claim.Token <= 0 {
 		return errors.New("outbox claim is invalid")
 	}
@@ -134,7 +120,7 @@ func (s *Store) AckOutbox(ctx context.Context, claim OutboxClaim) error {
 		return fmt.Errorf("acknowledge outbox event: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
-		return ErrOutboxClaimLost
+		return outbox.ErrClaimLost
 	}
 	return tx.Commit(ctx)
 }
@@ -143,7 +129,7 @@ func (s *Store) AckOutbox(ctx context.Context, claim OutboxClaim) error {
 // failure. reasonCode must be a bounded stable code (no URLs, errors or
 // secrets), and retryAfter is clamped into the retry window so a broken broker
 // cannot turn into a hot loop.
-func (s *Store) ReleaseOutbox(ctx context.Context, claim OutboxClaim, reasonCode string, retryAfter time.Duration) error {
+func (s *Store) ReleaseOutbox(ctx context.Context, claim outbox.Claim, reasonCode string, retryAfter time.Duration) error {
 	reasonCode = strings.TrimSpace(reasonCode)
 	if ctx == nil || claim.Event.ID == "" || strings.TrimSpace(claim.Owner) == "" || claim.Token <= 0 || !validOutboxReason(reasonCode) {
 		return errors.New("outbox release request is invalid")
@@ -171,7 +157,7 @@ func (s *Store) ReleaseOutbox(ctx context.Context, claim OutboxClaim, reasonCode
 		return fmt.Errorf("release outbox event: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
-		return ErrOutboxClaimLost
+		return outbox.ErrClaimLost
 	}
 	return tx.Commit(ctx)
 }

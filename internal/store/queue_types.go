@@ -35,20 +35,6 @@ type Job struct {
 	UpdatedAt        string     `json:"updated_at"`
 }
 
-// OutboxRecord is the durable acceptance notice committed with the attempt and job.
-type OutboxRecord struct {
-	ID          string  `json:"id"`
-	JobID       string  `json:"job_id"`
-	TenantID    string  `json:"tenant_id"`
-	OrgID       string  `json:"org_id"`
-	CaseID      string  `json:"case_id"`
-	EventType   string  `json:"event_type"`
-	Payload     string  `json:"payload"`
-	State       string  `json:"state"`
-	CreatedAt   string  `json:"created_at"`
-	DeliveredAt *string `json:"delivered_at,omitempty"`
-}
-
 // JobAcceptance identifies the durable review accepted by the API.
 type JobAcceptance struct {
 	RunID     string `json:"id"`
