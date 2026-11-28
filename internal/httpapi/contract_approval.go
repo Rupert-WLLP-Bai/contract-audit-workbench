@@ -23,11 +23,7 @@ import (
 // consulted by an already-submitted round.
 
 func (h *handler) submitContractApproval(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.SubmitContractApprovalInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.SubmitContractApprovalInput, key string) (any, error) {
 		body.ContractID = req.PathValue("contractID")
 		body.IdempotencyKey = key
 		return h.store.SubmitContractApproval(req.Context(), user, body)
@@ -38,11 +34,7 @@ func (h *handler) submitContractApproval(w http.ResponseWriter, r *http.Request)
 // frozen task ID and carries the round row_version observed by the approver;
 // the server resolves tenant, actor and role from identity, never from JSON.
 func (h *handler) decideApprovalTask(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.DecideApprovalTaskInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.DecideApprovalTaskInput, key string) (any, error) {
 		body.TaskID = req.PathValue("taskID")
 		body.IdempotencyKey = key
 		return h.store.DecideApprovalTask(req.Context(), user, body)
@@ -68,11 +60,7 @@ type transferApprovalTaskRequest struct {
 // administrator may transfer; the transfer fact is append-only and the new
 // assignee must still hold the frozen role binding.
 func (h *handler) transferApprovalTask(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body transferApprovalTaskRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body transferApprovalTaskRequest, key string) (any, error) {
 		return h.store.TransferApprovalTask(req.Context(), user, store.TransferApprovalTaskInput{
 			TaskID:                 req.PathValue("taskID"),
 			ToUserID:               body.ToUserID,

@@ -29,6 +29,17 @@ func writeIdempotencyKey(r *http.Request) (string, error) {
 	return values[0], nil
 }
 
+func requiredIdempotencyKey(r *http.Request) (string, error) {
+	key, err := writeIdempotencyKey(r)
+	if err != nil {
+		return "", err
+	}
+	if key == "" {
+		return "", fault.Invalid("写命令必须携带 Idempotency-Key 请求头")
+	}
+	return key, nil
+}
+
 func writeAcceptedReviewReceipt(w http.ResponseWriter, accepted store.JobAcceptance, durable bool) {
 	if durable {
 		writeJSON(w, http.StatusAccepted, accepted)

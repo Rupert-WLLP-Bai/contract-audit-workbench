@@ -50,11 +50,7 @@ func (h *handler) listContractAssets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) createContractAssetHandover(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractAssetHandoverInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractAssetHandoverInput, key string) (any, error) {
 		body.ContractID = req.PathValue("contractID")
 		body.IdempotencyKey = key
 		return h.store.CreateContractAssetHandover(req.Context(), user, body)

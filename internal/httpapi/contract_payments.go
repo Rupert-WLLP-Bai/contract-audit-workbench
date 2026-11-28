@@ -51,11 +51,7 @@ func (h *handler) listContractPayments(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) checkContractPaymentEligibility(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractPaymentEligibilityInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractPaymentEligibilityInput, key string) (any, error) {
 		body.ContractID = req.PathValue("contractID")
 		body.IdempotencyKey = key
 		return h.store.CheckContractPaymentEligibility(req.Context(), user, body)

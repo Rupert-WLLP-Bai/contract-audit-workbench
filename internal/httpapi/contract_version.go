@@ -41,11 +41,7 @@ type contractVersionFreezeRequest struct {
 }
 
 func (h *handler) freezeContractVersion(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractVersionFreezeRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractVersionFreezeRequest, key string) (any, error) {
 		return h.store.FreezeContractVersion(req.Context(), user, store.FreezeContractVersionInput{
 			ContractID:         req.PathValue("contractID"),
 			ExpectedRowVersion: body.ExpectedRowVersion,

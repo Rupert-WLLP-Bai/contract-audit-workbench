@@ -45,6 +45,7 @@ Web 代码使用 ESLint 9、typescript-eslint、React Hooks 规则和 Prettier�
 ### 实现风格
 
 - Go 1.26 优先使用标准库惯用法（如 `slices`、`maps`、`strings.Cut`、`reflect.TypeFor` 和内置 `new`），让业务条件与错误链易读、易调试；保留 request、task 和 attempt 追踪信息，避免代码高尔夫。
+- 客户端 JSON 写接口需要在正文之后校验必填 `Idempotency-Key` 时，使用 `serveClientIdempotentJSONCommand`。回调接收原始键，由领域命令继续执行自己的幂等规则。
 - React 远程读取使用 TanStack Query；查询键包含完整有效 actor 上下文，查询函数传递取消信号。授权错误（尤其 403）后不继续展示缓存数据。
 - 只为可复用的领域行为建立接口或 Hook；避免单用途万能层和压缩业务判断的嵌套表达式。
 

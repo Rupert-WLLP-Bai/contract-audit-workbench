@@ -55,11 +55,7 @@ func (h *handler) bindContractAudit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractAuditBindRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractAuditBindRequest, key string) (any, error) {
 		return h.store.BindContractAudit(req.Context(), user, store.BindContractAuditInput{
 			ContractID:         req.PathValue("contractID"),
 			ContractRevisionID: req.PathValue("contractRevisionID"),
