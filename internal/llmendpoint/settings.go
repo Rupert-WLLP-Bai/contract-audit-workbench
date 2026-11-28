@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines active endpoint settings and their validation, including selected models, revision and sealed credential state.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 package llmendpoint
 
 import (

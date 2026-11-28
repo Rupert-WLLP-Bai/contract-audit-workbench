@@ -1,10 +1,10 @@
 // File metadata (manifest mirror):
-// Purpose: ModelBudgetCapacity describes limits enforced by the gateway's PG ledger. Related `systemhealth` operations include ModelGatewayBaseURLFromEnv, FetchModelBudgetGatewayStatus.
+// Purpose: Reads and validates the model gateway capacity status published by its health endpoint.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-01
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 

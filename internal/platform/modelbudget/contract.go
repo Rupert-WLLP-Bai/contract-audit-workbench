@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines model budget limits, call leases, settlement errors, and the gateway capacity response shared by runtime and health readers.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package modelbudget defines the lease and settlement contract for model calls.
 package modelbudget
 
