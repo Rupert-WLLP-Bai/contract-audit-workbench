@@ -61,7 +61,7 @@
 | `internal/clmsource` | 外部来源身份、能力和回执顺序契约；不等于新建 Contract 域存储。 |
 | `internal/coreauthority` | Core authority 传输配置；不替代服务端身份或对象授权。 |
 | `internal/operationauthority` | Core 会话客户端共用身份投影和请求解析。Tool Gateway 只接受 Client 会话，Document 与 Execution 接受 Client 和 Admin 会话。 |
-| `internal/toolcontract`、`internal/toolgateway` | 工具契约拥有冻结证据投影、工作身份和工具调用版本。Audit 继续拥有冻结资料，PostgreSQL 继续拥有租约及调用账本。Store 用现有授权和事务读取尝试并投影，网关复核冻结身份及 Worker 授权。生产网关通过窄接口依赖投影，架构守卫禁止它直接或间接依赖 Store。 |
+| `internal/toolcontract`、`internal/toolgateway` | 工具契约拥有冻结证据投影、工作身份和 v1 能力顺序。能力与规则标识取自 telecom。MCP 版本、证据 JSON 和大小限制归仅依赖标准库的 `internal/toolcontract/wire`，供工具客户端、网关和 Worker 共用。Worker 继续独立核对本地冻结引用和完整事实集合。Audit 继续拥有冻结资料，PostgreSQL 继续拥有租约及调用账本。Store 用现有授权和事务读取尝试并投影，网关复核冻结身份及 Worker 授权。生产网关通过窄接口依赖投影，架构守卫禁止它直接或间接依赖 Store。 |
 | `internal/documentcontract` | 定义 Document 服务的原件快照、冻结解析准备及建案主合同上传契约。Store 通过类型别名继续支持既有调用方，Document 服务拥有原授权与写入入口。 |
 | `internal/execution` | 执行阶段和事件记录接口；是横切执行能力，非部署服务或 14 领域之一。 |
 | `internal/identity` | 身份流程及会话接口；不拥有主体领域全部数据，也不替代 Store scope。 |

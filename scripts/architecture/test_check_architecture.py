@@ -148,6 +148,25 @@ class NamedPolicyTests(unittest.TestCase):
         ]
         self.assertEqual(matches, [[gateway, authority, store]])
 
+    def test_tool_client_uses_the_standard_library_wire_package(self):
+        client = "contractaudit/internal/toolclient"
+        wire = "contractaudit/internal/toolcontract/wire"
+        contract = "contractaudit/internal/toolcontract"
+        records = self.records() + [
+            {"ImportPath": client, "GoFiles": ["client.go"], "Imports": [wire, contract]},
+            {"ImportPath": wire, "GoFiles": ["evidence.go"], "Imports": ["time", contract]},
+        ]
+        self.assertEqual(
+            [
+                (item["rule"], item["from"], item["to"])
+                for item in self.inspect(records)["violations"]
+            ],
+            [
+                ("tool-client-wire-only", client, contract),
+                ("tool-wire-stdlib-only", wire, contract),
+            ],
+        )
+
     def test_gateway_forbids_both_direct_orchestration_edges(self):
         report = self.inspect(
             self.records(

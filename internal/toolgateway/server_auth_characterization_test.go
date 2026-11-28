@@ -25,6 +25,8 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 func TestAuthenticationFailureAndBackendPriorityRemainExact(t *testing.T) {
@@ -265,7 +267,7 @@ func TestToolListRequiresAnExplicitReadGrant(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if got := len(envelope.Result.Tools) == 1 && envelope.Result.Tools[0].Name == ToolName; got != test.want {
+			if got := len(envelope.Result.Tools) == 1 && envelope.Result.Tools[0].Name == toolwire.FrozenEvidenceToolName; got != test.want {
 				t.Fatalf("read tool listed=%v, want %v; tools=%+v", got, test.want, envelope.Result.Tools)
 			}
 		})

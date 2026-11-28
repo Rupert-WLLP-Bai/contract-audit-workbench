@@ -17,11 +17,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
-)
-
-const (
-	EvidenceSchemaVersion = "frozen-evidence/v1"
-	EvidenceToolVersion   = "frozen-evidence/v1"
+	"contractaudit/internal/telecom"
 )
 
 // SupportsDedicatedLineService defines the case scope for frozen evidence tools.
@@ -94,4 +90,29 @@ type OriginalDocument struct {
 type ParsedDocument struct {
 	ID, DocumentID, OriginalDigest, ArtifactDigest, Status, Text                string
 	ParserID, ParserVersion, ConfigHash, NormalizationVersion, NormalizedDigest string
+}
+
+// EvidenceCapability binds a supported v1 tool capability to its built-in rule.
+type EvidenceCapability struct {
+	CapabilityID string
+	RuleID       string
+}
+
+// EvidenceCapabilities returns the v1 profile order used by discovery and
+// Worker calls. The same three capabilities are accepted by the ledger.
+func EvidenceCapabilities() [3]EvidenceCapability {
+	return [3]EvidenceCapability{
+		{CapabilityID: telecom.DedicatedLineBandwidthCapabilityID, RuleID: telecom.DedicatedLineBandwidthRuleID},
+		{CapabilityID: telecom.DedicatedLineAvailabilityCapabilityID, RuleID: telecom.DedicatedLineAvailabilityRuleID},
+		{CapabilityID: telecom.AdvancePaymentCeilingCapabilityID, RuleID: telecom.AdvancePaymentCeilingRuleID},
+	}
+}
+
+func LookupEvidenceCapability(id string) (EvidenceCapability, bool) {
+	for _, capability := range EvidenceCapabilities() {
+		if id == capability.CapabilityID {
+			return capability, true
+		}
+	}
+	return EvidenceCapability{}, false
 }

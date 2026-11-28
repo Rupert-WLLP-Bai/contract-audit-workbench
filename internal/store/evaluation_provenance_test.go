@@ -252,7 +252,7 @@ func TestConflictEvidenceRetainsExistingFindingAnchors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, evaluation := range output.evaluations {
-		if evaluation.RuleID != telecomBandwidthRule {
+		if evaluation.RuleID != telecom.DedicatedLineBandwidthRuleID {
 			continue
 		}
 		if evaluation.Relation != "conflict" || evaluation.FindingID == "" || len(evaluation.Evidence) < 2 {
@@ -412,7 +412,7 @@ func TestDurableEvaluationEvidenceSurvivesReloadAndScopedHash(t *testing.T) {
 	}
 	var compatible ConstraintEval
 	for _, evaluation := range workspace.Evaluations {
-		if evaluation.RuleID == telecomBandwidthRule {
+		if evaluation.RuleID == telecom.DedicatedLineBandwidthRuleID {
 			compatible = evaluation
 		}
 	}

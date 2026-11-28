@@ -556,6 +556,13 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
             if target == module + "internal/store" or target.startswith(module + "internal/store/"):
                 if name[len(module) :] not in legacy:
                     rule = "store-no-new-business-import"
+            if name == module + "internal/toolcontract/wire" and target not in {"regexp", "time"}:
+                rule = "tool-wire-stdlib-only"
+            if (
+                name == module + "internal/toolclient"
+                and target == module + "internal/toolcontract"
+            ):
+                rule = "tool-client-wire-only"
             owner = owner_for(name)
             target_owner = owner_for(target)
             if (

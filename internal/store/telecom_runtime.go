@@ -36,12 +36,9 @@ import (
 )
 
 const (
-	telecomBandwidthRule = "ENT-TECH-BW-001"
-	telecomSLARule       = "ENT-TECH-SLA-001"
-	telecomAdvanceRule   = "ENT-COM-ADV-001"
-	cloudBandwidthRule   = "CLOUD-TECH-BW-001"
-	cloudSLARule         = "CLOUD-TECH-SLA-001"
-	cloudAdvanceRule     = "CLOUD-COM-ADV-001"
+	cloudBandwidthRule = "CLOUD-TECH-BW-001"
+	cloudSLARule       = "CLOUD-TECH-SLA-001"
+	cloudAdvanceRule   = "CLOUD-COM-ADV-001"
 )
 
 type governedCapability struct {
@@ -50,9 +47,9 @@ type governedCapability struct {
 }
 
 var telecomCapabilities = []governedCapability{
-	{ruleID: telecomBandwidthRule, capabilityID: "dedicated_line.minimum_bandwidth", domain: "technical", mandatory: true},
-	{ruleID: telecomSLARule, capabilityID: "dedicated_line.monthly_availability", domain: "technical", mandatory: true},
-	{ruleID: telecomAdvanceRule, capabilityID: "payment.advance_ratio.ceiling", domain: "commercial", mandatory: true},
+	{ruleID: telecom.DedicatedLineBandwidthRuleID, capabilityID: telecom.DedicatedLineBandwidthCapabilityID, domain: "technical", mandatory: true},
+	{ruleID: telecom.DedicatedLineAvailabilityRuleID, capabilityID: telecom.DedicatedLineAvailabilityCapabilityID, domain: "technical", mandatory: true},
+	{ruleID: telecom.AdvancePaymentCeilingRuleID, capabilityID: telecom.AdvancePaymentCeilingCapabilityID, domain: "commercial", mandatory: true},
 }
 
 var cloudCapabilities = []governedCapability{

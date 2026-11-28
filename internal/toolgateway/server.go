@@ -29,6 +29,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 const serverInfoKey = "io.modelcontextprotocol/serverInfo"
@@ -165,10 +168,10 @@ func (h *handler) handleParsedRequest(w http.ResponseWriter, r *http.Request, re
 		h.writeFailure(w, request.id, failure)
 		return
 	}
-	if request.version != ProtocolVersion {
+	if request.version != toolwire.MCPProtocolVersion {
 		h.writeFailure(w, request.id, &rpcFailure{
 			status: http.StatusBadRequest, code: codeUnsupportedProtocol, message: "Unsupported protocol version.",
-			data: map[string]any{"supported": []string{ProtocolVersion}, "requested": request.version},
+			data: map[string]any{"supported": []string{toolwire.MCPProtocolVersion}, "requested": request.version},
 		})
 		return
 	}
@@ -309,7 +312,7 @@ func (h *handler) dispatchToolCall(w http.ResponseWriter, r *http.Request, reque
 		return
 	}
 	name, _ := stringField(request.params, "name")
-	if name != ToolName {
+	if name != toolwire.FrozenEvidenceToolName {
 		h.writeFailure(w, request.id, invalidParams("Unknown tool."))
 		return
 	}
@@ -845,7 +848,7 @@ func (h *handler) writeJSON(w http.ResponseWriter, status int, value any) {
 func discoverResult() map[string]any {
 	return map[string]any{
 		"resultType":        "complete",
-		"supportedVersions": []string{ProtocolVersion},
+		"supportedVersions": []string{toolwire.MCPProtocolVersion},
 		"capabilities":      map[string]any{"tools": map[string]any{}},
 		"_meta":             serverMeta(),
 		"instructions":      "Reads cited statements from one authorized frozen contract-review attempt.",
@@ -899,31 +902,34 @@ func serverMeta() map[string]any {
 }
 
 func toolDefinition() map[string]any {
+	capabilities := toolcontract.EvidenceCapabilities()
+	capabilityIDs := make([]string, len(capabilities))
+	for i, capability := range capabilities {
+		capabilityIDs[i] = capability.CapabilityID
+	}
+	identifierSchema := func(description string) map[string]any {
+		return map[string]any{
+			"type": "string", "minLength": 1, "maxLength": toolwire.EvidenceIdentifierMaxBytes,
+			"pattern": toolwire.EvidenceIdentifierPattern, "description": description,
+		}
+	}
 	return map[string]any{
-		"name":        ToolName,
+		"name":        toolwire.FrozenEvidenceToolName,
 		"title":       "Read frozen contract evidence",
 		"description": "Reads supported, cited contract statements from the exact frozen review attempt. It does not read arbitrary tenant data or make an approval decision.",
 		"inputSchema": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"case_id":       map[string]any{"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._:-]+$", "description": "Authorized case identity."},
-				"run_id":        map[string]any{"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._:-]+$", "description": "Review run identity."},
-				"attempt_id":    map[string]any{"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._:-]+$", "description": "Exact frozen attempt identity."},
-				"capability_id": map[string]any{"type": "string", "enum": supportedCapabilities(), "description": "One supported read capability."},
+				"case_id":       identifierSchema("Authorized case identity."),
+				"run_id":        identifierSchema("Review run identity."),
+				"attempt_id":    identifierSchema("Exact frozen attempt identity."),
+				"capability_id": map[string]any{"type": "string", "enum": capabilityIDs, "description": "One supported read capability."},
 				"deadline":      map[string]any{"type": "string", "format": "date-time", "description": "RFC3339 deadline, in the future and no more than 60 seconds away."},
 			},
 			"required":             []string{"case_id", "run_id", "attempt_id", "capability_id", "deadline"},
 			"additionalProperties": false,
 		},
 		"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
-	}
-}
-
-func supportedCapabilities() [3]string {
-	return [3]string{
-		"dedicated_line.minimum_bandwidth",
-		"dedicated_line.monthly_availability",
-		"payment.advance_ratio.ceiling",
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 func newFrozenToolBudgetFixture(t *testing.T) (durableFixture, bool) {
@@ -47,7 +48,7 @@ func toolBudgetScopeFor(fixture durableFixture) toolBudgetScope {
 func toolBudgetRequest(scope toolBudgetScope) toolcontract.CallRequest {
 	return toolcontract.CallRequest{
 		CaseID: scope.caseID, RunID: scope.runID, AttemptID: scope.attemptID,
-		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolcontract.EvidenceToolVersion,
+		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolwire.EvidenceToolVersion,
 		Deadline: time.Now().UTC().Add(50 * time.Second),
 	}
 }
@@ -291,7 +292,7 @@ func TestToolCallSettlementIsTerminalAndRechecksScope(t *testing.T) {
 	if err != nil || tooLargeID == "" {
 		t.Fatalf("reserve bounded-output call: id=%q err=%v", tooLargeID, err)
 	}
-	if err := tool.FinishToolCall(ctx, fixture.admin, tooLargeID, "completed", toolCallOutputLimit+1); err == nil {
+	if err := tool.FinishToolCall(ctx, fixture.admin, tooLargeID, "completed", toolwire.EvidenceMaxPayloadBytes+1); err == nil {
 		t.Fatal("settlement above the output limit was accepted")
 	} else {
 		requireToolBudgetFault(t, err, 413, "tool_output_too_large")

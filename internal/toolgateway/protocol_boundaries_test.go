@@ -30,6 +30,7 @@ import (
 	"contractaudit/internal/fault"
 	"contractaudit/internal/store"
 	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 type protocolBoundaryBackend struct {
@@ -111,7 +112,7 @@ func protocolArguments() map[string]any {
 
 func protocolRequest(t *testing.T, method string, mutate func(map[string]any)) *http.Request {
 	t.Helper()
-	request := mcpRequest(method, ToolName, protocolArguments(), time.Time{})
+	request := mcpRequest(method, toolwire.FrozenEvidenceToolName, protocolArguments(), time.Time{})
 	if mutate == nil {
 		return request
 	}
@@ -161,7 +162,7 @@ func protocolFailure(t *testing.T, response *httptest.ResponseRecorder, status, 
 	return envelope.ID
 }
 
-func protocolEvidence(t *testing.T, response *httptest.ResponseRecorder) evidencePayload {
+func protocolEvidence(t *testing.T, response *httptest.ResponseRecorder) toolwire.Evidence {
 	t.Helper()
 	var envelope struct {
 		JSONRPC string          `json:"jsonrpc"`
@@ -175,7 +176,7 @@ func protocolEvidence(t *testing.T, response *httptest.ResponseRecorder) evidenc
 		envelope.Result.ResultType != "complete" || envelope.Result.IsError || len(envelope.Result.Content) != 1 || envelope.Result.Content[0].Type != "text" {
 		t.Fatalf("unexpected evidence response: status=%d envelope=%+v", response.Code, envelope)
 	}
-	var evidence evidencePayload
+	var evidence toolwire.Evidence
 	if err := json.Unmarshal([]byte(envelope.Result.Content[0].Text), &evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestProtocolBoundaryParsesSplitAcceptAndEncodedToolName(t *testing.T) {
 	request := protocolRequest(t, "tools/call", nil)
 	request.Header.Set("Content-Type", "Application/JSON; charset=UTF-8")
 	request.Header["Accept"] = []string{"broken/media; q=invalid, application/json;q=0.5", "text/event-stream;q=1"}
-	request.Header.Set("Mcp-Name", "=?base64?"+base64.StdEncoding.EncodeToString([]byte(ToolName))+"?=")
+	request.Header.Set("Mcp-Name", "=?base64?"+base64.StdEncoding.EncodeToString([]byte(toolwire.FrozenEvidenceToolName))+"?=")
 	response := httptest.NewRecorder()
 	NewHandler(backend, Options{}).ServeHTTP(response, request)
 	evidence := protocolEvidence(t, response)
@@ -253,17 +254,17 @@ func TestProtocolBoundaryRejectsMissingRepeatedAndMalformedMirrors(t *testing.T)
 		values []string
 	}{
 		{"missing version", "tools/list", "MCP-Protocol-Version", nil},
-		{"repeated version", "tools/list", "MCP-Protocol-Version", []string{ProtocolVersion, ProtocolVersion}},
+		{"repeated version", "tools/list", "MCP-Protocol-Version", []string{toolwire.MCPProtocolVersion, toolwire.MCPProtocolVersion}},
 		{"missing method", "tools/list", "Mcp-Method", nil},
 		{"repeated method", "tools/list", "Mcp-Method", []string{"tools/list", "tools/list"}},
-		{"name on catalog", "tools/list", "Mcp-Name", []string{ToolName}},
+		{"name on catalog", "tools/list", "Mcp-Name", []string{toolwire.FrozenEvidenceToolName}},
 		{"missing tool name", "tools/call", "Mcp-Name", nil},
-		{"repeated tool name", "tools/call", "Mcp-Name", []string{ToolName, ToolName}},
+		{"repeated tool name", "tools/call", "Mcp-Name", []string{toolwire.FrozenEvidenceToolName, toolwire.FrozenEvidenceToolName}},
 		{"incomplete encoded name", "tools/call", "Mcp-Name", []string{"=?base64?ZnJvemVu"}},
 		{"encoded suffix without prefix", "tools/call", "Mcp-Name", []string{"frozen_evidence_read?="}},
 		{"invalid base64 name", "tools/call", "Mcp-Name", []string{"=?base64?%%%?="}},
 		{"non UTF8 encoded name", "tools/call", "Mcp-Name", []string{"=?base64?/w==?="}},
-		{"untrimmed tool name", "tools/call", "Mcp-Name", []string{" " + ToolName}},
+		{"untrimmed tool name", "tools/call", "Mcp-Name", []string{" " + toolwire.FrozenEvidenceToolName}},
 		{"raw unicode tool name", "tools/call", "Mcp-Name", []string{"证据工具"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -369,7 +370,7 @@ func TestProtocolBoundaryValidatesEnvelopeTypesAndPreservesOnlyValidIDs(t *testi
 			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if response.Code != 200 || string(envelope.ID) != id || len(envelope.Result.SupportedVersions) != 1 || envelope.Result.SupportedVersions[0] != ProtocolVersion {
+			if response.Code != 200 || string(envelope.ID) != id || len(envelope.Result.SupportedVersions) != 1 || envelope.Result.SupportedVersions[0] != toolwire.MCPProtocolVersion {
 				t.Fatalf("discovery did not preserve request identity and protocol: status=%d id=%s", response.Code, envelope.ID)
 			}
 		})

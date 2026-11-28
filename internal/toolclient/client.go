@@ -30,14 +30,10 @@ import (
 	"time"
 
 	"contractaudit/internal/telemetry"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 const (
-	// ProtocolVersion is the frozen MCP profile the tool gateway serves.
-	ProtocolVersion = "2026-07-28"
-	// ToolName is the one read-only capability this client calls.
-	ToolName = "frozen_evidence_read"
-
 	maxResponseBytes = 1 << 20
 	maxClaimBytes    = 4 << 10
 )
@@ -154,11 +150,11 @@ func newToolRequest(ctx context.Context, endpoint, credential string, request Re
 		"jsonrpc": "2.0", "id": "worker-frozen-evidence", "method": "tools/call",
 		"params": map[string]any{
 			"_meta": map[string]any{
-				"io.modelcontextprotocol/protocolVersion":    ProtocolVersion,
+				"io.modelcontextprotocol/protocolVersion":    toolwire.MCPProtocolVersion,
 				"io.modelcontextprotocol/clientCapabilities": map[string]any{},
 				"io.modelcontextprotocol/clientInfo":         map[string]string{"name": "contract-audit-worker", "version": "1.0.0"},
 			},
-			"name": ToolName,
+			"name": toolwire.FrozenEvidenceToolName,
 			"arguments": map[string]any{
 				"case_id": request.CaseID, "run_id": request.RunID, "attempt_id": request.AttemptID,
 				"capability_id": request.CapabilityID, "deadline": request.Deadline.UTC().Format(time.RFC3339),
@@ -174,9 +170,9 @@ func newToolRequest(ctx context.Context, endpoint, credential string, request Re
 	}
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Accept", "application/json, text/event-stream")
-	httpRequest.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	httpRequest.Header.Set("MCP-Protocol-Version", toolwire.MCPProtocolVersion)
 	httpRequest.Header.Set("Mcp-Method", "tools/call")
-	httpRequest.Header.Set("Mcp-Name", ToolName)
+	httpRequest.Header.Set("Mcp-Name", toolwire.FrozenEvidenceToolName)
 	httpRequest.Header.Set("X-Contract-Service-Key", credential)
 	httpRequest.Header.Set("X-Contract-Job-Context", string(jobContext))
 	// The call joins the attempt's trace: the identity is the same deterministic

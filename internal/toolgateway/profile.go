@@ -19,16 +19,9 @@ import (
 )
 
 const (
-	ProtocolVersion = "2026-07-28"
-	ToolName        = "frozen_evidence_read"
-
 	maxRequestBytes  = 64 << 10
-	maxToolResult    = 64 << 10
 	maxSourceBytes   = 2 << 20
 	maxWorkspaceDocs = 128
-	maxFacts         = 32
-	maxQuoteRunes    = 4096
-	maxCallDeadline  = 60
 )
 
 // Backend is the minimal trusted store boundary required by the gateway.
