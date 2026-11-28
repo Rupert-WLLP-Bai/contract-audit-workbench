@@ -1791,7 +1791,7 @@ function CreateRequest({
   navigationSerial = 0,
   expanded = true,
 }: Omit<EvidencePanelProps, "documents"> & { context: PanelContext }) {
-  const createTask = useCreateWorkbenchTask(caseId);
+  const createTask = useCreateWorkbenchTask();
   const client = useQueryClient();
   const scope = evidenceDraftScope(context.actorScope, caseId, runId, attemptId);
   const draft = useEvidenceDraft(scope);
@@ -2022,13 +2022,17 @@ function CreateRequest({
       if (!linkedTask) {
         operation = beginEvidenceOperation(scope, "task-pending");
         linkedTask = await createTask.mutateAsync({
-          title: draft.title.trim(),
-          kind: "review",
-          assignee_id: draft.assignee,
-          due_at: new Date(draft.due).toISOString(),
-          status: "open",
-          priority: "high",
-          finding_id: null,
+          caseId,
+          context: commandContext,
+          input: {
+            title: draft.title.trim(),
+            kind: "review",
+            assignee_id: draft.assignee,
+            due_at: new Date(draft.due).toISOString(),
+            status: "open",
+            priority: "high",
+            finding_id: null,
+          },
         });
         const result = linkedTask;
         const continued = evidenceOperationCurrent(scope, operation, draft.source);

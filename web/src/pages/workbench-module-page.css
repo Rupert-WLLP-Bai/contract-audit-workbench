@@ -211,14 +211,10 @@
   margin: 0;
   font-size: var(--font-size-document);
 }
-.module-create-form label {
-  display: grid;
+.module-create-form .module-form-field {
   min-width: 0;
-  gap: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
+  margin-block-end: 0;
 }
-.module-create-form [role="alert"],
 .module-error {
   margin: 0;
   color: var(--state-conflict);
@@ -255,13 +251,6 @@
 
   .module-create-form {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .module-create-form h2,
-  .module-create-form .module-form-wide,
-  .module-create-form > [role="alert"],
-  .module-form-actions {
-    grid-column: 1;
   }
 }
 

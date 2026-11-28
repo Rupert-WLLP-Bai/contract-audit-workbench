@@ -11,13 +11,14 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { chooseOption, renderWithAntd as render } from "../test/antd";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { queryKeys } from "../api/queries";
 import * as statusText from "../components/status-text";
 import type {
+  Actor,
   KnowledgeInput,
   WorkbenchDocument,
   WorkbenchRemediation,
@@ -482,6 +483,7 @@ class WorkbenchService {
   revokeTaskCreationCapabilityOnFailure = false;
   snapshotGate: ReturnType<typeof Promise.withResolvers<void>> | null = null;
   sessionGate: ReturnType<typeof Promise.withResolvers<void>> | null = null;
+  taskCreationGate: Promise<void> | null = null;
   knowledgeResponses = new Map<string, unknown>();
   pendingKnowledge = new Map<string, Promise<Response>>();
   pendingPreviews = new Map<string, Promise<Response>>();
@@ -608,6 +610,7 @@ class WorkbenchService {
       return item ? json(item) : json({ error: "知识版本不存在" }, 404);
     }
     if (method === "POST" && parts[2] === "cases" && parts[4] === "tasks") {
+      if (this.taskCreationGate) await this.taskCreationGate;
       const submitted = body as WorkbenchTaskInput;
       if (
         !this.snapshot.cases.some((item) => item.id === parts[3]) ||
@@ -885,6 +888,48 @@ describe("workbench tasks", () => {
     );
   });
 
+  it.each([
+    ["resumes a queued task for the submitted case after the selection changes", false],
+    ["does not resume a queued task after the session context changes", true],
+  ])("%s", async (_name, changeContext) => {
+    const service = new WorkbenchService();
+    service.snapshot.cases.find((item) => item.id === "case-empty")!.can_create_task = true;
+    const { user, client } = open("tasks", service);
+    await list("审查任务");
+    await user.click(screen.getByRole("button", { name: "分派任务" }));
+    await chooseOption(user, screen.getByLabelText("关联案件"), /专线采购案件.*case\/alpha/);
+    await chooseOption(user, screen.getByLabelText("责任人"), "审查员甲，reviewer");
+    await user.type(screen.getByLabelText("任务名称"), "提交时选定的案件");
+    const taskRequests = () =>
+      service.requests.filter(({ key }) => /^POST \/api\/cases\/.+\/tasks$/.test(key));
+
+    act(() => onlineManager.setOnline(false));
+    try {
+      await user.click(screen.getByRole("button", { name: "保存任务" }));
+      expect(await screen.findByRole("button", { name: "正在保存" })).toBeDisabled();
+      expect(taskRequests()).toHaveLength(0);
+      if (changeContext) {
+        const actor = client.getQueryData<Actor>(queryKeys.session)!;
+        setSessionIdentity({ ...actor, csrf_token: "new-session-proof" });
+      } else {
+        await chooseOption(user, screen.getByLabelText("关联案件"), /未启动案件.*case-empty/);
+      }
+      act(() => onlineManager.setOnline(true));
+
+      if (changeContext) {
+        await waitFor(() =>
+          expect(client.getMutationCache().getAll()[0]?.state.status).toBe("error"),
+        );
+        expect(taskRequests()).toHaveLength(0);
+      } else {
+        await waitFor(() => expect(taskRequests()).toHaveLength(1));
+        expect(taskRequests()[0]!.key).toBe("POST /api/cases/case%2Falpha/tasks");
+      }
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+  });
+
   it("preserves the knowledge creation entry without task capability", async () => {
     const service = new WorkbenchService();
     for (const item of service.snapshot.cases) item.can_create_task = false;
@@ -1089,6 +1134,8 @@ describe("workbench tasks", () => {
   it("creates a dated task and moves its persisted completion to the completed tab", async () => {
     const service = new WorkbenchService();
     service.snapshot.tasks = [];
+    const creation = Promise.withResolvers<void>();
+    service.taskCreationGate = creation.promise;
     const { user } = open("tasks", service);
     const rows = await list("审查任务");
     expect(rows.getByText("当前没有任务")).toBeInTheDocument();
@@ -1105,6 +1152,18 @@ describe("workbench tasks", () => {
       target: { value: "2026-10-28" },
     });
     await user.click(screen.getByRole("button", { name: "保存任务" }));
+    try {
+      expect(await screen.findByRole("button", { name: "正在保存" })).toBeDisabled();
+      const form = screen.getByLabelText("任务名称").closest("form")!;
+      await act(async () => {
+        fireEvent.submit(form);
+      });
+      expect(
+        service.requests.filter((item) => item.key === "POST /api/cases/case%2Falpha/tasks"),
+      ).toHaveLength(1);
+    } finally {
+      creation.resolve();
+    }
 
     expect(await rows.findByRole("button", { name: /核对新合同/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByLabelText("任务名称")).not.toBeInTheDocument());

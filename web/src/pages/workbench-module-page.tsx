@@ -8,32 +8,23 @@
 // Copyright: See LICENSE
 // End file metadata.
 
-import { Button, Drawer, Input, Select, Table, Tabs } from "antd";
+import { Button, Drawer, Input, Table, Tabs } from "antd";
 import type { InputRef, TableColumnsType } from "antd";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { errorMessage } from "../api/http";
-import {
-  useCreateKnowledge,
-  useKnowledge,
-  useCreateWorkbenchTask,
-  useSession,
-  useUpdateWorkbenchTask,
-  useWorkbench,
-} from "../api/queries";
-import type { KnowledgeInput, WorkbenchPeriod, WorkbenchSnapshot } from "../api/types";
+import { useKnowledge, useSession, useUpdateWorkbenchTask, useWorkbench } from "../api/queries";
+import type { WorkbenchPeriod, WorkbenchSnapshot } from "../api/types";
 import { PageStatus } from "../components/page-status";
 import { ListPage } from "../components/page-patterns";
 import { WorkbenchReportStatistics } from "../components/workbench-report-statistics";
 import { StatusText } from "../components/status-text";
 import { TechnicalDetail, TechnicalFieldGroup } from "../components/technical-detail";
-import { caseSelectPresentation } from "../components/case-select-presentation";
 import { QccMcpPanel } from "../components/qcc-mcp-panel";
 import { caseHref } from "../domain/review";
 import { compactTime, formatDateTime } from "../domain/time";
-import { caseOptionLabel } from "../domain/case-identity";
-import { businessSourceTypeLabel } from "../domain/business-labels";
 import { actorReadContextKey } from "../domain/actor-read-context";
+import { KnowledgeCreateForm, TaskCreateForm } from "../features/workbench/create-forms";
 import { FrozenReportPreview, OriginalEvidencePreview } from "../features/workbench/previews";
 import {
   projectWorkbenchRecords,
@@ -58,203 +49,6 @@ function TenantTemplateMaintenanceLink() {
     <Button type="text" href="/admin/governed-knowledge/new?kind=template">
       维护租户模板
     </Button>
-  );
-}
-
-function TaskCreateForm({
-  snapshot,
-  onCreated,
-  canCreateTask,
-}: {
-  snapshot: WorkbenchSnapshot;
-  onCreated: () => void;
-  canCreateTask: boolean;
-}) {
-  const [caseId, setCaseId] = useState("");
-  const [title, setTitle] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const create = useCreateWorkbenchTask(caseId);
-  const creatableCases = snapshot.cases.filter((item) => item.can_create_task === true);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canCreateTask || !creatableCases.some((item) => item.id === caseId)) return;
-    create.mutate(
-      {
-        title: title.trim(),
-        kind: "general",
-        assignee_id: assigneeId,
-        due_at: dueDate ? `${dueDate}T23:59:59+08:00` : null,
-        status: "open",
-        priority: "medium",
-        finding_id: null,
-      },
-      {
-        onSuccess: () => {
-          setTitle("");
-          setDueDate("");
-          onCreated();
-        },
-      },
-    );
-  }
-  return (
-    <form className="module-create-form" onSubmit={submit}>
-      <h2>新建任务</h2>
-      <label>
-        关联案件
-        <Select<string>
-          {...caseSelectPresentation}
-          showSearch={{ optionFilterProp: "label" }}
-          aria-label={"关联案件"}
-          value={String(caseId)}
-          onChange={(selectedValue) => setCaseId(selectedValue)}
-          options={[
-            { value: "", label: "选择案件" },
-            ...creatableCases.map((item) => ({
-              value: String(item.id),
-              label: caseOptionLabel(item, snapshot.members),
-            })),
-          ]}
-        />
-      </label>
-      <label>
-        任务名称
-        <Input
-          required
-          maxLength={240}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-      <label>
-        责任人
-        <Select<string>
-          aria-label={"责任人"}
-          value={String(assigneeId)}
-          onChange={(selectedValue) => setAssigneeId(selectedValue)}
-          options={[
-            { value: "", label: "选择责任人" },
-            ...snapshot.members.map((item) => ({
-              value: String(item.id),
-              label: (
-                <>
-                  {item.display_name}，{item.role}
-                </>
-              ),
-            })),
-          ]}
-        />
-      </label>
-      <label>
-        截止日期
-        <Input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
-      </label>
-      {create.isError ? <p role="alert">{errorMessage(create.error)}</p> : null}
-      {canCreateTask ? (
-        <Button
-          aria-label={String(create.isPending ? "正在保存" : "保存任务")}
-          type="primary"
-          htmlType="submit"
-          disabled={
-            create.isPending ||
-            !creatableCases.some((item) => item.id === caseId) ||
-            assigneeId === ""
-          }
-        >
-          {create.isPending ? "正在保存" : "保存任务"}
-        </Button>
-      ) : null}
-    </form>
-  );
-}
-
-function KnowledgeCreateForm({ onClose }: { onClose: () => void }) {
-  const [id, setId] = useState("");
-  const [title, setTitle] = useState("");
-  const [version, setVersion] = useState("1.0.0");
-  const [sourceType, setSourceType] = useState<KnowledgeInput["source_type"]>("synthetic_policy");
-  const [effectiveAt, setEffectiveAt] = useState("");
-  const [body, setBody] = useState("");
-  const create = useCreateKnowledge();
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    create.mutate(
-      {
-        id: id.trim() || undefined,
-        title: title.trim(),
-        version: version.trim(),
-        body: body.trim(),
-        source_type: sourceType,
-        effective_at: effectiveAt ? new Date(effectiveAt).toISOString() : null,
-      },
-      { onSuccess: onClose },
-    );
-  }
-  return (
-    <form className="module-create-form" onSubmit={submit}>
-      <h2>新增知识条目</h2>
-      <label>
-        稳定 ID（可选）
-        <Input value={id} onChange={(event) => setId(event.target.value)} />
-      </label>
-      <label>
-        标题
-        <Input required value={title} onChange={(event) => setTitle(event.target.value)} />
-      </label>
-      <label>
-        版本
-        <Input required value={version} onChange={(event) => setVersion(event.target.value)} />
-      </label>
-      <label>
-        来源类型
-        <Select<string>
-          aria-label={"来源类型"}
-          value={String(sourceType)}
-          onChange={(selectedValue) =>
-            setSourceType(selectedValue === "reference" ? "reference" : "synthetic_policy")
-          }
-          options={[
-            {
-              value: "synthetic_policy",
-              label: businessSourceTypeLabel("synthetic_policy"),
-            },
-            { value: "reference", label: businessSourceTypeLabel("reference") },
-          ]}
-        />
-      </label>
-      <label>
-        生效时间
-        <Input
-          type="datetime-local"
-          value={effectiveAt}
-          onChange={(event) => setEffectiveAt(event.target.value)}
-        />
-      </label>
-      <label className="module-form-wide">
-        全文
-        <Input.TextArea
-          required
-          rows={7}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-      </label>
-      {create.isError ? <p role="alert">{errorMessage(create.error)}</p> : null}
-      <div className="module-form-actions">
-        <Button aria-label={"取消"} htmlType="button" onClick={onClose}>
-          取消
-        </Button>
-        <Button
-          aria-label={String(create.isPending ? "正在保存" : "保存知识条目")}
-          type="primary"
-          htmlType="submit"
-          disabled={create.isPending || title.trim() === "" || body.trim() === ""}
-        >
-          {create.isPending ? "正在保存" : "保存知识条目"}
-        </Button>
-      </div>
-    </form>
   );
 }
 
@@ -655,15 +449,20 @@ function WorkbenchModule({ module }: { module: WorkbenchModuleKey }) {
                   setExpanded={setStatisticsExpanded}
                 />
               ) : null}
-              {createOpen && (canCreateTask || taskCapabilityRevalidating) ? (
+              {createOpen && session.data && (canCreateTask || taskCapabilityRevalidating) ? (
                 <TaskCreateForm
+                  actor={session.data}
                   snapshot={snapshot}
-                  canCreateTask={canCreateTask}
+                  canCreateTask={canCreateTask && !contextChanged}
                   onCreated={() => setCreateOpen(false)}
                 />
               ) : null}
-              {createOpen && canCreateKnowledge ? (
-                <KnowledgeCreateForm onClose={() => setCreateOpen(false)} />
+              {createOpen && session.data && canCreateKnowledge ? (
+                <KnowledgeCreateForm
+                  actor={session.data}
+                  canSubmit={!moduleRevalidating && !moduleRevalidationFailed && !contextChanged}
+                  onClose={() => setCreateOpen(false)}
+                />
               ) : null}
               {updateTask.isError && !selected ? (
                 <p className="module-error" role="alert">

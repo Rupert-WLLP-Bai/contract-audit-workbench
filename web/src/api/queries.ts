@@ -24,6 +24,7 @@ import {
   isForbidden,
   isUnauthenticated,
   setSessionIdentity,
+  type CommandContext,
 } from "./http";
 import {
   clearPendingMutationKey,
@@ -469,11 +470,22 @@ export function useUpdateCaseProfile(caseId: string) {
   });
 }
 
-export function useCreateWorkbenchTask(caseId: string) {
+export function useCreateWorkbenchTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: WorkbenchTaskInput) => api.createWorkbenchTask(caseId, input),
-    onSuccess: () => invalidateCaseViews(queryClient, caseId, { workbench: true }),
+    mutationFn: ({
+      caseId,
+      input,
+      context,
+    }: {
+      caseId: string;
+      input: WorkbenchTaskInput;
+      context: CommandContext;
+    }) => {
+      assertCommandContextCurrent(context);
+      return api.createWorkbenchTask(caseId, input);
+    },
+    onSuccess: (_task, { caseId }) => invalidateCaseViews(queryClient, caseId, { workbench: true }),
     onError: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.workbenchPrefix }),
@@ -526,7 +538,10 @@ export function useDeleteCaseRelation(caseId: string) {
 export function useCreateKnowledge() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: KnowledgeInput) => api.createKnowledge(input),
+    mutationFn: ({ input, context }: { input: KnowledgeInput; context: CommandContext }) => {
+      assertCommandContextCurrent(context);
+      return api.createKnowledge(input);
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.workbenchPrefix,
