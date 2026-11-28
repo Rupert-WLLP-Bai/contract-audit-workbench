@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Authenticates Core session projections and restores the command proof for client and admin service callers.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-02
+// Updated: 2026-11-28
+// Revision: r3
+// Copyright: See LICENSE
+// End file metadata.
+
 package operationauthority
 
 import (

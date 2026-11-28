@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines the shared Tool Gateway contract for frozen evidence, worker authority and call accounting.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package toolcontract defines the frozen evidence and worker authority exchanged
 // at the read-only Tool Gateway boundary.
 package toolcontract

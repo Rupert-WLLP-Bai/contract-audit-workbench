@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Projects an existing authorized review attempt to the minimum frozen evidence contract used by Tool Gateway.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 package store
 
 import (
