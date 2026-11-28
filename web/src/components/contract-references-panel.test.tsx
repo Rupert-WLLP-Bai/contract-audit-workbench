@@ -19,6 +19,7 @@ import {
   type ContractReferenceCheck,
 } from "../api/contracts";
 import { ApiError } from "../api/http";
+import { AdministrativeTechnicalDetails } from "./app-shell-preferences";
 import { ContractReferencesPanel } from "./contract-references-panel";
 
 const mock = vi.hoisted(() => ({
@@ -136,12 +137,18 @@ function checkWithFile(
   });
 }
 
-function render(ui: ReactElement) {
+function render(ui: ReactElement, { showTechnicalDetails = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(["cases"], [record]);
   return rtlRender(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        {showTechnicalDetails ? (
+          <AdministrativeTechnicalDetails>{children}</AdministrativeTechnicalDetails>
+        ) : (
+          children
+        )}
+      </QueryClientProvider>
     ),
   });
 }
@@ -490,7 +497,9 @@ it("shows authorized business names and keeps the full frozen source chain copya
   mock.cases = { ...mock.cases, data: [{ ...record, title: "ACME-Case" }] };
   const result = checkWithFile("AWARD.source", "revision");
   mock.check.mockResolvedValueOnce(result);
-  render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />);
+  render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />, {
+    showTechnicalDetails: true,
+  });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "核对引用" }));
 
@@ -564,7 +573,9 @@ it("uses honest fallbacks when the source is absent or its name and number were 
   };
   mock.check.mockResolvedValueOnce(missingSource).mockResolvedValueOnce(checkWithFile("缺少名称"));
   const draft = emptyDraft();
-  const view = render(<ContractReferencesPanel contractID="contract-1" draft={draft} />);
+  const view = render(<ContractReferencesPanel contractID="contract-1" draft={draft} />, {
+    showTechnicalDetails: true,
+  });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "核对引用" }));
   expect((await screen.findByText(/名称未在当前授权列表中/)).closest("p")).toHaveTextContent(
@@ -593,7 +604,9 @@ it.each([
   "distinguishes a defensive checked_at value %j from a missing value",
   async (checkedAt, expected) => {
     mock.check.mockResolvedValueOnce({ ...checkWithFile("时间示例"), checked_at: checkedAt });
-    render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />);
+    render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />, {
+      showTechnicalDetails: true,
+    });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "核对引用" }));
     expect(await screen.findByText(/核对时间：/)).toHaveTextContent(`核对时间：${expected}`);
@@ -621,7 +634,9 @@ it.each([
   "rejects incomplete or non-contract checked_at %s and preserves its raw value",
   async (checkedAt) => {
     mock.check.mockResolvedValueOnce({ ...checkWithFile("异常时间"), checked_at: checkedAt });
-    render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />);
+    render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />, {
+      showTechnicalDetails: true,
+    });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "核对引用" }));
     expect(await screen.findByText(/核对时间：/)).toHaveTextContent("核对时间：时间格式异常");
@@ -735,7 +750,9 @@ it("uses neutral fallbacks for defensive unknown enums and preserves their exact
   result.procurement_result = undefined;
   result.warnings = ["future_warning"];
   mock.check.mockResolvedValueOnce(parseContractReferenceCheck(result));
-  render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />);
+  render(<ContractReferencesPanel contractID="contract-1" draft={emptyDraft()} />, {
+    showTechnicalDetails: true,
+  });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "核对引用" }));
   expect(await screen.findByText("合同角色：待核对")).toBeVisible();
