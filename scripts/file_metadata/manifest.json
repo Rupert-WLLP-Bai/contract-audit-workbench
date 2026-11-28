@@ -8268,7 +8268,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "74827e85c02681bec2cf941f71867753f2db37d2",
+          "commit": "12129aab92e929f5d98c0ce1bb2f886105672081",
           "path": "docs/engineering/file-metadata.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -65789,7 +65789,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
+          "commit": "12129aab92e929f5d98c0ce1bb2f886105672081",
           "path": "scripts/file_metadata/manifest_tool.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -66143,7 +66143,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
+          "commit": "12129aab92e929f5d98c0ce1bb2f886105672081",
           "path": "scripts/file_metadata/test_manifest_tool.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -90569,9 +90569,9 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "96ede5f08ddda49a8aa04986fe84caae432396c1",
+          "commit": "ce78bd6941f51a57e9683ff769b35da184f59599",
           "path": "web/src/features/workbench/create-forms.tsx",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
