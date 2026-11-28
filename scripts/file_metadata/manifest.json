@@ -8609,7 +8609,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "09aa48a977f699684ea127a5755095445fa9609a",
+          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
           "path": "docs/engineering/verification.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -65200,7 +65200,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "09aa48a977f699684ea127a5755095445fa9609a",
+          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -66281,15 +66281,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "958e3e5d09c6be22911922d57ce386975cc24f2e",
+          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
           "path": "scripts/go_test_scope.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -66865,7 +66865,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "09aa48a977f699684ea127a5755095445fa9609a",
+          "commit": "33fbb6d39c2f41d43ea97db56bf930c9ab0038e8",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
