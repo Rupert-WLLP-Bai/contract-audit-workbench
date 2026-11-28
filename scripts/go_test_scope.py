@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-15
-# Revision: r2
+# Updated: 2026-11-28
+# Revision: r3
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -342,27 +342,39 @@ def _database_tests_are_guarded(sources: list[str]) -> bool:
     return True
 
 
-def discover_unit_test_packages(root: Path, *, race: bool = False) -> set[str]:
+def discover_unit_test_packages(
+    root: Path, *, race: bool = False, selectors: set[str] | None = None
+) -> set[str]:
     """Find default-build test packages whose DB fixture paths fail closed.
 
     The existingDB, browser, distributed and live tags are opt-in and removed
     from unit runs. Untagged fixtures are included only when every test-reachable
     database operation is preceded by the repository's missing-URL t.Skip guard.
     """
+    if selectors is not None and not selectors:
+        return set()
     root = root.resolve()
     tags = _host_tags(root, race)
+    requested = {Path(selector) for selector in selectors} if selectors is not None else None
+    ancestors = {parent for path in requested or () for parent in (path, *path.parents)}
     packages: set[str] = set()
     for directory, child_dirs, filenames in os.walk(root):
         current = Path(directory)
         relative = current.relative_to(root)
         child_dirs[:] = [
-            name for name in child_dirs if name not in SKIP_DIRS and not name.startswith((".", "_"))
+            name
+            for name in child_dirs
+            if name not in SKIP_DIRS
+            and not name.startswith((".", "_"))
+            and (requested is None or relative / name in ancestors)
         ]
         if relative != Path(".") and (current / "go.mod").is_file():
             child_dirs[:] = []
             continue
         if relative == Path("e2e"):
             child_dirs[:] = []
+            continue
+        if requested is not None and relative not in requested:
             continue
         go_paths = [
             current / name

@@ -75,7 +75,6 @@ SKIP_PARTS = frozenset(
         "venv",
     }
 )
-GO_SKIP_PARTS = frozenset({".git", ".venv", "artifacts", "dist", "node_modules", "vendor", "web"})
 DB_ENV_KEYS = ("TEST_DATABASE_URL", "MIGRATOR_DATABASE_URL", "MODEL_DATABASE_URL")
 
 WEB_BUILD_FILES = frozenset(
@@ -276,6 +275,8 @@ class Plan:
     python_ruff_files: list[str] = field(default_factory=list)
     python_ruff_config: bool = False
     go_packages: set[str] = field(default_factory=set)
+    go_source_packages: set[str] = field(default_factory=set)
+    go_test_compile_packages: set[str] = field(default_factory=set)
     go_unit_packages: set[str] = field(default_factory=set)
     python_syntax_files: list[str] = field(default_factory=list)
     python_tests: list[str] = field(default_factory=list)
@@ -304,6 +305,8 @@ class Plan:
             "python_ruff_files": list(self.python_ruff_files),
             "python_ruff_config": self.python_ruff_config,
             "go_packages": sorted(self.go_packages),
+            "go_source_packages": sorted(self.go_source_packages),
+            "go_test_compile_packages": sorted(self.go_test_compile_packages),
             "go_unit_packages": sorted(self.go_unit_packages),
             "web_build": self.web_build,
             "python_syntax_files": list(self.python_syntax_files),
@@ -323,7 +326,7 @@ class FastCheck:
     cwd: Path = REPO_ROOT
     env: dict[str, str] | None = None
     timeout: int = 600
-    kind: str = "command"  # command, gofmt, json, unittest, python-syntax, not-run
+    kind: str = "command"
     files: tuple[str, ...] = ()
     expected_tests: tuple[str, ...] = ()
     required: bool = True
@@ -997,7 +1000,7 @@ def collect_changes(root: Path, base: str) -> tuple[tuple[Change, ...], str]:
 
 
 def _package_selector(package_dir: str) -> str:
-    return "./..." if package_dir in ("", ".") else "./" + package_dir.strip("/")
+    return "./" if package_dir in ("", ".") else "./" + package_dir.strip("/")
 
 
 def _go_package_dir(path: str) -> str:
@@ -1018,34 +1021,6 @@ def _module_path(root: Path) -> str:
         return ""
     match = re.search(r"(?m)^module\s+(\S+)", text)
     return match.group(1) if match else ""
-
-
-def _go_imports(text: str) -> Iterable[str]:
-    for block in re.finditer(r"(?ms)^\s*import\s*\((.*?)^\s*\)", text):
-        for match in re.finditer(r'"([^"]+)"', block.group(1)):
-            yield match.group(1)
-    for match in re.finditer(r'(?m)^\s*import\s+(?:[\w.]+\s+)?"([^"]+)"', text):
-        yield match.group(1)
-
-
-def _go_importer_counts(root: Path, module: str) -> dict[str, set[str]]:
-    """Map module-internal import path to non-test packages that import it."""
-    counts: dict[str, set[str]] = {}
-    if not module:
-        return counts
-    for path in _walk_files(root, ".go", GO_SKIP_PARTS):
-        relative = path.relative_to(root)
-        if path.name.endswith("_test.go"):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        package_dir = str(relative.parent)
-        for imported in _go_imports(text):
-            if imported == module or imported.startswith(module + "/"):
-                counts.setdefault(imported, set()).add(package_dir)
-    return counts
 
 
 def _web_relevant(path: str) -> bool:
@@ -1246,7 +1221,7 @@ def _database_targets(changes: Iterable[Change]) -> tuple[DatabaseTarget, ...]:
 def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool = True) -> Plan:
     changes = tuple(changes)
     plan = Plan(changes)
-    go_source_packages: set[str] = set()
+    changed_go_tests: set[str] = set()
 
     for change in changes:
         for path in change.affected_paths():
@@ -1255,18 +1230,21 @@ def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool 
             if path.endswith(".go"):
                 plan.go = True
                 package_dir = _go_package_dir(path)
-                if package_dir in ("", "."):
-                    plan.go_build_all = True
-                else:
-                    plan.go_packages.add(_package_selector(package_dir))
-                if change.deleted or path == change.old_path:
-                    if not _live_go_package(root, package_dir):
+                package = _package_selector(package_dir)
+                plan.go_packages.add(package)
+                if not path.endswith("_test.go"):
+                    removed_package = (change.deleted or path == change.old_path) and not (
+                        _live_go_package(root, package_dir)
+                    )
+                    if package_dir == "." or removed_package:
                         plan.go_build_all = True
-                elif not path.endswith("_test.go") and package_dir not in ("", "."):
-                    go_source_packages.add(_package_selector(package_dir))
-                if path == change.path and not change.deleted and path.endswith(".go"):
+                    if not removed_package:
+                        plan.go_source_packages.add(package)
+                if path.endswith("_test.go") and any((root / package_dir).glob("*_test.go")):
+                    changed_go_tests.add(package)
+                if path == change.path and not change.deleted:
                     plan.go_format_files.append(path)
-            elif path in ("go.mod", "go.sum"):
+            elif path in ("go.mod", "go.sum", "go.work", "go.work.sum"):
                 plan.go = True
                 plan.go_build_all = True
             if path.startswith("web/") and _web_relevant(path):
@@ -1301,28 +1279,14 @@ def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool 
     plan.python_ruff_config = any(
         path in RUFF_CONFIG_FILES for change in changes for path in change.affected_paths()
     )
-    if plan.go_packages:
-        module = _module_path(root)
-        importer_counts = _go_importer_counts(root, module) if module else {}
-        for package in go_source_packages:
-            package_dir = package.removeprefix("./")
-            import_path = module if package_dir == "." else f"{module}/{package_dir}"
-            importers = importer_counts.get(import_path, set()) - {package_dir}
-            if len(importers) >= 2 or any(
-                importer == "cmd" or importer.startswith("cmd/") for importer in importers
-            ):
-                plan.go_build_all = True
-                plan.reasons.add("shared-package")
-    unit_packages = discover_unit_test_packages(root)
-    plan.go_unit_packages = plan.go_packages & unit_packages
-    if not plan.go_unit_packages and plan.go_build_all:
-        # Issue #53: a change whose compile blast radius is the whole module
-        # (go.mod, root package, deleted package, shared package) must not lose
-        # the only stage that executes tests; widen the unit run to the
-        # module's database-safe packages instead of skipping it silently.
-        plan.go_unit_packages = set(unit_packages)
-        if plan.go_unit_packages:
-            plan.reasons.add("unit-scope-widened")
+    plan.go_unit_packages = discover_unit_test_packages(root, selectors=plan.go_packages)
+    plan.go_test_compile_packages = changed_go_tests - plan.go_unit_packages
+    goflags = os.environ.get("GOFLAGS", "")
+    if (
+        changed_go_tests
+        and unit_test_environment({"GOFLAGS": goflags}).get("GOFLAGS", "") != goflags
+    ):
+        plan.go_test_compile_packages = changed_go_tests
     plan.poppler = bool(plan.go_unit_packages & POPPLER_TEST_PACKAGES)
     plan.legal_assets = bool(plan.go_unit_packages & LEGAL_ASSET_TEST_PACKAGES)
     changed_python = sorted(
@@ -1467,43 +1431,48 @@ def _build_checks(
                     kind="gofmt",
                 )
             )
-        packages = sorted(plan.go_packages)
+        build = (go, "build", "-o", os.devnull)
         if plan.go_build_all:
             checks.append(
                 FastCheck(
                     "go-compile-all",
-                    (
-                        go,
-                        "test",
-                        "-vet=off",
-                        "-run",
-                        "^$",
-                        "-count=1",
-                        "-timeout=300s",
-                        "./...",
-                    ),
+                    (*build, "./...", *sorted(plan.go_source_packages)),
                     cwd=root,
                     env=env,
                     timeout=360,
                 )
             )
-        elif packages:
+        elif plan.go_source_packages:
             checks.append(
                 FastCheck(
                     "go-compile",
+                    build,
+                    cwd=root,
+                    env=env,
+                    timeout=360,
+                    kind="go-build",
+                    files=tuple(sorted(plan.go_source_packages)),
+                )
+            )
+        if plan.go_test_compile_packages:
+            checks.append(
+                FastCheck(
+                    "go-test-compile",
                     (
                         go,
                         "test",
+                        "-c",
                         "-vet=off",
-                        "-run",
-                        "^$",
-                        "-count=1",
-                        "-timeout=300s",
-                        *packages,
+                        "-o",
+                        os.devnull,
+                        *sorted(plan.go_test_compile_packages),
                     ),
                     cwd=root,
                     env=env,
                     timeout=360,
+                    kind="go-test-compile",
+                    files=tuple(sorted(plan.go_test_compile_packages)),
+                    required=False,
                 )
             )
         if plan.go_unit_packages:
@@ -1922,6 +1891,51 @@ def _metadata_command(check: FastCheck, logs: Path, root: Path) -> tuple[tuple[s
     return command, source
 
 
+def _go_compile_targets(
+    go: str, root: Path, env: dict[str, str], selectors: tuple[str, ...]
+) -> tuple[tuple[str, ...], str]:
+    """Ask Go for the current package graph and reverse-walk production imports."""
+    fallback = ("./...", *selectors)
+    module = _module_path(root)
+    if not module:
+        return fallback, "Go module path is unavailable"
+    layout = (
+        '{{.ImportPath}}{{"\\t"}}'
+        "{{if or .GoFiles .CgoFiles .InvalidGoFiles .Error}}build{{else}}test{{end}}"
+        '{{range .Imports}}{{"\\t"}}{{.}}{{end}}'
+    )
+    code, output, _ = _run_process(
+        (go, "list", "-e", "-f", layout, "./...", *selectors), root, env, 60
+    )
+    if code != 0:
+        return fallback, "go list could not discover production imports"
+
+    packages: set[str] = set()
+    importers: dict[str, set[str]] = {}
+    for line in output.splitlines():
+        fields = line.split("\t")
+        if len(fields) < 2 or fields[1] != "build":
+            continue
+        package, _, *imports = fields
+        if package == "./...":
+            return fallback, "go list could not load the module wildcard"
+        if package != module and not package.startswith(module + "/"):
+            continue
+        packages.add(package)
+        for imported in imports:
+            importers.setdefault(imported, set()).add(package)
+
+    affected = {module + selector[1:].rstrip("/") for selector in selectors}
+    if not affected <= packages:
+        return fallback, "go list did not resolve all directly changed production packages"
+    pending = list(affected)
+    while pending:
+        new = importers.get(pending.pop(), set()) - affected
+        affected.update(new)
+        pending.extend(new)
+    return tuple(sorted(affected)), ""
+
+
 def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
     started = time.monotonic()
     log_path = logs / (_safe_log_name(check.name) + ".log")
@@ -1945,6 +1959,14 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
         _write_text(log_path, output)
     else:
         command, metadata_source = check.command, ""
+        if check.kind == "go-build":
+            targets, fallback_reason = _go_compile_targets(
+                command[0], check.cwd, check.env or _base_env(), check.files
+            )
+            command += targets
+            evidence = {"packages": list(targets)}
+            if fallback_reason:
+                evidence["fallback_reason"] = fallback_reason
         if check.kind == "metadata-gate" and check.metadata_base:
             try:
                 command, metadata_source = _metadata_command(check, logs, root)
@@ -2041,6 +2063,14 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
                 status, reason = "FAIL", error
             elif returncode != 0:
                 status, reason = "FAIL", f"command exited {returncode}"
+            elif check.kind == "go-test-compile":
+                skipped = re.findall(r"(?m)^\?\s+(\S+)\s+\[no test files\]$", output)
+                evidence = {"selectors": list(check.files), "no_test_files": skipped}
+                if len(skipped) == len(check.files):
+                    status, reason = (
+                        "NOT_RUN",
+                        "no active test files under the current Go build tags",
+                    )
             elif check.kind == "gofmt" and output.strip():
                 status, reason = "FAIL", "gofmt reported unformatted files"
             elif check.kind == "unittest":

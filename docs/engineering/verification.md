@@ -21,7 +21,7 @@ BASE_REF=<base-sha> make check-fast
 python3 scripts/check_fast.py --base <base-sha> --plan --github-output "$GITHUB_OUTPUT"
 ```
 
-`make check-fast` 委托 `scripts/check_fast.py`，从 PR 实际目标基线的 merge-base 计算包含已修改、新增、删除、重命名路径的差异，只运行受影响范围。`--plan` 报告 Go、web、Python、database、Poppler 和 legal-assets 准备需求。快速 Go 检查做格式、编译和受影响无数据库包测试，不跑 `go vet`；快速路径不跑浏览器。日常 PR 与本地快速检查将定点数据库测试记录为 `NOT_RUN`。需要专项验证时，准备隔离 PostgreSQL 18 后运行 `CAW_FAST_DATABASE=1 make check-fast`。
+`make check-fast` 委托 `scripts/check_fast.py`，从 PR 实际目标基线的 merge-base 计算包含已修改、新增、删除、重命名路径的差异，只运行受影响范围。`--plan` 报告 Go、web、Python、database、Poppler 和 legal-assets 准备需求。快速 Go 检查用 `go list` 的生产导入关系，为直接改动的包与其传递调用方执行 `go build`。模块依赖变化、包删除或导入范围无法可靠识别时构建全仓生产包。`--plan` 先列出直接改动，实际构建的包以检查报告为准。无数据库单测只执行直接改动的包。直接改动的测试文件若无法纳入单测，则只编译测试二进制。当前构建标签下无测试文件时记录 `NOT_RUN`。未改动的测试由完整入口覆盖。快门禁不跑 `go vet` 或浏览器。日常 PR 与本地快速检查将定点数据库测试记录为 `NOT_RUN`。需要专项验证时，准备隔离 PostgreSQL 18 后运行 `CAW_FAST_DATABASE=1 make check-fast`。
 
 Web 与 Python 的快速 lint/format 只接收本次变更且仍存在的源文件；删除文件不会传入 CLI，重命名只检查新路径。配置或依赖变化不扩大为全仓文件扫描。`--plan` 中的 `web_eslint_files`、`web_prettier_files` 和 `python_ruff_files` 展示实际 lint/format 文件，`web_prettier_ignore_config` 与 `python_ruff_config` 标记配置解析探针。单独修改 Ruff 配置或版本时，快速路径调用 `ruff check --show-settings scripts/check_fast.py` 解析配置，不对无关 Python 文件 lint/format；`.prettierignore` 单独变化时调用 Prettier `--file-info` 解析忽略配置。ESLint 与 Prettier 可解析的配置文件本身仍按变更文件进入对应 CLI。全仓 lint/format 只由完整 quality 的 static 阶段执行。CI 只在计划需要 Python 工具时安装 Ruff。
 

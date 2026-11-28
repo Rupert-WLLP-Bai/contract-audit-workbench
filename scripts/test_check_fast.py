@@ -159,25 +159,83 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         self.assertIn("./internal/decision", plan.go_unit_packages)
         self.assertFalse(plan.go_build_all)
 
-    def test_shared_package_change_expands_compile(self):
+    def test_shared_package_scopes_build_to_transitive_production_importers(self):
         plan = self.plan(check_fast.Change("M", "internal/shared/shared.go"))
         self.assertTrue(plan.go)
-        self.assertTrue(plan.go_build_all)
-        self.assertIn("shared-package", plan.reasons)
+        self.assertFalse(plan.go_build_all)
+        self.assertEqual(plan.go_source_packages, {"./internal/shared"})
+        self.assertEqual(plan.go_unit_packages, set())
+        self.assertFalse(plan.poppler or plan.legal_assets)
+        graph = "\n".join(
+            [
+                "example.test/project/internal/shared\tbuild",
+                "example.test/project/internal/consumer\tbuild\texample.test/project/internal/shared",
+                "example.test/project/cmd/app\tbuild\texample.test/project/internal/consumer",
+                "example.test/project/internal/leaf\tbuild",
+                "example.test/project/internal/testonly\ttest",
+            ]
+        )
+        with patch.object(check_fast, "_run_process", return_value=(0, graph, "")):
+            targets, fallback_reason = check_fast._go_compile_targets(
+                "go", self.root, {}, tuple(plan.go_source_packages)
+            )
+        self.assertEqual(fallback_reason, "")
+        self.assertEqual(
+            targets,
+            (
+                "example.test/project/cmd/app",
+                "example.test/project/internal/consumer",
+                "example.test/project/internal/shared",
+            ),
+        )
 
-    def test_shared_package_without_tests_widens_unit_scope(self):
-        plan = self.plan(check_fast.Change("M", "internal/shared/shared.go"))
-        self.assertEqual(plan.go_unit_packages, {"./internal/decision"})
-        self.assertIn("unit-scope-widened", plan.reasons)
+    def test_incomplete_go_graph_falls_back_to_production_build(self):
+        with patch.object(check_fast, "_run_process", return_value=(0, "", "")):
+            targets, fallback_reason = check_fast._go_compile_targets(
+                "go", self.root, {}, ("./internal/shared",)
+            )
+        self.assertEqual(targets, ("./...", "./internal/shared"))
+        self.assertIn("directly changed production packages", fallback_reason)
 
-    def test_dependency_change_widens_unit_scope_to_safe_packages(self):
-        # Issue #53: a go.mod change has no affected packages, so the unit
-        # stage widens to the module's database-safe packages.
+    def test_dependency_change_builds_module_without_widening_units(self):
         plan = self.plan(check_fast.Change("M", "go.mod"))
         self.assertTrue(plan.go)
         self.assertTrue(plan.go_build_all)
+        self.assertEqual(plan.go_unit_packages, set())
+
+    def test_explicit_database_test_edit_compiles_without_running_tests(self):
+        write(
+            self.root,
+            "internal/leaf/leaf_test.go",
+            'package leaf\nimport "testing"\nfunc TestDatabase(t *testing.T) { pgx.Connect(ctx, url) }\n',
+        )
+        plan = self.plan(check_fast.Change("M", "internal/leaf/leaf_test.go"))
+        self.assertFalse(plan.go_source_packages)
+        self.assertFalse(plan.go_unit_packages)
+        self.assertEqual(plan.go_test_compile_packages, {"./internal/leaf"})
+        with (
+            patch.object(check_fast, "_resolve_binary", return_value="/fixture/bin/go"),
+            patch.object(check_fast, "_gofmt_binary", return_value="/fixture/bin/gofmt"),
+        ):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
+        compile_test = next(check for check in checks if check.name == "go-test-compile")
+        self.assertEqual(
+            compile_test.command,
+            ("/fixture/bin/go", "test", "-c", "-vet=off", "-o", os.devnull, "./internal/leaf"),
+        )
+
+    def test_removed_test_helper_keeps_compile_scope_for_surviving_tests(self):
+        write(self.root, "e2e/surviving_test.go", "package e2e\n")
+        plan = self.plan(check_fast.Change("D", "e2e/helper_test.go"))
+        self.assertEqual(plan.go_test_compile_packages, {"./e2e"})
+
+    def test_opt_in_tests_compile_under_original_build_tags(self):
+        with patch.dict(os.environ, {"GOFLAGS": "-tags=live"}):
+            plan = self.plan(check_fast.Change("M", "internal/decision/decision_test.go"))
         self.assertEqual(plan.go_unit_packages, {"./internal/decision"})
-        self.assertIn("unit-scope-widened", plan.reasons)
+        self.assertEqual(plan.go_test_compile_packages, {"./internal/decision"})
 
     def test_web_source_requires_typecheck_but_not_build(self):
         plan = self.plan(check_fast.Change("M", "web/src/app.tsx"))
@@ -1442,10 +1500,7 @@ class CliBoundaryTests(unittest.TestCase):
         self.assertEqual(guard_report["status"], "BLOCKED")
         self.assertEqual(guard_report["exit_code"], 2)
 
-    def test_go_unit_failure_fails_gate_when_unit_selection_falls_back(self):
-        # Issue #53 regression: a go.mod-only change empties the affected
-        # package set; the widened unit run must still fail the gate when the
-        # unit tests fail, instead of returning 0 without running any test.
+    def test_go_module_change_reports_unselected_unit_tests_as_not_run(self):
         write(
             self.root,
             "internal/decision/decision_test.go",
@@ -1463,17 +1518,19 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
         self.fake_go_with_unit_failure(go)
         out = Path(self.temporary.name) / "fast-out"
         env = script_env(
-            PATH=str(binaries) + os.pathsep + os.environ["PATH"], FAKE_MARKER=str(marker)
+            PATH=str(binaries) + os.pathsep + os.environ["PATH"],
+            FAKE_MARKER=str(marker),
+            CAW_METADATA_EXTERNAL_GUARD="1",
         )
         result = run_script(
             "--root", str(self.root), "--base", new_base, "--out", str(out), env=env
         )
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads((out / "fast-check.json").read_text(encoding="utf-8"))
-        self.assertFalse(report["passed"])
+        self.assertTrue(report["passed"])
         checks = {check["name"]: check for check in report["checks"]}
-        self.assertIn("go-unit", checks)
-        self.assertEqual(checks["go-unit"]["status"], "FAIL")
+        self.assertEqual(checks["go-compile-all"]["status"], "PASS")
+        self.assertEqual(checks["go-unit"]["status"], "NOT_RUN")
 
     def test_go_unit_failure_fails_gate_when_compile_expands_to_all(self):
         write(
@@ -1493,6 +1550,7 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
             '\t"example.test/project/internal/shared"\n)\n\n'
             "func main() { _ = decision.Value; _ = shared.Value }\n",
         )
+        write(self.root, "go.mod", "module example.test/project\n\ngo 1.26\n")
         binaries, marker = self.fake_binaries()
         go = binaries / "go"
         self.fake_go_with_unit_failure(go)
@@ -1507,6 +1565,7 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
         report = json.loads((out / "fast-check.json").read_text(encoding="utf-8"))
         self.assertFalse(report["passed"])
         checks = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(checks["go-compile-all"]["status"], "PASS")
         self.assertEqual(checks["go-unit"]["status"], "FAIL")
 
     def test_affected_go_change_without_unit_tests_reports_not_run(self):
