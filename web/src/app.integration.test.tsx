@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r19
+// Updated: 2026-11-28
+// Revision: r20
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -5310,9 +5310,25 @@ describe("application routes and API contract", () => {
   it("renders an unknown route and returns to cases", async () => {
     const api = new Service();
     const { user } = open(api, "/unknown");
-    expect(await screen.findByRole("heading", { name: "页面不存在" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "返回工作台" })[0]).toHaveAttribute("href", "/");
-    await user.click(screen.getByRole("link", { name: "打开案件中心" }));
+    const heading = await screen.findByRole("heading", { name: "页面不存在", level: 1 });
+    const content = within(heading.closest("main")!);
+    expect(content.getByRole("link", { name: "返回工作台" })).toHaveAttribute("href", "/");
+    await user.click(content.getByRole("link", { name: "打开案件中心" }));
     expect(await screen.findByRole("heading", { name: "案件", level: 1 })).toBeInTheDocument();
+  });
+
+  it("renders an unknown admin route and returns to rule pack governance", async () => {
+    const api = new Service();
+    const { user } = open(api, "/admin/unknown", <AdminApp />);
+    const heading = await screen.findByRole("heading", { name: "管理页面不存在", level: 1 });
+    const content = within(heading.closest("main")!);
+    expect(content.getByRole("link", { name: "返回管理工作台" })).toHaveAttribute(
+      "href",
+      "/admin/settings",
+    );
+    await user.click(content.getByRole("link", { name: "规则包治理" }));
+    expect(
+      await content.findByRole("heading", { name: "规则库 / RulePack 治理", level: 1 }),
+    ).toBeInTheDocument();
   });
 });

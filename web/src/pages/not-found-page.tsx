@@ -3,13 +3,14 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
+import { Space } from "antd";
 import { Link } from "react-router";
-import "./not-found-page.css";
+import { PageStatus } from "../components/page-status";
 
 function NotFoundView({
   title,
@@ -25,32 +26,16 @@ function NotFoundView({
   secondaryLabel: string;
 }) {
   return (
-    <section className="page page-not-found">
-      <header className="page-head">
-        <div>
-          <h1>{title}</h1>
-          <p>这个入口暂时不可用</p>
-        </div>
-        <Link className="not-found-primary" to={primary}>
-          {primaryLabel}
-        </Link>
-      </header>
-      <div className="not-found-card">
-        <span className="not-found-mark" aria-hidden="true">
-          i
-        </span>
-        <h2>这个入口暂时不可用</h2>
-        <p>保留返回入口；不要把无权限、未找到和加载失败混为同一种状态。</p>
-        <div className="not-found-actions">
-          <Link className="not-found-primary" to={primary}>
-            {primaryLabel}
-          </Link>
-          <Link className="not-found-secondary" to={secondary}>
-            {secondaryLabel}
-          </Link>
-        </div>
-      </div>
-    </section>
+    <PageStatus
+      kind="not-found"
+      title={title}
+      action={
+        <Space wrap>
+          <Link to={primary}>{primaryLabel}</Link>
+          <Link to={secondary}>{secondaryLabel}</Link>
+        </Space>
+      }
+    />
   );
 }
 
