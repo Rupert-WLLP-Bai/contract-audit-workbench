@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Owns Subject TanStack Query reads, commands, cache keys and affected-case invalidation.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { invalidateCaseViews } from "./queries";
 import * as api from "./subjects";

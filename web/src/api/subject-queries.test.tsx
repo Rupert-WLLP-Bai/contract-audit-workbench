@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Verifies Subject approval and rejection invalidate exactly the authorized views with a real QueryClient.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bindTestIdempotency, clearTestSession, installTestSession } from "../test/session";

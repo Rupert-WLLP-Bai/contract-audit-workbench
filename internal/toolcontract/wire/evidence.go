@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Defines the standard-library MCP wire contract for versioned frozen evidence, identifiers and public limits.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-28
+// Updated: 2026-11-28
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 // Package wire owns the versioned MCP evidence wire format.
 package wire
 
