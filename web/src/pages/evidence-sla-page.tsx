@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-20
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,6 +12,7 @@ import { Button } from "antd";
 import { errorMessage } from "../api/http";
 import { useCases } from "../api/queries";
 import { EvidenceSLADashboard } from "../components/evidence-sla-dashboard";
+import { PageHeading } from "../components/page-patterns";
 import { PageStatus } from "../components/page-status";
 
 export function EvidenceSLAPage() {
@@ -32,11 +33,7 @@ export function EvidenceSLAPage() {
     );
   return (
     <section className="page evidence-sla-page">
-      <header className="page-head">
-        <div>
-          <h1>补充材料时效</h1>
-        </div>
-      </header>
+      <PageHeading title="补充材料时效" />
       <EvidenceSLADashboard cases={cases.data ?? []} />
     </section>
   );

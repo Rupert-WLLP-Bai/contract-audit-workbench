@@ -3,8 +3,8 @@
 /* Author: Bai Junhao <baijunhao@cq.chinamobile.com> */
 /* Contact: +86 13617696321 */
 /* Created: 2026-11-08 */
-/* Updated: 2026-11-20 */
-/* Revision: r2 */
+/* Updated: 2026-11-28 */
+/* Revision: r3 */
 /* Copyright: See LICENSE */
 /* End file metadata. */
 
@@ -14,31 +14,9 @@
 }
 
 .operator-audit-page .operator-page-head {
-  align-items: flex-start;
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.operator-page-kicker {
-  margin: 0 0 2px;
-  color: var(--text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.5;
-}
-
-.operator-audit-page .operator-page-head h1 {
-  margin: 0;
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
-}
-
-.operator-audit-page .operator-page-head p:last-child {
-  margin-top: 5px;
-  color: var(--text-secondary);
-  font-size: var(--font-size-ui);
-  line-height: 1.6;
+  margin-block-end: 0;
+  padding-block-end: 0;
+  border-block-end: 0;
 }
 
 .operator-facts {

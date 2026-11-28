@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-29
-// Updated: 2026-11-15
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,6 +15,7 @@ import { useParams, useSearchParams } from "react-router";
 import { getReview } from "../api/endpoints";
 import { errorMessage } from "../api/http";
 import { useCaseDetail, useSettings } from "../api/queries";
+import { PageHeading } from "../components/page-patterns";
 import { PageStatus } from "../components/page-status";
 import { StatusText } from "../components/status-text";
 import { suppliedBusinessName } from "../domain/business-labels";
@@ -487,12 +488,7 @@ export function OperatorAuditPage() {
   if (!enabled) {
     return (
       <section className="page operator-audit-page">
-        <header className="page-head">
-          <div>
-            <h1>运营商专项核验</h1>
-            <p>政企专线·履约要素核验</p>
-          </div>
-        </header>
+        <PageHeading title="运营商专项核验" description="政企专线·履约要素核验" />
         <PageStatus
           kind="denied"
           title="跨系统核验未启用"
@@ -878,13 +874,12 @@ export function OperatorAuditPage() {
 
   return (
     <section className="page operator-audit-page">
-      <header className="page-head operator-page-head">
-        <div>
-          <p className="operator-page-kicker">跨系统核验</p>
-          <h1>运营商专项核验</h1>
-          <p>政企专线·履约要素核验</p>
-        </div>
-      </header>
+      <PageHeading
+        className="operator-page-head"
+        eyebrow="跨系统核验"
+        title="运营商专项核验"
+        description="政企专线·履约要素核验"
+      />
 
       <dl className="operator-facts" aria-label="核验关键事实">
         <div>
