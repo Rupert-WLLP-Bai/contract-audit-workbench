@@ -71,7 +71,6 @@
     "legacy_store_importers": [
       "internal/apidocs/contracts",
       "internal/bootstrap",
-      "internal/clmoutbox",
       "internal/documentclient",
       "internal/documentservice",
       "internal/experienceclient",

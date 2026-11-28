@@ -17,12 +17,10 @@ import (
 	"strings"
 	"time"
 
+	"contractaudit/internal/platform/outbox"
+
 	"github.com/google/uuid"
 )
-
-// ErrCLMOutboxClaimLost means the claim expired, was released, or was fenced
-// by a later token before its broker acknowledgement or release.
-var ErrCLMOutboxClaimLost = errors.New("CLM outbox claim is no longer held")
 
 const (
 	clmOutboxMinLease = time.Second
@@ -31,21 +29,9 @@ const (
 	clmOutboxMaxRetry = 10 * time.Minute
 )
 
-// CLMOutboxClaim is the transport-neutral, non-sensitive identity needed to
-// publish a committed CLM domain event. The payload stays in PostgreSQL.
-type CLMOutboxClaim struct {
-	TenantID   string
-	EventID    string
-	EventType  string
-	OccurredAt time.Time
-	Token      int64
-	LeaseUntil time.Time
-	MessageID  string
-}
-
 // ClaimCLMOutbox uses the narrow Core-only maintenance function. The database
 // commits token increments before any caller performs broker I/O.
-func (s *Store) ClaimCLMOutbox(ctx context.Context, limit int, lease time.Duration) ([]CLMOutboxClaim, error) {
+func (s *Store) ClaimCLMOutbox(ctx context.Context, limit int, lease time.Duration) ([]outbox.CLMClaim, error) {
 	if s == nil || s.pool == nil || ctx == nil || limit < 1 || limit > clmOutboxMaxBatch || lease < clmOutboxMinLease || lease > clmOutboxMaxLease {
 		return nil, errors.New("CLM outbox claim request is invalid")
 	}
@@ -59,9 +45,9 @@ func (s *Store) ClaimCLMOutbox(ctx context.Context, limit int, lease time.Durati
 		return nil, fmt.Errorf("claim CLM outbox rows: %w", err)
 	}
 	defer rows.Close()
-	claims := make([]CLMOutboxClaim, 0, limit)
+	claims := make([]outbox.CLMClaim, 0, limit)
 	for rows.Next() {
-		var claim CLMOutboxClaim
+		var claim outbox.CLMClaim
 		var eventID uuid.UUID
 		var occurredAt *time.Time
 		if err := rows.Scan(&claim.TenantID, &eventID, &claim.EventType, &occurredAt, &claim.Token, &claim.LeaseUntil, &claim.MessageID); err != nil {
@@ -81,7 +67,7 @@ func (s *Store) ClaimCLMOutbox(ctx context.Context, limit int, lease time.Durati
 
 // AckCLMOutbox records only broker durability. A repeated acknowledgement by
 // the same fencing token is idempotent; a superseded or expired token fails.
-func (s *Store) AckCLMOutbox(ctx context.Context, claim CLMOutboxClaim) error {
+func (s *Store) AckCLMOutbox(ctx context.Context, claim outbox.CLMClaim) error {
 	eventID, err := validateCLMOutboxClaim(ctx, s, claim)
 	if err != nil {
 		return err
@@ -91,14 +77,14 @@ func (s *Store) AckCLMOutbox(ctx context.Context, claim CLMOutboxClaim) error {
 		return fmt.Errorf("acknowledge CLM outbox row: %w", err)
 	}
 	if !accepted {
-		return ErrCLMOutboxClaimLost
+		return outbox.ErrCLMClaimLost
 	}
 	return nil
 }
 
 // ReleaseCLMOutbox returns a failed publish to the bounded retry schedule.
 // Reason codes intentionally exclude arbitrary broker error text and secrets.
-func (s *Store) ReleaseCLMOutbox(ctx context.Context, claim CLMOutboxClaim, reasonCode string, retryAfter time.Duration) error {
+func (s *Store) ReleaseCLMOutbox(ctx context.Context, claim outbox.CLMClaim, reasonCode string, retryAfter time.Duration) error {
 	eventID, err := validateCLMOutboxClaim(ctx, s, claim)
 	if err != nil {
 		return err
@@ -118,12 +104,12 @@ func (s *Store) ReleaseCLMOutbox(ctx context.Context, claim CLMOutboxClaim, reas
 		return fmt.Errorf("release CLM outbox row: %w", err)
 	}
 	if !released {
-		return ErrCLMOutboxClaimLost
+		return outbox.ErrCLMClaimLost
 	}
 	return nil
 }
 
-func validateCLMOutboxClaim(ctx context.Context, s *Store, claim CLMOutboxClaim) (uuid.UUID, error) {
+func validateCLMOutboxClaim(ctx context.Context, s *Store, claim outbox.CLMClaim) (uuid.UUID, error) {
 	if s == nil || s.pool == nil || ctx == nil || strings.TrimSpace(claim.TenantID) == "" || claim.Token <= 0 {
 		return uuid.Nil, errors.New("CLM outbox claim is invalid")
 	}

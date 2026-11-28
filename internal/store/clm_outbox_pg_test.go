@@ -24,6 +24,7 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/config"
+	"contractaudit/internal/platform/outbox"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -286,7 +287,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 	// Two concurrent Core replicas receive disjoint durable claims.
 	start := make(chan struct{})
 	type claimResult struct {
-		claims []CLMOutboxClaim
+		claims []outbox.CLMClaim
 		err    error
 	}
 	results := make(chan claimResult, 2)
@@ -303,7 +304,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 	close(start)
 	wg.Wait()
 	close(results)
-	var first, second CLMOutboxClaim
+	var first, second outbox.CLMClaim
 	for result := range results {
 		if result.err != nil || len(result.claims) != 1 {
 			t.Fatalf("concurrent Core claim failed: claims=%+v err=%v", result.claims, result.err)
@@ -317,7 +318,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 	if first.EventID == second.EventID || first.MessageID == second.MessageID {
 		t.Fatalf("concurrent claims overlapped: first=%+v second=%+v", first, second)
 	}
-	for _, claim := range []CLMOutboxClaim{first, second} {
+	for _, claim := range []outbox.CLMClaim{first, second} {
 		wantMessageID := hex.EncodeToString([]byte(claim.TenantID)) + ":" + claim.EventID
 		if claim.MessageID != wantMessageID {
 			t.Fatalf("message identity is not the stable full tenant/event identity: got=%q want=%q", claim.MessageID, wantMessageID)
@@ -336,7 +337,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var redelivered *CLMOutboxClaim
+	var redelivered *outbox.CLMClaim
 	for i := range redeliveries {
 		if redeliveries[i].EventID == second.EventID {
 			redelivered = &redeliveries[i]
@@ -346,7 +347,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 	if redelivered == nil || redelivered.Token != second.Token+1 || redelivered.MessageID != second.MessageID {
 		t.Fatalf("release did not preserve stable message identity and advance token: claims=%+v old=%+v", redeliveries, second)
 	}
-	if err := core.AckCLMOutbox(ctx, second); !errors.Is(err, ErrCLMOutboxClaimLost) {
+	if err := core.AckCLMOutbox(ctx, second); !errors.Is(err, outbox.ErrCLMClaimLost) {
 		t.Fatalf("released old claim could ACK: %v", err)
 	}
 	if err := core.AckCLMOutbox(ctx, *redelivered); err != nil {
@@ -355,7 +356,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 
 	// C and D remain held until expiry. After the DB clock lease expires, the
 	// takeover advances tokens and rejects old ACKs.
-	var remaining []CLMOutboxClaim
+	var remaining []outbox.CLMClaim
 	for _, claim := range redeliveries {
 		if claim.EventID != second.EventID {
 			remaining = append(remaining, claim)
@@ -370,7 +371,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, old := range remaining {
-		var next *CLMOutboxClaim
+		var next *outbox.CLMClaim
 		for i := range takeovers {
 			if takeovers[i].EventID == old.EventID {
 				next = &takeovers[i]
@@ -380,7 +381,7 @@ func TestCLMOutboxMaintenanceRoleClaimLeaseAndMetrics(t *testing.T) {
 		if next == nil || next.Token != old.Token+1 {
 			t.Fatalf("expired claim was not fenced by a later token: old=%+v new=%+v", old, takeovers)
 		}
-		if err := core.AckCLMOutbox(ctx, old); !errors.Is(err, ErrCLMOutboxClaimLost) {
+		if err := core.AckCLMOutbox(ctx, old); !errors.Is(err, outbox.ErrCLMClaimLost) {
 			t.Fatalf("expired claim could ACK: %v", err)
 		}
 		if err := core.AckCLMOutbox(ctx, *next); err != nil {

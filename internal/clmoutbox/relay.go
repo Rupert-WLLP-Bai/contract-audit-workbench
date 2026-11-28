@@ -23,7 +23,7 @@ import (
 
 	"contractaudit/internal/clmoutbox/consumer"
 	"contractaudit/internal/outboxrelay"
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/outbox"
 )
 
 const (
@@ -42,9 +42,9 @@ const (
 // Store is the transport-neutral Core service boundary. The implementation is
 // owned by internal/store and is authorized independently from Execution.
 type Store interface {
-	ClaimCLMOutbox(context.Context, int, time.Duration) ([]store.CLMOutboxClaim, error)
-	AckCLMOutbox(context.Context, store.CLMOutboxClaim) error
-	ReleaseCLMOutbox(context.Context, store.CLMOutboxClaim, string, time.Duration) error
+	ClaimCLMOutbox(context.Context, int, time.Duration) ([]outbox.CLMClaim, error)
+	AckCLMOutbox(context.Context, outbox.CLMClaim) error
+	ReleaseCLMOutbox(context.Context, outbox.CLMClaim, string, time.Duration) error
 }
 
 // MetricsRefresher only recomputes fixed-dimension scalar PostgreSQL metrics.
@@ -153,11 +153,11 @@ func (r *Relay) Step(ctx context.Context) (int, error) {
 	return delivered, firstErr
 }
 
-func (r *Relay) release(ctx context.Context, claim store.CLMOutboxClaim, reason string) error {
+func (r *Relay) release(ctx context.Context, claim outbox.CLMClaim, reason string) error {
 	return r.releaseAfter(ctx, claim, reason, r.nextBackoff())
 }
 
-func (r *Relay) releaseAfter(ctx context.Context, claim store.CLMOutboxClaim, reason string, delay time.Duration) error {
+func (r *Relay) releaseAfter(ctx context.Context, claim outbox.CLMClaim, reason string, delay time.Duration) error {
 	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.config.PublishTimeout)
 	defer cancel()
 	return r.store.ReleaseCLMOutbox(releaseCtx, claim, reason, delay)

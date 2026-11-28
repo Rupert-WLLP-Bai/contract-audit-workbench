@@ -1,4 +1,4 @@
-// Package outbox owns the durable review notification and lease contract.
+// Package outbox owns the notification and lease contracts for durable outboxes.
 package outbox
 
 import (
@@ -34,3 +34,19 @@ type Claim struct {
 // to acknowledge or release: another relay took the event over after the lease
 // expired, or the claim token was superseded.
 var ErrClaimLost = errors.New("outbox claim is no longer held")
+
+// CLMClaim is the transport-neutral, non-sensitive identity needed to
+// publish a committed CLM domain event. The payload stays in PostgreSQL.
+type CLMClaim struct {
+	TenantID   string
+	EventID    string
+	EventType  string
+	OccurredAt time.Time
+	Token      int64
+	LeaseUntil time.Time
+	MessageID  string
+}
+
+// ErrCLMClaimLost means the claim expired, was released, or was fenced
+// by a later token before its broker acknowledgement or release.
+var ErrCLMClaimLost = errors.New("CLM outbox claim is no longer held")

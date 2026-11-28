@@ -18,24 +18,24 @@ import (
 	"time"
 
 	"contractaudit/internal/outboxrelay"
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/outbox"
 )
 
 type fakeCoreStore struct {
-	claim      store.CLMOutboxClaim
+	claim      outbox.CLMClaim
 	ackCalls   int
 	acked      bool
 	releaseIDs []string
 }
 
-func (s *fakeCoreStore) ClaimCLMOutbox(context.Context, int, time.Duration) ([]store.CLMOutboxClaim, error) {
+func (s *fakeCoreStore) ClaimCLMOutbox(context.Context, int, time.Duration) ([]outbox.CLMClaim, error) {
 	if s.acked {
 		return nil, nil
 	}
-	return []store.CLMOutboxClaim{s.claim}, nil
+	return []outbox.CLMClaim{s.claim}, nil
 }
 
-func (s *fakeCoreStore) AckCLMOutbox(_ context.Context, claim store.CLMOutboxClaim) error {
+func (s *fakeCoreStore) AckCLMOutbox(_ context.Context, claim outbox.CLMClaim) error {
 	s.ackCalls++
 	if s.ackCalls == 1 {
 		return errors.New("simulated lost database acknowledgement")
@@ -44,7 +44,7 @@ func (s *fakeCoreStore) AckCLMOutbox(_ context.Context, claim store.CLMOutboxCla
 	return nil
 }
 
-func (s *fakeCoreStore) ReleaseCLMOutbox(_ context.Context, claim store.CLMOutboxClaim, reason string, _ time.Duration) error {
+func (s *fakeCoreStore) ReleaseCLMOutbox(_ context.Context, claim outbox.CLMClaim, reason string, _ time.Duration) error {
 	s.releaseIDs = append(s.releaseIDs, reason+":"+claim.EventID)
 	return nil
 }
@@ -73,7 +73,7 @@ func (b *fakeBroker) SubscribeWake(string) (outboxrelay.WakeSubscription, error)
 }
 
 func TestRelayRedeliversStableIDAfterBrokerAckStateUncertain(t *testing.T) {
-	claim := store.CLMOutboxClaim{
+	claim := outbox.CLMClaim{
 		TenantID: "tenant-secret-scope", EventID: "0df1202e-2b0a-4220-8ca8-12d3f3d390e1",
 		EventType: "contract.approval_submitted.v1", Token: 4,
 		LeaseUntil: time.Now().Add(time.Minute), MessageID: "tenant-secret-scope:0df1202e-2b0a-4220-8ca8-12d3f3d390e1",

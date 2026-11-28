@@ -31,6 +31,7 @@ import (
 	"contractaudit/internal/clmoutbox/consumer"
 	"contractaudit/internal/config"
 	"contractaudit/internal/outboxrelay"
+	"contractaudit/internal/platform/outbox"
 	"contractaudit/internal/store"
 
 	"github.com/jackc/pgx/v5"
@@ -254,7 +255,7 @@ type ackLossStore struct {
 	failed atomic.Bool
 }
 
-func (s *ackLossStore) AckCLMOutbox(ctx context.Context, claim store.CLMOutboxClaim) error {
+func (s *ackLossStore) AckCLMOutbox(ctx context.Context, claim outbox.CLMClaim) error {
 	if s.failed.CompareAndSwap(false, true) {
 		return errors.New("simulated lost ACK response")
 	}
