@@ -51,7 +51,9 @@
 | `internal/audit` | 审计事件链与快照不可改规则；不等同所有审查和审计表的持久化包。 |
 | `internal/auditext` | 外部观察、证据及评估契约；横跨 Operator、Fulfillment、Evidence，非单一领域存储。 |
 | `internal/decision` | 决策建议输入、结果和校验契约；不替代人工决定历史。 |
+| `internal/platform/outbox` | 拥有审查通知和 CLM 中继的投递租约契约。两类消息仍分别演进。PostgreSQL 执行领取、释放和确认，中继通过窄契约交付通知。 |
 | `internal/clmoutbox` | CLM 事件中继及消费接口；Outbox 仍依赖 PG，非独立业务真相源。 |
+| `internal/knowledge/app` | 定义 Worker 向 Core 投递经验提炼结果的工作身份与接纳接口。Core 按现有事务复核租户、租约和结果身份。 |
 | `internal/clmsource` | 外部来源身份、能力和回执顺序契约；不等于新建 Contract 域存储。 |
 | `internal/coreauthority` | Core authority 传输配置；不替代服务端身份或对象授权。 |
 | `internal/execution` | 执行阶段和事件记录接口；是横切执行能力，非部署服务或 14 领域之一。 |
