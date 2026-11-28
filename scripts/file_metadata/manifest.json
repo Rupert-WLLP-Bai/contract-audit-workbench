@@ -65489,7 +65489,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "74827e85c02681bec2cf941f71867753f2db37d2",
+          "commit": "378306a305dcf5372a28ef2179ae9bd964df982e",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -67154,7 +67154,7 @@
         "value": "2026-11-28",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "15fe4f4d435f8dd7b0bfa5aca8232157eb54b208",
+          "commit": "378306a305dcf5372a28ef2179ae9bd964df982e",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
