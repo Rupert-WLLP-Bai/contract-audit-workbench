@@ -111,7 +111,7 @@ func TestStepPublishesWithStableIDThenAcknowledges(t *testing.T) {
 	first := claim("outbox_1", time.Minute)
 	first.Event = outbox.Record{
 		ID: "outbox_1", JobID: "job_1", TenantID: "tenant_1", OrgID: "org_1", CaseID: "case_1",
-		EventType: "review.accepted", Payload: `{"run_id":"run_1"}`, State: "pending",
+		EventType: "review.accepted", Payload: `{"id":"run_1","attempt_id":"attempt_1","job_id":"job_1"}`, State: "pending",
 		CreatedAt: "2026-11-28T03:00:00Z",
 	}
 	st := &fakeStore{claims: []outbox.Claim{first, claim("outbox_2", time.Minute)}}
@@ -130,7 +130,7 @@ func TestStepPublishesWithStableIDThenAcknowledges(t *testing.T) {
 	if broker.published[0].subject != Subject {
 		t.Fatalf("subject %q", broker.published[0].subject)
 	}
-	const wantPayload = `{"id":"outbox_1","job_id":"job_1","tenant_id":"tenant_1","org_id":"org_1","case_id":"case_1","event_type":"review.accepted","payload":"{\"run_id\":\"run_1\"}","state":"pending","created_at":"2026-11-28T03:00:00Z"}`
+	const wantPayload = `{"id":"outbox_1","job_id":"job_1","tenant_id":"tenant_1","org_id":"org_1","case_id":"case_1","event_type":"review.accepted","payload":"{\"id\":\"run_1\",\"attempt_id\":\"attempt_1\",\"job_id\":\"job_1\"}","state":"pending","created_at":"2026-11-28T03:00:00Z"}`
 	if got := string(broker.published[0].payload); got != wantPayload {
 		t.Fatalf("notification=%s, want %s", got, wantPayload)
 	}
