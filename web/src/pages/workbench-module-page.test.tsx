@@ -1021,7 +1021,9 @@ describe("workbench tasks", () => {
   });
 
   it("uses assignee and creator IDs for task tabs and resolves authorized case details", async () => {
-    const { user } = open("tasks");
+    const service = new WorkbenchService();
+    service.snapshot.tasks[0]!.due_at = "";
+    const { user } = open("tasks", service);
     const rows = await list("审查任务");
     await openFirstRecord("审查任务");
     expect(await rows.findByRole("row", { name: /核实付款依据/ })).toHaveClass(
@@ -1036,6 +1038,7 @@ describe("workbench tasks", () => {
     const taskSummary = details().getByLabelText("所选任务摘要");
     expect(within(taskSummary).getByText("待处理")).toBeInTheDocument();
     expect(within(taskSummary).getByText("审查员甲")).toBeInTheDocument();
+    expect(within(taskSummary).getByText("未设期限")).toBeInTheDocument();
     expect(within(taskSummary).getByText("专线采购案件")).toBeInTheDocument();
     await expectTechnicalField(user, "任务类型编码", "decision");
     await expectTechnicalField(user, "状态编码", "open");
