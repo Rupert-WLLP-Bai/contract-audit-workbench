@@ -6,8 +6,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +22,7 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/config"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/identity"
 	"contractaudit/internal/store"
@@ -42,7 +47,62 @@ func TestBrowserCoreLedgerOIDC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = st.Close() })
+	roleNames := []string{}
+	t.Cleanup(func() {
+		if err := st.Close(); err != nil {
+			t.Errorf("close schema: %v", err)
+		}
+		conn, err := pgx.Connect(context.Background(), dsn)
+		if err != nil {
+			t.Errorf("connect for role cleanup: %v", err)
+			return
+		}
+		defer conn.Close(context.Background())
+		for _, role := range roleNames {
+			if _, err := conn.Exec(context.Background(), "DROP ROLE IF EXISTS "+pgx.Identifier{role}.Sanitize()); err != nil {
+				t.Errorf("drop test role: %v", err)
+			}
+		}
+	})
+	t.Setenv("DATABASE_SCHEMA", st.SchemaName())
+	t.Setenv("MIGRATOR_DATABASE_URL", dsn)
+	roleDSNs := map[string]string{}
+	for _, service := range []string{"core", "document", "execution", "model", "tool"} {
+		secret := make([]byte, 32)
+		if _, err := rand.Read(secret); err != nil {
+			t.Fatal(err)
+		}
+		role := "it_" + service + "_" + hex.EncodeToString(secret[:8])
+		parsed, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed.User = url.UserPassword(role, hex.EncodeToString(secret))
+		roleDSNs[service] = parsed.String()
+		roleNames = append(roleNames, role)
+		t.Setenv(strings.ToUpper(service)+"_DATABASE_URL", parsed.String())
+	}
+	if err := store.MigrateServiceRoles(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	openRole := func(service string) *store.Store {
+		selection, err := config.Select(config.Environ{AppEnv: config.ModeTest, TestDatabaseURL: roleDSNs[service]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roleStore, err := store.OpenApplicationSelection(t.TempDir(), selection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = roleStore.Close() })
+		if err := roleStore.UseServiceOwner(service); err != nil {
+			t.Fatal(err)
+		}
+		if err := roleStore.ValidateServiceDatabaseRole(context.Background(), service); err != nil {
+			t.Fatal(err)
+		}
+		return roleStore
+	}
 	pgcfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -84,8 +144,54 @@ func TestBrowserCoreLedgerOIDC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := httptest.NewServer(httpapi.Handler(st, httpapi.Options{OIDC: manager, Durable: true, CORSOrigins: []string{web, adminWeb}}))
+	core := openRole("core")
+	execution := openRole("execution")
+	options := httpapi.Options{OIDC: manager, Durable: true, CORSOrigins: []string{web, adminWeb}}
+	standardHandler, reminderHandler := httpapi.Handler(st, options), httpapi.Handler(core, options)
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/reminders" || strings.Contains(r.URL.Path, "/reminders") {
+			reminderHandler.ServeHTTP(w, r)
+			return
+		}
+		standardHandler.ServeHTTP(w, r)
+	}))
 	t.Cleanup(api.Close)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			claim, err := execution.ClaimNextJob(ctx, "ledger-reminder-worker", time.Minute)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				if ctx.Err() == nil {
+					t.Errorf("claim reminder: %v", err)
+				}
+				return
+			}
+			if claim.Kind != "fulfillment_reminder" {
+				t.Errorf("unexpected job kind: %s", claim.Kind)
+				return
+			}
+			wire := store.ReminderClaim{TenantID: claim.TenantID, OrgID: claim.OrgID, JobID: claim.JobID, WorkerID: claim.WorkerID, Generation: claim.Generation}
+			if err := core.DeliverReminderClaim(ctx, wire); err != nil {
+				if ctx.Err() == nil {
+					t.Errorf("deliver reminder: %v", err)
+				}
+				return
+			}
+		}
+	}()
+	t.Cleanup(func() { cancel(); <-done })
 	bun, err := exec.LookPath("bun")
 	if err != nil {
 		t.Fatal(err)
