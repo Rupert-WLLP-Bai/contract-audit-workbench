@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   test,
   expect,
@@ -117,6 +117,7 @@ test(
         payments: [
           {
             sequence: 1,
+            planned_date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
             amount: "100000.00",
             advance_amount: "0.00",
             unit_amount: "100000.00",
@@ -215,6 +216,146 @@ test(
           contract_revision_id: revisionID,
           decision_actor_subject_id: "ledger-reviewer",
           decision_action: "approve",
+        }),
+      );
+      let lastDecision = decision;
+      for (const next of rows(submitted.tasks).slice(1)) {
+        const nextID = String(next.approval_task_id);
+        const currentRound = record(lastDecision.round);
+        const reviewerHeaders = async () => ({
+          ...(await coreCommandHeaders(reviewer.request)),
+          "Idempotency-Key": randomUUID(),
+        });
+        const credential = await body(
+          await reviewer.request.post(`${apiURL}/api/approval-tasks/${nextID}/credentials`, {
+            headers: await coreCommandHeaders(reviewer.request),
+            data: {},
+          }),
+          201,
+        );
+        lastDecision = await body(
+          await reviewer.request.post(`${apiURL}/api/approval-tasks/${nextID}/decisions`, {
+            headers: await reviewerHeaders(),
+            data: {
+              decision: "approve",
+              comment: "合成会签通过",
+              expected_round_row_version: currentRound.row_version,
+              credential: credential.credential,
+            },
+          }),
+          201,
+        );
+        expect(record(lastDecision.task).approval_task_id).toBe(nextID);
+      }
+      expect(record(lastDecision.round).state).toBe("approved");
+      const content = Buffer.from("合成签署证据");
+      const digest = createHash("sha256").update(content).digest("hex");
+      const uploaded = await body(
+        await page.request.post(`${apiURL}/api/cases/${caseID}/documents`, {
+          headers: await headers(),
+          multipart: {
+            role: "attachment",
+            file: { name: "signed.txt", mimeType: "text/plain", buffer: content },
+          },
+        }),
+        201,
+      );
+      const signing = await body(
+        await page.request.post(`${base}/registrations`, {
+          headers: await headers(),
+          data: {
+            expected_row_version: lastDecision.row_version,
+            baseline_revision_id: revisionID,
+            signing_date: new Date().toISOString().slice(0, 10),
+            signed_evidence: {
+              material_id: uploaded.material_id,
+              material_version_id: uploaded.id,
+              sha256: digest,
+              purpose: "signed_contract",
+            },
+            signed_content: draft,
+            manual_comparison: {
+              confirmed: true,
+              signed_material_digest: digest,
+              contract_revision_id: revisionID,
+              scope: "all_structured_business_fields_and_restricted_fields",
+            },
+            parties: [{ role: "buyer", name: "合成采购方" }],
+          },
+        }),
+        201,
+      );
+      expect(signing.contract_revision_id).toBe(revisionID);
+      expect(signing.contract_state).toBe("registered");
+      const registered = await body(await page.request.get(base));
+      expect(record(registered.summary)).toMatchObject({ contract_state: "registered" });
+      expect(registered.current_revision_id).toBe(revisionID);
+      expect(signing.registered_by).toBe("ledger-initiator");
+      const plans = await body(await page.request.get(`${base}/reminders`));
+      expect(plans.contract_revision_id).toBe(revisionID);
+      expect(rows(plans.plans)).toContainEqual(
+        expect.objectContaining({
+          kind: "payment",
+          sequence: 1,
+          planned_date: draft.payments[0].planned_date,
+        }),
+      );
+      const reminder = await body(
+        await page.request.post(`${base}/reminders`, {
+          headers: await headers(),
+          data: {
+            contract_revision_id: revisionID,
+            plan_kind: "payment",
+            plan_sequence: 1,
+            timezone: "UTC",
+            recipient_id: "ledger-initiator",
+            lead_days: 0,
+            expected_contract_row_version: signing.row_version,
+          },
+        }),
+        201,
+      );
+      expect(reminder).toMatchObject({
+        contract_id: id,
+        contract_revision_id: revisionID,
+        plan_kind: "payment",
+        plan_sequence: 1,
+        recipient_id: "ledger-initiator",
+      });
+      const reloaded = await body(await page.request.get(`${base}/reminders`));
+      expect(rows(reloaded.reminders)).toContainEqual(
+        expect.objectContaining({
+          reminder_id: reminder.reminder_id,
+          contract_revision_id: revisionID,
+        }),
+      );
+      await expect
+        .poll(
+          async () =>
+            rows((await body(await page.request.get(`${apiURL}/api/reminders`))).items).filter(
+              (item) => item.reminder_id === reminder.reminder_id,
+            ),
+          { timeout: 15000 },
+        )
+        .toEqual([
+          expect.objectContaining({
+            reminder_id: reminder.reminder_id,
+            contract_id: id,
+            contract_revision_id: revisionID,
+            plan_kind: "payment",
+            plan_sequence: 1,
+          }),
+        ]);
+      const otherInbox = await body(await reviewer.request.get(`${apiURL}/api/reminders`));
+      expect(
+        rows(otherInbox.items).filter((item) => item.reminder_id === reminder.reminder_id),
+      ).toEqual([]);
+      const delivered = await body(await page.request.get(`${base}/reminders`));
+      expect(rows(delivered.reminders)).toContainEqual(
+        expect.objectContaining({
+          reminder_id: reminder.reminder_id,
+          recipient_id: "ledger-initiator",
+          status: "delivered",
         }),
       );
     } finally {
