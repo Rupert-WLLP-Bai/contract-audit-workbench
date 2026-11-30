@@ -10,49 +10,12 @@
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Actor } from "../api/types";
-import { Switch } from "antd";
-import type { PropsWithChildren } from "react";
-import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseReviewWorkspace } from "../api/parse";
 import { reviewChoiceKey, reviewChoices } from "../domain/workflow";
 import { renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import { ReviewChoiceSelect } from "./review-choice-select";
-
-const actor: Actor = {
-  id: "reviewer",
-  display_name: "审查员",
-  role: "reviewer",
-  tenant_id: "tenant",
-  org_id: "org",
-  audience: "client",
-  principal_id: "reviewer",
-  csrf_token: "token",
-  context_switch_enabled: false,
-  active_context: {
-    membership_id: "member",
-    tenant_id: "tenant",
-    tenant_name: "租户",
-    org_id: "org",
-    org_name: "组织",
-    context_version: "1",
-  },
-};
-
-function ProfessionalSwitch() {
-  const { enabled, setEnabled } = useProfessionalMode();
-  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
-}
-
-function ProfessionalWrapper({ children }: PropsWithChildren) {
-  return (
-    <ProfessionalModeProvider actor={actor}>
-      <ProfessionalSwitch />
-      {children}
-    </ProfessionalModeProvider>
-  );
-}
 
 function history(runId: string, id: string, accepted: string) {
   const attempt = {
@@ -95,7 +58,7 @@ it("shows attempt times and stable identities without changing selection after h
       value={key}
       onChange={onChange}
     />,
-    { wrapper: ProfessionalWrapper },
+    { wrapper: professionalModeWrapper() },
   );
   expect(screen.getByText(/受理时间 2026\/11\/05 09:02:03/)).toBeVisible();
   expect(screen.getByText(/执行开始 2026\/11\/05 09:02:10/)).toBeVisible();
@@ -133,7 +96,7 @@ it("distinguishes invalid timestamps and exposes their exact raw values for copy
       value={choice[0]!.key}
       onChange={() => {}}
     />,
-    { wrapper: ProfessionalWrapper },
+    { wrapper: professionalModeWrapper() },
   );
   expect(screen.getAllByText(/时间格式异常/).length).toBeGreaterThan(0);
   const user = userEvent.setup();

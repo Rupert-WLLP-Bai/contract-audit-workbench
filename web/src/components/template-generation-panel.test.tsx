@@ -10,9 +10,6 @@
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Switch } from "antd";
-import type { PropsWithChildren } from "react";
-import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import type {
@@ -23,6 +20,7 @@ import type {
   Template,
 } from "../api/types";
 import { chooseOption, renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import { TemplateGenerationPanel } from "./template-generation-panel";
 
 const mocks = vi.hoisted(() => ({
@@ -90,20 +88,6 @@ function generationState(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function ProfessionalSwitch() {
-  const { enabled, setEnabled } = useProfessionalMode();
-  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
-}
-
-function ProfessionalWrapper({ children }: PropsWithChildren) {
-  return (
-    <ProfessionalModeProvider actor={mocks.useSession().data}>
-      <ProfessionalSwitch />
-      {children}
-    </ProfessionalModeProvider>
-  );
-}
-
 function renderPanel(
   overrides: Partial<{
     records: GenerationRecord[];
@@ -133,7 +117,7 @@ function renderPanel(
       canWrite={overrides.canWrite ?? true}
       archived={overrides.archived ?? false}
     />,
-    professional ? { wrapper: ProfessionalWrapper } : undefined,
+    professional ? { wrapper: professionalModeWrapper(mocks.useSession().data) } : undefined,
   );
 }
 

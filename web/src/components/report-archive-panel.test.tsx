@@ -11,15 +11,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Switch } from "antd";
-import type { PropsWithChildren } from "react";
-import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { parseReviewWorkspace } from "../api/parse";
 import type { Actor, CaseDetail } from "../api/types";
 import { renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import { ReportArchivePanel } from "./report-archive-panel";
 
 const at = "2026-10-21T06:00:00Z";
@@ -114,20 +112,6 @@ function publicWorkspace(selectedId = "attempt-2", state = "completed") {
   };
 }
 
-function ProfessionalSwitch() {
-  const { enabled, setEnabled } = useProfessionalMode();
-  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
-}
-
-function ProfessionalWrapper({ children }: PropsWithChildren) {
-  return (
-    <ProfessionalModeProvider actor={actor}>
-      <ProfessionalSwitch />
-      {children}
-    </ProfessionalModeProvider>
-  );
-}
-
 function open(
   response: unknown = publicWorkspace(),
   historyWorkspace = parseReviewWorkspace(publicWorkspace()),
@@ -188,7 +172,7 @@ function open(
         />
       </MemoryRouter>
     </QueryClientProvider>,
-    professional ? { wrapper: ProfessionalWrapper } : undefined,
+    professional ? { wrapper: professionalModeWrapper(actor) } : undefined,
   );
   return { requests, user: userEvent.setup() };
 }
