@@ -10,6 +10,9 @@
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Switch } from "antd";
+import type { PropsWithChildren } from "react";
+import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import type {
@@ -87,6 +90,20 @@ function generationState(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function ProfessionalSwitch() {
+  const { enabled, setEnabled } = useProfessionalMode();
+  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
+}
+
+function ProfessionalWrapper({ children }: PropsWithChildren) {
+  return (
+    <ProfessionalModeProvider actor={mocks.useSession().data}>
+      <ProfessionalSwitch />
+      {children}
+    </ProfessionalModeProvider>
+  );
+}
+
 function renderPanel(
   overrides: Partial<{
     records: GenerationRecord[];
@@ -96,6 +113,7 @@ function renderPanel(
     documents: DocumentVersion[];
     materialSelection: MaterialSelectionProjection;
   }> = {},
+  professional = false,
 ) {
   return render(
     <TemplateGenerationPanel
@@ -115,6 +133,7 @@ function renderPanel(
       canWrite={overrides.canWrite ?? true}
       archived={overrides.archived ?? false}
     />,
+    professional ? { wrapper: ProfessionalWrapper } : undefined,
   );
 }
 
@@ -161,6 +180,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  localStorage.clear();
   setSessionIdentity(null);
 });
 
@@ -222,14 +242,17 @@ describe("template generation panel", () => {
 
   it("renders the explicitly selected template identity and a control per legacy field type", async () => {
     const user = userEvent.setup();
-    renderPanel();
+    renderPanel({}, true);
     await chooseOption(
       user,
       screen.getByRole("combobox", { name: "选择模板" }),
       "采购合同模板（平台内置）",
     );
     expect(screen.getByText(/平台内置模板：采购合同模板/)).toBeInTheDocument();
-    expect(screen.getByText("模板摘要")).toBeInTheDocument();
+    expect(screen.queryByText("模板摘要")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(screen.getByText("模板摘要"));
+    expect(screen.getByText("template-digest")).toBeVisible();
     const title = screen.getByRole("textbox", { name: /标题（必填）/ }) as HTMLInputElement;
     expect(title).toHaveAttribute("type", "text");
     expect(screen.getByRole("textbox", { name: "摘要" }).tagName).toBe("TEXTAREA");
@@ -367,7 +390,7 @@ describe("template generation panel", () => {
   it("shows pending, error and generated-document states", async () => {
     mocks.useCreateGeneration.mockReturnValue(generationState({ isPending: true }));
     const user = userEvent.setup();
-    const view = renderPanel();
+    const view = renderPanel({}, true);
     await chooseOption(
       user,
       screen.getByRole("combobox", { name: "选择模板" }),
@@ -416,7 +439,12 @@ describe("template generation panel", () => {
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent(/草稿已生成：采购合同模板/);
-    expect(screen.getByRole("status")).toHaveTextContent(/模板摘要.*template-digest/);
+    expect(
+      within(screen.getByRole("status")).queryByText("template-digest"),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(within(screen.getByRole("status")).getByText("查看模板摘要"));
+    expect(within(screen.getByRole("status")).getByText("template-digest")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("摘要 result-digest");
     expect(screen.getByRole("status")).toHaveAttribute("data-document-id", "document-9");
     expect(screen.getByRole("status")).toHaveAttribute("data-material-id", "mat-primary");
@@ -570,10 +598,26 @@ describe("template generation panel", () => {
     expect(options).not.toContain("其他旧合同.txt，v7");
   });
 
-  it("lists generation history with digests and times", () => {
-    renderPanel({ records: [record] });
+  it("lists generation history with digests and times", async () => {
+    const user = userEvent.setup();
+    renderPanel({ records: [record] }, true);
     const history = screen.getByRole("region", { name: "生成历史" });
     expect(within(history).getByText("精确模板版本")).toBeInTheDocument();
+    expect(within(history).queryByText("查看模板版本")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    for (const label of [
+      "查看模板版本",
+      "查看模板标识",
+      "查看编号",
+      "查看标识",
+      "查看模板摘要",
+      "查看摘要",
+    ]) {
+      await user.click(within(history).getByText(label));
+    }
+    expect(within(history).getByText("3")).toBeVisible();
+    expect(within(history).getByText("template-1")).toBeVisible();
+    expect(within(history).getByText("template-digest")).toBeVisible();
     expect(within(history).getByText("查看模板版本")).toBeInTheDocument();
     expect(within(history).getByText("模板标识")).toBeInTheDocument();
     expect(within(history).getByText("查看模板摘要")).toBeInTheDocument();

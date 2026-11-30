@@ -11,6 +11,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Switch } from "antd";
+import type { PropsWithChildren } from "react";
+import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
@@ -111,10 +114,25 @@ function publicWorkspace(selectedId = "attempt-2", state = "completed") {
   };
 }
 
+function ProfessionalSwitch() {
+  const { enabled, setEnabled } = useProfessionalMode();
+  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
+}
+
+function ProfessionalWrapper({ children }: PropsWithChildren) {
+  return (
+    <ProfessionalModeProvider actor={actor}>
+      <ProfessionalSwitch />
+      {children}
+    </ProfessionalModeProvider>
+  );
+}
+
 function open(
   response: unknown = publicWorkspace(),
   historyWorkspace = parseReviewWorkspace(publicWorkspace()),
   caseDetail: CaseDetail = detail,
+  professional = false,
 ) {
   const requests: { url: URL; init?: RequestInit }[] = [];
   vi.stubGlobal(
@@ -170,12 +188,14 @@ function open(
         />
       </MemoryRouter>
     </QueryClientProvider>,
+    professional ? { wrapper: ProfessionalWrapper } : undefined,
   );
   return { requests, user: userEvent.setup() };
 }
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   for (const client of clients.splice(0)) client.clear();
   setSessionIdentity(null);
   vi.unstubAllGlobals();
@@ -183,13 +203,17 @@ afterEach(() => {
 
 describe("report creation with public attempt history", () => {
   it("creates a report for the selected terminal attempt without diagnostics", async () => {
-    const { requests, user } = open();
+    const { requests, user } = open(undefined, undefined, undefined, true);
     expect(await screen.findByText("第 2 次")).toBeInTheDocument();
     const form = screen.getByRole("button", { name: "生成报告" }).closest("form")!;
     expect(within(form).queryByText("输入摘要")).not.toBeInTheDocument();
     expect(within(form).getByText("合同正文.txt")).toBeInTheDocument();
-    expect(within(form).getByTitle("run-1")).not.toBeVisible();
-    expect(within(form).getByTitle("attempt-2")).not.toBeVisible();
+    expect(within(form).queryByText("审查标识")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(within(form).getByText("审查标识"));
+    await user.click(within(form).getByText("执行标识"));
+    expect(within(form).getByText("run-1")).toBeVisible();
+    expect(within(form).getByText("attempt-2")).toBeVisible();
     expect(form).not.toHaveTextContent("document-1");
     await waitFor(() =>
       expect(within(form).getByRole("button", { name: "生成报告" })).toBeEnabled(),

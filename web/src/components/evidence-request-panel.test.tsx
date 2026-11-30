@@ -11,6 +11,9 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Switch } from "antd";
+import type { PropsWithChildren } from "react";
+import { ProfessionalModeProvider, useProfessionalMode } from "./app-shell-preferences";
 import type { UserEvent } from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -249,6 +252,20 @@ function ActiveContextQueries() {
   return null;
 }
 
+function ProfessionalSwitch() {
+  const { enabled, setEnabled } = useProfessionalMode();
+  return <Switch aria-label="专业模式" checked={enabled} onChange={setEnabled} />;
+}
+
+function ProfessionalWrapper({ children }: PropsWithChildren) {
+  return (
+    <ProfessionalModeProvider actor={actor}>
+      <ProfessionalSwitch />
+      {children}
+    </ProfessionalModeProvider>
+  );
+}
+
 function open({
   runId = "run-old",
   attemptId = "attempt-old",
@@ -263,6 +280,7 @@ function open({
   workspace,
   readOnly = false,
   observeContext = false,
+  professional = false,
 }: {
   runId?: string;
   attemptId?: string | null;
@@ -277,6 +295,7 @@ function open({
   workspace?: ReviewWorkspace | null;
   readOnly?: boolean;
   observeContext?: boolean;
+  professional?: boolean;
 }) {
   const calls: Call[] = [];
   vi.stubGlobal(
@@ -326,6 +345,7 @@ function open({
         <Location />
       </MemoryRouter>
     </QueryClientProvider>,
+    professional ? { wrapper: ProfessionalWrapper } : undefined,
   );
   return { calls, user: userEvent.setup(), client };
 }
@@ -353,6 +373,7 @@ async function selectVerificationEvidence(
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   for (const client of clients.splice(0)) client.clear();
   setSessionIdentity(null);
   clearAllEvidenceDrafts();
@@ -469,7 +490,8 @@ describe("补充材料请求", () => {
 
   it("shows unknown status, condition and event as prompts with the exact codes in details", async () => {
     const request = { ...rawRequest("open·", 1), verification_condition: "compatible（旧）" };
-    open({
+    const { user } = open({
+      professional: true,
       canManage: false,
       respond(call) {
         if (call.pathname.endsWith("/evidence-requests"))
@@ -484,8 +506,14 @@ describe("补充材料请求", () => {
     expect(await screen.findByText("状态待核对")).toBeVisible();
     expect(screen.getByText(/核验条件待核对/)).toBeVisible();
     expect(await screen.findByText(/处理类型待核对/)).not.toBeVisible();
-    expect(screen.getByText(/open· \/ compatible（旧）/)).not.toBeVisible();
-    expect(screen.getByText("received·")).not.toBeVisible();
+    expect(screen.queryByText(/open· \/ compatible（旧）/)).not.toBeInTheDocument();
+    expect(screen.queryByText("received·")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(screen.getByText("补件状态编码"));
+    expect(screen.getByText(/open· \/ compatible（旧）/)).toBeVisible();
+    await user.click(screen.getByText("处理记录"));
+    await user.click(screen.getByText("处理类型编码"));
+    expect(screen.getByText("received·")).toBeVisible();
     expect(screen.queryByRole("button", { name: "提交核验" })).not.toBeInTheDocument();
   });
   it("creates a task from an observed missing evaluation and retries a failed request without duplicating the task", async () => {
@@ -3206,7 +3234,8 @@ describe("补充材料请求", () => {
       verified_at: at,
     };
     const request = { ...rawRequest("archived", 3), verification };
-    open({
+    const { user } = open({
+      professional: true,
       canManage: false,
       respond(call) {
         if (call.pathname.endsWith("/evidence-requests"))
@@ -3217,7 +3246,10 @@ describe("补充材料请求", () => {
     });
 
     await screen.findByText("状态待核对");
-    expect(screen.getByText(/archived \/ compatible/)).not.toBeVisible();
+    expect(screen.queryByText(/archived \/ compatible/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(screen.getByText("补件状态编码"));
+    expect(screen.getByText(/archived \/ compatible/)).toBeVisible();
     expect(screen.queryByText(/核验结果：/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "查看核验审查" })).not.toBeInTheDocument();
   });
@@ -3277,6 +3309,7 @@ describe("补充材料请求", () => {
       answer: "质保36个月",
     };
     const { user } = open({
+      professional: true,
       canManage: false,
       respond(call) {
         if (call.pathname.endsWith("/evidence-requests"))
@@ -3333,7 +3366,11 @@ describe("补充材料请求", () => {
     expect(screen.getByText(/创建请求 · 系统/)).toBeInTheDocument();
     expect(screen.getByText(/提交回执 · 姓名未报告/)).toBeInTheDocument();
     expect(screen.getByText(/处理类型待核对 · 审查人/)).toBeInTheDocument();
-    expect(screen.getByText("custom_event")).not.toBeVisible();
+    expect(screen.queryByText("custom_event")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    const eventRow = screen.getByText(/处理类型待核对 · 审查人/).closest("li")!;
+    await user.click(within(eventRow).getByText("处理类型编码"));
+    expect(within(eventRow).getByText("custom_event")).toBeVisible();
     expect(screen.getByText("提交材料：材料名称未报告")).toBeInTheDocument();
     expect(screen.getByText("提交答复：质保36个月")).toBeInTheDocument();
   });
