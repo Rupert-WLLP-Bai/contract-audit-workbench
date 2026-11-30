@@ -111,7 +111,7 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	clientPort, adminPort, portalPort := freePort(t), freePort(t), freePort(t)
 	clientURL, adminURL, portalURL := "http://127.0.0.1:"+clientPort, "http://127.0.0.1:"+adminPort, "http://127.0.0.1:"+portalPort
 	origins := []string{clientURL, adminURL, portalURL}
-	coreHandler := httpapi.Handler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true})
+	coreHandler := httpapi.Handler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true, IntakeUploader: store.NewDirectCaseIntakeUploader(st)})
 	documentHandler := httpapi.Handler(documents, httpapi.Options{CORSOrigins: origins, Models: documentModels, Durable: true})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/documents") || strings.HasSuffix(r.URL.Path, "/generations") {

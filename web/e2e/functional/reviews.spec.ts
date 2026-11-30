@@ -8,6 +8,7 @@
 // Copyright: See LICENSE
 // End file metadata.
 
+import { randomUUID } from "node:crypto";
 import {
   test,
   expect,
@@ -16,6 +17,7 @@ import {
   webURL,
   body,
   login,
+  coreCommandHeaders,
   uiLogin,
   createCase,
   upload,
@@ -152,56 +154,80 @@ test(
 );
 
 test(
-  "durable cancellation and retry append attempts while freezing original inputs and errors",
-  operations("cancelReview", "retryReview", "getWorkspace", "startReview"),
+  "durable cancellation and retry append attempts while freezing original inputs @core-live @core-recovery",
+  operations(
+    "createSession",
+    "createCase",
+    "uploadDocument",
+    "startReview",
+    "cancelReview",
+    "retryReview",
+    "getWorkspace",
+    "getReviewDiagnostics",
+  ),
   async ({ request }) => {
     await login(request);
     const caseID = await createCase(request, "取消与重试");
     await upload(request, caseID, "procurement", "purchase.txt", "采购文件要求质保36个月。");
     await upload(request, caseID, "draft_contract", "draft.txt", "拟签合同约定质保24个月。");
+    const context = await coreCommandHeaders(request);
     const accepted = await startReview(request, caseID);
-    let frozen = await body(
-      await request.get(`${apiURL}/api/cases/${caseID}/reviews/${accepted.id}`),
+    const path = `${apiURL}/api/cases/${caseID}/reviews/${accepted.id}`;
+    let before = parseReviewWorkspace(
+      await body(await request.get(`${path}?attempt_id=${accepted.attempt_id}`)),
     );
     await expect
       .poll(
         async () => {
-          frozen = await body(
-            await request.get(`${apiURL}/api/cases/${caseID}/reviews/${accepted.id}`),
+          before = parseReviewWorkspace(
+            await body(await request.get(`${path}?attempt_id=${accepted.attempt_id}`)),
           );
-          const execution = record(frozen.execution);
-          const attempt = record(execution.attempt);
-          return attempt.history_kind === "frozen" && attempt.state === "running";
+          const attempt = before.review_attempts?.attempt;
+          return attempt?.history_kind === "frozen" && attempt.state === "running";
         },
         { timeout: 30_000, intervals: [50, 100, 200] },
       )
       .toBe(true);
-    const before = parseReviewWorkspace(frozen);
+    const parsedIDs = before.review_attempts!.attempt.parsed_document_ids;
+    expect(parsedIDs).toHaveLength(2);
+    const beforeDiagnostics = await body(
+      await request.get(`${path}/diagnostics?attempt_id=${accepted.attempt_id}`),
+    );
+    const inputHash = record(record(beforeDiagnostics.execution).attempt).input_hash;
+    expect(inputHash).toMatch(/^[a-f0-9]{64}$/);
     await body(
-      await request.post(`${apiURL}/api/cases/${caseID}/reviews/${accepted.id}/cancel`, {
+      await request.post(`${path}/cancel`, {
+        headers: { ...context, "Idempotency-Key": randomUUID() },
         data: {},
       }),
     );
-    const cancelled = await waitWorkspace(request, caseID, accepted.id, accepted.attempt_id);
-    expect(cancelled.run.state).toBe("cancelled");
+    const cancelled = await waitWorkspace(request, caseID, accepted.id, accepted.attempt_id, [
+      "cancelled",
+    ]);
+    expect(cancelled.review_attempts?.attempt.parsed_document_ids).toEqual(parsedIDs);
     const retry = await body(
-      await request.post(`${apiURL}/api/cases/${caseID}/reviews/${accepted.id}/retry`, {
+      await request.post(`${path}/retry`, {
+        headers: { ...context, "Idempotency-Key": randomUUID() },
         data: {},
       }),
       202,
     );
     expect(retry.id).toBe(accepted.id);
     expect(retry.attempt_id).not.toBe(accepted.attempt_id);
-    const after = await waitWorkspace(request, caseID, accepted.id, String(retry.attempt_id));
-    expect(after.execution?.attempt.input_hash).toBe(before.execution?.attempt.input_hash);
-    expect(after.execution?.attempt.parsed_document_ids).toEqual(
-      before.execution?.attempt.parsed_document_ids,
+    const retryID = String(retry.attempt_id);
+    const after = await waitWorkspace(request, caseID, accepted.id, retryID);
+    expect(after.review_attempts?.attempt.state).toBe("completed");
+    expect(after.review_attempts?.attempt.parsed_document_ids).toEqual(parsedIDs);
+    const diagnostics = await body(await request.get(`${path}/diagnostics?attempt_id=${retryID}`));
+    expect(record(record(diagnostics.execution).attempt).input_hash).toBe(inputHash);
+    const old = parseReviewWorkspace(
+      await body(await request.get(`${path}?attempt_id=${accepted.attempt_id}`)),
     );
-    const old = await waitWorkspace(request, caseID, accepted.id, accepted.attempt_id);
-    expect(old.execution?.attempt.state).toBe("cancelled");
-    expect(old.execution?.attempt.id).toBe(accepted.attempt_id);
-    expect(after.execution?.attempts.map((attempt) => attempt.id)).toEqual(
-      expect.arrayContaining([accepted.attempt_id, retry.attempt_id]),
+    expect(old.review_attempts?.attempt.state).toBe("cancelled");
+    expect(old.review_attempts?.attempt.id).toBe(accepted.attempt_id);
+    expect(old.review_attempts?.attempt.parsed_document_ids).toEqual(parsedIDs);
+    expect(after.review_attempts?.attempts.map((attempt) => attempt.id)).toEqual(
+      expect.arrayContaining([accepted.attempt_id, retryID]),
     );
   },
 );
