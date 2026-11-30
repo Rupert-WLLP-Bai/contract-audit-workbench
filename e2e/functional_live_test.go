@@ -14,6 +14,8 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -27,6 +29,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/clmenvelope"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/localocr"
 	"contractaudit/internal/model"
@@ -42,6 +45,22 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	t.Setenv("APP_ENV", "test")
 	t.Setenv("AGENT_PLANNER_MODE", "live")
 	t.Setenv("AGENT_PLANNER_TIMEOUT", "90s")
+	keyMaterial := func() string {
+		key := make([]byte, 32)
+		if _, err := rand.Read(key); err != nil {
+			t.Fatal(err)
+		}
+		return base64.StdEncoding.EncodeToString(key)
+	}
+	keys, err := json.Marshal(clmenvelope.LocalKeyConfig{Version: 1, Keys: []clmenvelope.LocalKeyEntry{
+		{TenantID: "local-demo", Purpose: "contract.supplier.restricted", Kind: clmenvelope.WrapKey, Ref: clmenvelope.KeyRef{ID: "functional-wrap", Version: 1}, MaterialBase64: keyMaterial(), Active: true},
+		{TenantID: "local-demo", Purpose: "contract.supplier.restricted", Kind: clmenvelope.FingerprintKey, Ref: clmenvelope.KeyRef{ID: "functional-fingerprint", Version: 1}, MaterialBase64: keyMaterial(), Active: true},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLM_ENVELOPE_KEYS", string(keys))
+	t.Setenv("CAW_APPROVAL_CREDENTIAL_KEY", keyMaterial())
 	cfg := model.FromEnv()
 	if strings.TrimSpace(os.Getenv("LLM_MODEL")) == "" || strings.TrimSpace(os.Getenv("OCR_MODEL")) == "" {
 		t.Fatal("functional live acceptance requires explicit LLM_MODEL and OCR_MODEL")
