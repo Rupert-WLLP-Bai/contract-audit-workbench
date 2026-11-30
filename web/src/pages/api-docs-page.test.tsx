@@ -12,11 +12,12 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithAntd as render } from "../test/antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { App } from "../app";
 import ApiDocsPage from "./api-docs-page";
 import { setSessionIdentity } from "../api/http";
 import { queryKeys } from "../api/queries";
+import { browserIdentityKey } from "../domain/browser-identity";
 
 const contract = {
   openapi: "3.1.1",
@@ -161,6 +162,7 @@ afterEach(() => {
   setSessionIdentity(null);
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  localStorage.removeItem("caw:professional-mode:" + browserIdentityKey(sessionActor));
 });
 
 test("loads the local OpenAPI contract and displays real route metadata", async () => {
@@ -353,6 +355,9 @@ test("aborts a pending contract read when leaving the page", async () => {
 });
 
 test("API docs route stays session protected and loads the service contract", async () => {
+  const user = userEvent.setup();
+  const preferenceKey = "caw:professional-mode:" + browserIdentityKey(sessionActor);
+  localStorage.removeItem(preferenceKey);
   const fetcher = vi.fn().mockImplementation((path: string) =>
     Promise.resolve(
       response(
@@ -382,15 +387,54 @@ test("API docs route stays session protected and loads the service contract", as
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/api-docs"]}>
-        <App />
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "*", element: <App /> }], {
+          initialEntries: ["/api-docs"],
+        })}
+      />
     </QueryClientProvider>,
   );
+  expect(await screen.findByText("请在头像菜单中打开专业模式")).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalledWith("/openapi.json", expect.anything());
+  await user.click(screen.getByRole("button", { name: "头像菜单" }));
+  await user.click(screen.getByRole("switch", { name: "专业模式" }));
   expect(await screen.findByRole("heading", { name: "读取案件" })).toBeInTheDocument();
   expect(screen.getByRole("tab", { name: "API 参考" })).toHaveAttribute("aria-selected", "true");
+  await user.click(screen.getByRole("tab", { name: "文档" }));
+  expect(screen.getByRole("link", { name: "下载服务端 OpenAPI JSON" })).toHaveAttribute(
+    "href",
+    "/openapi.json",
+  );
+  await user.click(screen.getByRole("tab", { name: "API 参考" }));
+  expect(screen.getByRole("heading", { name: "读取案件" })).toBeVisible();
   expect(fetcher).toHaveBeenCalledWith(
     "/openapi.json",
     expect.objectContaining({ credentials: "same-origin" }),
   );
+});
+
+test("API docs redirects an unauthenticated visitor to login without loading the contract", async () => {
+  setSessionIdentity(null);
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(
+      response({ error: { code: "unauthenticated", message: "请登录", retryable: false } }, 401),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  clients.push(client);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], {
+    initialEntries: ["/api-docs?source=test#reference"],
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("heading", { name: "登录" })).toBeVisible();
+  expect(router.state.location.pathname).toBe("/login");
+  expect(router.state.location.state).toEqual({ from: "/api-docs?source=test#reference" });
+  expect(fetcher).not.toHaveBeenCalledWith("/openapi.json", expect.anything());
 });
