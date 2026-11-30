@@ -47,6 +47,7 @@
       "docs/operations/tenant-restore.md",
       "docs/product/capabilities.md",
       "docs/product/workflow.md",
+      "e2e/core_ledger_live_test.go",
       "e2e/tenant_recovery_browser_test.go",
       "internal/accounts/directory_snapshot.go",
       "internal/accounts/directory_snapshot_test.go",
@@ -734,6 +735,17 @@
       "web/.prettierrc.json",
       "web/build/original-reader-assets.ts",
       "web/e2e/command-context.ts",
+      "web/e2e/functional/core-documents.spec.ts",
+      "web/e2e/functional/core-evidence.spec.ts",
+      "web/e2e/functional/core-experience.spec.ts",
+      "web/e2e/functional/core-governance.spec.ts",
+      "web/e2e/functional/core-intake.spec.ts",
+      "web/e2e/functional/core-ledger-oidc.spec.ts",
+      "web/e2e/functional/core-ledger.spec.ts",
+      "web/e2e/functional/core-playbook.spec.ts",
+      "web/e2e/functional/core-review.spec.ts",
+      "web/e2e/functional/core-session.spec.ts",
+      "web/e2e/functional/governed-policy.ts",
       "web/e2e/functional/issue-233-fixtures.ts",
       "web/e2e/functional/issue-233-navigation.spec.ts",
       "web/e2e/functional/issue-253-contract-overflow.spec.ts",
@@ -1672,15 +1684,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "13a4f46402b682010f405efcf6e2ca44090ac5fd",
+          "commit": "2269d25b410d8218011384f4538c0c6931a1ad1d",
           "path": "Makefile",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -8727,15 +8739,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "15c0bac2b7e406ba670c9fe6e1488014b4c22f2e",
+          "commit": "2269d25b410d8218011384f4538c0c6931a1ad1d",
           "path": "docs/engineering/verification.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -9712,15 +9724,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-03",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "c180ebfe2a758144344eefe96ae96df2a5cb0432",
+          "commit": "487a2e1df4f4e4cfee7d66e752862c4f31c6fd0b",
           "path": "e2e/functional_live_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71429,15 +71441,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "08c820055fd9beafa4ef15995ddfff082f443f51",
+          "commit": "3ef3d367b796ef6ecd0f9bc8d5970e258d4d9ee2",
           "path": "web/e2e/functional/cases.spec.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71573,15 +71585,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "57e938c26266db18766a79c4b4fa7d602e7dc606",
+          "commit": "3ef3d367b796ef6ecd0f9bc8d5970e258d4d9ee2",
           "path": "web/e2e/functional/helpers.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71621,15 +71633,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "c89a6dfeca30b41713cef655975c53363c26dc88",
           "path": "web/e2e/functional/issue-233-fixtures.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71765,15 +71777,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "9033ab82b41b059940aa7476893ef460cc8b4fcd",
+          "commit": "c89a6dfeca30b41713cef655975c53363c26dc88",
           "path": "web/e2e/functional/issue-253-fixtures.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71813,15 +71825,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "38f8b13385cf1307e56b2a62fe802aa7e5bf5b5b",
           "path": "web/e2e/functional/reporter.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -71861,15 +71873,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "6b287437ddd2fb6dd66dcc9b39d72f6141543fc6",
+          "commit": "d296aef74664572a77e90ff865e5e74dd0854db6",
           "path": "web/e2e/functional/reviews.spec.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -72053,15 +72065,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "04e15af0cc256f187e9bd794f3d622965645450c",
+          "commit": "fadd54e04591d64a7e6db0047e18e782d6c1d106",
           "path": "web/e2e/functional/workflows.spec.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -72591,15 +72603,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "38f8b13385cf1307e56b2a62fe802aa7e5bf5b5b",
           "path": "web/playwright.functional.config.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -91629,15 +91641,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "6f0765022ac36a03ad05db7fedf36f02a3d8479b",
+          "commit": "ea63dfcdc7a63b44b2e42233e67f5df35265ccbe",
           "path": "web/vite.config.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -103033,9 +103045,9 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "a8488d4ec6a87d67165a80ab2ba223fb02322466",
+          "commit": "fadd54e04591d64a7e6db0047e18e782d6c1d106",
           "path": "web/e2e/functional/core-governance.spec.ts",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -103081,9 +103093,9 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f9c95666b42bb95686f68dd6bff5b1f2b7f7bcf6",
+          "commit": "d296aef74664572a77e90ff865e5e74dd0854db6",
           "path": "web/e2e/functional/core-intake.spec.ts",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -103129,7 +103141,7 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "3c4bb7e0884f8c6b0ce5483d263c45111c412586",
+          "commit": "d296aef74664572a77e90ff865e5e74dd0854db6",
           "path": "web/e2e/functional/core-ledger-oidc.spec.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -103225,9 +103237,9 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bc978348c306c280f5be1327079590b0f9c8858f",
+          "commit": "cba8562ac4ec830189504d97a5607116e34a878d",
           "path": "web/e2e/functional/core-review.spec.ts",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -103321,7 +103333,7 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e3e5454fdcb3f8695092120364c109dd83b5d615",
+          "commit": "d7b5d558b01d20e22b25e0518f75dc16709c4807",
           "path": "web/e2e/functional/core-documents.spec.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
