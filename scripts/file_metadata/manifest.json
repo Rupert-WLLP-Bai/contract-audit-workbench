@@ -65485,15 +65485,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "378306a305dcf5372a28ef2179ae9bd964df982e",
+          "commit": "c6c66e1ed67273030b3f56bf09f9968b568f33be",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65971,7 +65971,7 @@
           "reason": "The manifest cannot embed the commit/blob identity of its own current update; retain this exact-path self-reference exception."
         }
       },
-      "revision": "r111",
+      "revision": "r112",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -67150,15 +67150,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "378306a305dcf5372a28ef2179ae9bd964df982e",
+          "commit": "c6c66e1ed67273030b3f56bf09f9968b568f33be",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -75226,15 +75226,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "19195a8b3013a705598a90c48410ec3c61c0d0ab",
+          "commit": "5374077f81ba3d85606641ea4f0a3549cdec240f",
           "path": "web/src/api/queries.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
