@@ -3,12 +3,12 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-20
-// Revision: r7
+// Updated: 2026-11-28
+// Revision: r8
 // Copyright: See LICENSE
 // End file metadata.
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Select } from "antd";
 import {
   useEffect,
@@ -24,7 +24,7 @@ import type {
   BusinessAgentGap,
   BusinessAgentReview,
 } from "../api/business-agent-review";
-import { getCase, getReview, getSession, getWorkbench } from "../api/endpoints";
+import { getCase, getReview, getSession } from "../api/endpoints";
 import {
   assertCommandContextCurrent,
   captureCommandContext,
@@ -69,7 +69,12 @@ import {
   type EvidenceRequest,
 } from "../api/evidence-workflow";
 import { ErrorNotice } from "./error-notice";
-import { queryKeys, useCreateWorkbenchTask, useStartReview } from "../api/queries";
+import { queryKeys, useStartReview } from "../api/queries";
+import {
+  useCreateWorkbenchTask,
+  useWorkbench,
+  workbenchSnapshotKey,
+} from "../api/workbench-queries";
 import type {
   Actor,
   CaseDetail,
@@ -1791,7 +1796,7 @@ function CreateRequest({
   navigationSerial = 0,
   expanded = true,
 }: Omit<EvidencePanelProps, "documents"> & { context: PanelContext }) {
-  const createTask = useCreateWorkbenchTask(caseId);
+  const createTask = useCreateWorkbenchTask();
   const client = useQueryClient();
   const scope = evidenceDraftScope(context.actorScope, caseId, runId, attemptId);
   const draft = useEvidenceDraft(scope);
@@ -1856,21 +1861,19 @@ function CreateRequest({
   }, [scope, selectedSource, navigationSerial, expanded]);
   useEffect(() => {
     if (!scope) return;
+    const tasksQueryHash = hashKey(workbenchSnapshotKey("week", context.actorScope ?? ""));
     return client.getQueryCache().subscribe((event) => {
       const query = event.query;
       const sessionQuery = query.queryKey[0] === "session" && query.queryKey[1] === "client";
-      const tasksQuery =
-        query.queryKey[0] === "workbench" &&
-        query.queryKey[1] === "week" &&
-        query.queryKey.length === 2;
-      if (sessionQuery && query.state.fetchStatus === "fetching") interruptEvidenceDraft(scope);
+      const tasksQuery = query.queryHash === tasksQueryHash;
+      if (sessionQuery && query.state.fetchStatus !== "idle") interruptEvidenceDraft(scope);
       if (
         (sessionQuery || tasksQuery) &&
         (isForbidden(query.state.error) || isUnauthenticated(query.state.error))
       )
         clearAllEvidenceDrafts();
     });
-  }, [client, scope]);
+  }, [client, context.actorScope, scope]);
   useEffect(() => {
     recoveryKey.current = null;
   }, [scope, draft.source]);
@@ -2022,13 +2025,17 @@ function CreateRequest({
       if (!linkedTask) {
         operation = beginEvidenceOperation(scope, "task-pending");
         linkedTask = await createTask.mutateAsync({
-          title: draft.title.trim(),
-          kind: "review",
-          assignee_id: draft.assignee,
-          due_at: new Date(draft.due).toISOString(),
-          status: "open",
-          priority: "high",
-          finding_id: null,
+          caseId,
+          context: commandContext,
+          input: {
+            title: draft.title.trim(),
+            kind: "review",
+            assignee_id: draft.assignee,
+            due_at: new Date(draft.due).toISOString(),
+            status: "open",
+            priority: "high",
+            finding_id: null,
+          },
         });
         const result = linkedTask;
         const continued = evidenceOperationCurrent(scope, operation, draft.source);
@@ -2059,7 +2066,9 @@ function CreateRequest({
       const currentCase = client.getQueryData<CaseDetail>(queryKeys.case(caseId));
       const sessionState = client.getQueryState(queryKeys.session);
       const currentActor = client.getQueryData<Actor>(queryKeys.session);
-      const taskState = client.getQueryState(queryKeys.workbench("week"));
+      const taskState = client.getQueryState(
+        workbenchSnapshotKey("week", context.actorScope ?? ""),
+      );
       if (isForbidden(taskState?.error) || isUnauthenticated(taskState?.error)) {
         if (
           currentActor &&
@@ -2695,23 +2704,23 @@ export function EvidenceRequestPanel(props: EvidencePanelProps) {
   if (currentScope && initialScope.current === null) initialScope.current = currentScope;
   if (currentScope && initialScope.current && currentScope !== initialScope.current)
     scopeInvalidated.current = true;
-  const workbench = useQuery({
-    queryKey: queryKeys.workbench("week"),
-    queryFn: ({ signal }) => getWorkbench("week", signal),
-    enabled: false,
-  });
+  const workbench = useWorkbench("week", currentScope ?? "", { enabled: false });
+  const sessionReady = session.isSuccess && session.fetchStatus === "idle";
   const context: PanelContext = {
     workspace: workspace.data,
     workspaceKey: queryKeys.review(props.caseId, props.runId, selectedAttemptId),
     detail: detail.data,
     detailError: detail.error,
     detailReady: detail.isSuccess && !detail.isFetching,
-    actor: session.isSuccess && !session.isFetching ? session.data : undefined,
-    actorScope: session.data ? actorReadContextKey(session.data) : null,
-    sessionReady: session.isSuccess && !session.isFetching,
-    tasks: workbench.isSuccess && !workbench.isFetching ? workbench.data.tasks : undefined,
+    actor: sessionReady ? session.data : undefined,
+    actorScope: currentScope,
+    sessionReady,
+    tasks:
+      sessionReady && workbench.isSuccess && workbench.fetchStatus === "idle"
+        ? workbench.data.tasks
+        : undefined,
     tasksError: workbench.error,
-    tasksLoading: workbench.isFetching,
+    tasksLoading: workbench.fetchStatus !== "idle",
     refreshTasks: async () => (await workbench.refetch()).isSuccess,
     refreshRecovery: async () => {
       const results = await Promise.all([
@@ -2721,12 +2730,7 @@ export function EvidenceRequestPanel(props: EvidencePanelProps) {
       ]);
       return results.every((result) => result.isSuccess);
     },
-    allowWrites:
-      !props.readOnly &&
-      session.isSuccess &&
-      !session.isFetching &&
-      detail.isSuccess &&
-      !detail.isFetching,
+    allowWrites: !props.readOnly && sessionReady && detail.isSuccess && !detail.isFetching,
   };
   const requests = useQuery({
     queryKey: requestKey(props.caseId),

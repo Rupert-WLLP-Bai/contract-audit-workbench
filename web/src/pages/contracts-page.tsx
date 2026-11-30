@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-20
-// Revision: r16
+// Updated: 2026-11-28
+// Revision: r17
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -56,17 +56,7 @@ import {
   type DraftItem,
   type MaterialRef,
 } from "../api/contracts";
-import {
-  queryKeys,
-  useCaseDetail,
-  useCases,
-  useContractLedger,
-  useContractSavedViews,
-  useCreateContractSavedView,
-  useDeleteContractSavedView,
-  useReplaceContractSavedView,
-  useSession,
-} from "../api/queries";
+import { queryKeys, useCaseDetail, useCases, useSession } from "../api/queries";
 import {
   clearPendingMutationKey,
   idempotencyActorScope,
@@ -88,6 +78,13 @@ import { ContractLifecycleOverviewPanel } from "../components/contract-lifecycle
 import { ContractSourceCapabilityPanel } from "../components/contract-source-capability-panel";
 import { formatDateTime } from "../domain/review";
 import { compactTime } from "../domain/time";
+import {
+  useContractLedger,
+  useContractSavedViews,
+  useCreateContractSavedView,
+  useDeleteContractSavedView,
+  useReplaceContractSavedView,
+} from "../features/contracts/queries";
 import "./contracts-page.css";
 import type { InputRef, TableColumnsType } from "antd";
 
@@ -1319,7 +1316,7 @@ export function ContractsPage() {
                       <Alert
                         type="error"
                         showIcon
-                        message="草稿列表没有加载"
+                        title="草稿列表没有加载"
                         description={errorMessage(drafts.error)}
                       />
                     ) : draftsData.length === 0 ? (
@@ -1382,7 +1379,7 @@ export function ContractsPage() {
                               <Alert
                                 type="info"
                                 showIcon
-                                message="已签存量合同"
+                                title="已签存量合同"
                                 description={`来源：${sourceLabel}。按已有来源登记，不会补写会签或签名。`}
                               />
                             ) : null}
@@ -1390,7 +1387,7 @@ export function ContractsPage() {
                               <Alert
                                 type="warning"
                                 showIcon
-                                message="未取得原会签记录"
+                                title="未取得原会签记录"
                                 description="历史会签状态未知，请单独核对。"
                               />
                             ) : null}
@@ -1404,7 +1401,7 @@ export function ContractsPage() {
                                       : "error"
                                 }
                                 showIcon
-                                message={message.text}
+                                title={message.text}
                                 action={
                                   message.kind === "conflict" && contractID !== null ? (
                                     <Button size="small" onClick={() => void openDraft(contractID)}>
@@ -1418,7 +1415,7 @@ export function ContractsPage() {
                               <Alert
                                 type="info"
                                 showIcon
-                                message="当前只能查看"
+                                title="当前只能查看"
                                 description="没有编辑权限，敏感字段已隐藏。"
                               />
                             ) : null}
@@ -2486,7 +2483,7 @@ function LegacyImportDialog({
         登记会保存第 1
         版并保留来源信息。历史会签无法取得时保持“未知”，不会生成会签轮次或签名；使用当前编辑区内容作为合同快照。
       </p>
-      {error !== null ? <Alert type="error" showIcon message={error} /> : null}
+      {error !== null ? <Alert type="error" showIcon title={error} /> : null}
       <div className="contracts-page-fields">
         <label className="field">
           来源系统

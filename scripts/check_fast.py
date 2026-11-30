@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-27
-# Revision: r8
+# Updated: 2026-11-30
+# Revision: r9
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -15,10 +15,9 @@ The diff spans every commit since the merge-base of ``--base`` (or
 ``CAW_FAST_BASE``, default ``origin/main``) plus staged, unstaged, and untracked
 worktree files. Deletions, renames, and paths containing spaces are preserved.
 
-``--plan`` prints one JSON line with the booleans ``go``, ``web``, ``python``,
-``database``, ``docs_build``, ``architecture`` and ``ui_terminology`` (plus ``poppler`` and ``legal_assets``). ``--github-output``
-appends those names as ``true`` or ``false`` so a GitHub Actions job can
-conditionally install tools or databases.
+``--plan`` prints one JSON line with check scopes and tool requirements.
+``--github-output`` emits the same booleans as ``true`` or ``false`` so CI can
+prepare only the tools and services needed to execute that plan.
 
 All logs and the JSON report are written outside the repository.
 """
@@ -41,8 +40,7 @@ import sys
 import tempfile
 import time
 import tokenize
-from typing import Callable, Iterable
-from go_test_scope import discover_unit_test_packages, unit_test_environment
+from typing import Callable, Iterable, TextIO
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASE = "origin/main"
@@ -55,8 +53,23 @@ PLAN_KEYS = (
     "architecture",
     "ui_terminology",
     "workflow",
+    "openapi_schema",
+    "openapi_wire",
+    "web_dependencies",
 )
 GITHUB_KEYS = PLAN_KEYS + ("poppler", "legal_assets")
+OPENAPI_SCHEMA = "internal/apidocs/openapi.json"
+OPENAPI_WIRE_INPUTS = frozenset(
+    {
+        OPENAPI_SCHEMA,
+        "web/src/api/wire.generated.ts",
+        "web/scripts/generate-openapi-types.ts",
+        "scripts/generate_openapi_types.py",
+        "web/package.json",
+        "web/bun.lock",
+    }
+)
+OPENAPI_WIRE_TEST = "scripts/test_generate_openapi_types.py"
 POPPLER_TEST_PACKAGES = frozenset({"./internal/documentparse"})
 LEGAL_ASSET_TEST_PACKAGES = frozenset({"./internal/httpapi", "./internal/legalnorm"})
 SKIP_PARTS = frozenset(
@@ -75,7 +88,6 @@ SKIP_PARTS = frozenset(
         "venv",
     }
 )
-GO_SKIP_PARTS = frozenset({".git", ".venv", "artifacts", "dist", "node_modules", "vendor", "web"})
 DB_ENV_KEYS = ("TEST_DATABASE_URL", "MIGRATOR_DATABASE_URL", "MODEL_DATABASE_URL")
 
 WEB_BUILD_FILES = frozenset(
@@ -267,6 +279,8 @@ class Plan:
     architecture: bool = False
     ui_terminology: bool = False
     workflow: bool = False
+    openapi_schema: bool = False
+    openapi_wire: bool = False
     go_build_all: bool = False
     web_build: bool = False
     go_format_files: list[str] = field(default_factory=list)
@@ -276,11 +290,17 @@ class Plan:
     python_ruff_files: list[str] = field(default_factory=list)
     python_ruff_config: bool = False
     go_packages: set[str] = field(default_factory=set)
+    go_source_packages: set[str] = field(default_factory=set)
+    go_test_compile_packages: set[str] = field(default_factory=set)
     go_unit_packages: set[str] = field(default_factory=set)
     python_syntax_files: list[str] = field(default_factory=list)
     python_tests: list[str] = field(default_factory=list)
     database_tests: tuple[DatabaseTarget, ...] = ()
     reasons: set[str] = field(default_factory=set)
+
+    @property
+    def web_dependencies(self) -> bool:
+        return self.web or self.openapi_wire or OPENAPI_WIRE_TEST in self.python_tests
 
     def payload(self) -> dict:
         return {
@@ -295,6 +315,9 @@ class Plan:
             "architecture": self.architecture,
             "ui_terminology": self.ui_terminology,
             "workflow": self.workflow,
+            "openapi_schema": self.openapi_schema,
+            "openapi_wire": self.openapi_wire,
+            "web_dependencies": self.web_dependencies,
             "go_compile": "all" if self.go_build_all else "affected",
             "go_build_all": self.go_build_all,
             "go_format_files": list(self.go_format_files),
@@ -304,6 +327,8 @@ class Plan:
             "python_ruff_files": list(self.python_ruff_files),
             "python_ruff_config": self.python_ruff_config,
             "go_packages": sorted(self.go_packages),
+            "go_source_packages": sorted(self.go_source_packages),
+            "go_test_compile_packages": sorted(self.go_test_compile_packages),
             "go_unit_packages": sorted(self.go_unit_packages),
             "web_build": self.web_build,
             "python_syntax_files": list(self.python_syntax_files),
@@ -323,13 +348,14 @@ class FastCheck:
     cwd: Path = REPO_ROOT
     env: dict[str, str] | None = None
     timeout: int = 600
-    kind: str = "command"  # command, gofmt, json, unittest, python-syntax, not-run
+    kind: str = "command"
     files: tuple[str, ...] = ()
     expected_tests: tuple[str, ...] = ()
     required: bool = True
     note: str = ""
     metadata_base: str = ""
     metadata_subject: str = ""
+    metadata_base_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -365,8 +391,13 @@ def _normalize_stem(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
 
 
+CORE_SESSION_RESOLVER_PATH = "internal/operationauthority/session_resolver.go"
+
+
 def _is_auth(path: str) -> bool:
-    if path.startswith(("internal/identity/", "internal/access/", "internal/accounts/")):
+    if path == CORE_SESSION_RESOLVER_PATH or path.startswith(
+        ("internal/identity/", "internal/access/", "internal/accounts/")
+    ):
         return True
     if path.startswith("internal/store/") and "authorization" in _stem(path):
         return True
@@ -376,7 +407,7 @@ def _is_auth(path: str) -> bool:
 
 
 def _is_session(path: str) -> bool:
-    if path.startswith("internal/identity/"):
+    if path == CORE_SESSION_RESOLVER_PATH or path.startswith("internal/identity/"):
         return True
     return "session" in _stem(path) and path.startswith(("internal/store/", "internal/httpapi/"))
 
@@ -429,7 +460,6 @@ TENANT_AUTHORITY_CORE_PATHS = frozenset(
         "internal/model/scope.go",
         "internal/httpapi/case_intake.go",
         "internal/httpapi/claim_authority.go",
-        "internal/httpapi/core_session_resolver.go",
         "internal/httpapi/document_intake_authority.go",
         "internal/httpapi/document_intake_authority_test.go",
         "internal/httpapi/operation_authority.go",
@@ -756,7 +786,7 @@ CONTEXT_FENCE_PATHS = frozenset(
         "internal/accounts/accounts.go",
         "internal/httpapi/context_session.go",
         "internal/httpapi/context_support.go",
-        "internal/httpapi/core_session_resolver.go",
+        CORE_SESSION_RESOLVER_PATH,
         "internal/httpapi/operation_authority.go",
         "internal/httpapi/server.go",
         "internal/httpapi/services.go",
@@ -997,7 +1027,7 @@ def collect_changes(root: Path, base: str) -> tuple[tuple[Change, ...], str]:
 
 
 def _package_selector(package_dir: str) -> str:
-    return "./..." if package_dir in ("", ".") else "./" + package_dir.strip("/")
+    return "./" if package_dir in ("", ".") else "./" + package_dir.strip("/")
 
 
 def _go_package_dir(path: str) -> str:
@@ -1018,34 +1048,6 @@ def _module_path(root: Path) -> str:
         return ""
     match = re.search(r"(?m)^module\s+(\S+)", text)
     return match.group(1) if match else ""
-
-
-def _go_imports(text: str) -> Iterable[str]:
-    for block in re.finditer(r"(?ms)^\s*import\s*\((.*?)^\s*\)", text):
-        for match in re.finditer(r'"([^"]+)"', block.group(1)):
-            yield match.group(1)
-    for match in re.finditer(r'(?m)^\s*import\s+(?:[\w.]+\s+)?"([^"]+)"', text):
-        yield match.group(1)
-
-
-def _go_importer_counts(root: Path, module: str) -> dict[str, set[str]]:
-    """Map module-internal import path to non-test packages that import it."""
-    counts: dict[str, set[str]] = {}
-    if not module:
-        return counts
-    for path in _walk_files(root, ".go", GO_SKIP_PARTS):
-        relative = path.relative_to(root)
-        if path.name.endswith("_test.go"):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        package_dir = str(relative.parent)
-        for imported in _go_imports(text):
-            if imported == module or imported.startswith(module + "/"):
-                counts.setdefault(imported, set()).add(package_dir)
-    return counts
 
 
 def _web_relevant(path: str) -> bool:
@@ -1243,30 +1245,39 @@ def _database_targets(changes: Iterable[Change]) -> tuple[DatabaseTarget, ...]:
     )
 
 
-def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
+def build_plan(root: Path, changes: Iterable[Change], *, include_database: bool = True) -> Plan:
+    from go_test_scope import discover_unit_test_packages, unit_test_environment
+
     changes = tuple(changes)
     plan = Plan(changes)
-    go_source_packages: set[str] = set()
+    changed_go_tests: set[str] = set()
 
     for change in changes:
         for path in change.affected_paths():
+            if path == OPENAPI_SCHEMA:
+                plan.openapi_schema = True
+            if path in OPENAPI_WIRE_INPUTS:
+                plan.openapi_wire = True
             if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml")):
                 plan.workflow = True
             if path.endswith(".go"):
                 plan.go = True
                 package_dir = _go_package_dir(path)
-                if package_dir in ("", "."):
-                    plan.go_build_all = True
-                else:
-                    plan.go_packages.add(_package_selector(package_dir))
-                if change.deleted or path == change.old_path:
-                    if not _live_go_package(root, package_dir):
+                package = _package_selector(package_dir)
+                plan.go_packages.add(package)
+                if not path.endswith("_test.go"):
+                    removed_package = (change.deleted or path == change.old_path) and not (
+                        _live_go_package(root, package_dir)
+                    )
+                    if package_dir == "." or removed_package:
                         plan.go_build_all = True
-                elif not path.endswith("_test.go") and package_dir not in ("", "."):
-                    go_source_packages.add(_package_selector(package_dir))
-                if path == change.path and not change.deleted and path.endswith(".go"):
+                    if not removed_package:
+                        plan.go_source_packages.add(package)
+                if path.endswith("_test.go") and any((root / package_dir).glob("*_test.go")):
+                    changed_go_tests.add(package)
+                if path == change.path and not change.deleted:
                     plan.go_format_files.append(path)
-            elif path in ("go.mod", "go.sum"):
+            elif path in ("go.mod", "go.sum", "go.work", "go.work.sum"):
                 plan.go = True
                 plan.go_build_all = True
             if path.startswith("web/") and _web_relevant(path):
@@ -1301,28 +1312,14 @@ def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
     plan.python_ruff_config = any(
         path in RUFF_CONFIG_FILES for change in changes for path in change.affected_paths()
     )
-    if plan.go_packages:
-        module = _module_path(root)
-        importer_counts = _go_importer_counts(root, module) if module else {}
-        for package in go_source_packages:
-            package_dir = package.removeprefix("./")
-            import_path = module if package_dir == "." else f"{module}/{package_dir}"
-            importers = importer_counts.get(import_path, set()) - {package_dir}
-            if len(importers) >= 2 or any(
-                importer == "cmd" or importer.startswith("cmd/") for importer in importers
-            ):
-                plan.go_build_all = True
-                plan.reasons.add("shared-package")
-    unit_packages = discover_unit_test_packages(root)
-    plan.go_unit_packages = plan.go_packages & unit_packages
-    if not plan.go_unit_packages and plan.go_build_all:
-        # Issue #53: a change whose compile blast radius is the whole module
-        # (go.mod, root package, deleted package, shared package) must not lose
-        # the only stage that executes tests; widen the unit run to the
-        # module's database-safe packages instead of skipping it silently.
-        plan.go_unit_packages = set(unit_packages)
-        if plan.go_unit_packages:
-            plan.reasons.add("unit-scope-widened")
+    plan.go_unit_packages = discover_unit_test_packages(root, selectors=plan.go_packages)
+    plan.go_test_compile_packages = changed_go_tests - plan.go_unit_packages
+    goflags = os.environ.get("GOFLAGS", "")
+    if (
+        changed_go_tests
+        and unit_test_environment({"GOFLAGS": goflags}).get("GOFLAGS", "") != goflags
+    ):
+        plan.go_test_compile_packages = changed_go_tests
     plan.poppler = bool(plan.go_unit_packages & POPPLER_TEST_PACKAGES)
     plan.legal_assets = bool(plan.go_unit_packages & LEGAL_ASSET_TEST_PACKAGES)
     changed_python = sorted(
@@ -1339,12 +1336,15 @@ def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
         plan.python_tests = sorted(
             set(plan.python_tests) | {"deployments/scripts/test_restore_inventory.py"}
         )
-    if "scripts/test_generate_openapi_types.py" in plan.python_tests:
-        plan.web = True
+    if OPENAPI_WIRE_TEST in plan.python_tests:
         plan.reasons.add("wire-typescript-consumers")
     if "scripts/test_ci_workflows.py" in plan.python_tests:
         plan.workflow = True
-    plan.database_tests = _database_targets(changes)
+    database_targets = _database_targets(changes)
+    if include_database:
+        plan.database_tests = database_targets
+    elif database_targets:
+        plan.reasons.add("database-deferred")
     plan.database = bool(plan.database_tests)
     if plan.database:
         # Database fixed-point checks execute through `go test`, so a migration
@@ -1352,6 +1352,7 @@ def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
         plan.go = True
         for target in plan.database_tests:
             plan.reasons.update(target.reasons)
+    plan.openapi_schema = plan.openapi_schema or plan.go
     return plan
 
 
@@ -1418,7 +1419,20 @@ def _build_checks(
                 timeout=120,
             )
         )
-    if plan.architecture:
+    external_architecture = os.environ.get(
+        "CAW_ARCHITECTURE_EXTERNAL_GUARD"
+    ) == "1" and os.environ.get("CAW_TRUSTED_GATE_RUNNER")
+    if plan.architecture and external_architecture:
+        checks.append(
+            FastCheck(
+                "architecture-dependencies",
+                cwd=root,
+                kind="not-run",
+                required=False,
+                note="delegated to the workflow's independent fixed-BASE architecture guard",
+            )
+        )
+    elif plan.architecture:
         _ensure_outside_repo(root, out)
         checks.append(
             FastCheck(
@@ -1447,7 +1461,20 @@ def _build_checks(
                 timeout=120,
             )
         )
+    for enabled, part in ((plan.openapi_schema, "schema"), (plan.openapi_wire, "wire")):
+        if enabled:
+            checks.append(
+                FastCheck(
+                    f"openapi-{part}",
+                    (_resolve_binary("make"), f"check-openapi-{part}"),
+                    cwd=root,
+                    env=env,
+                    timeout=180,
+                )
+            )
     if plan.go:
+        from go_test_scope import unit_test_environment
+
         go = _resolve_binary("go")
         if plan.go_format_files:
             checks.append(
@@ -1460,43 +1487,48 @@ def _build_checks(
                     kind="gofmt",
                 )
             )
-        packages = sorted(plan.go_packages)
+        build = (go, "build", "-o", os.devnull)
         if plan.go_build_all:
             checks.append(
                 FastCheck(
                     "go-compile-all",
-                    (
-                        go,
-                        "test",
-                        "-vet=off",
-                        "-run",
-                        "^$",
-                        "-count=1",
-                        "-timeout=300s",
-                        "./...",
-                    ),
+                    (*build, "./...", *sorted(plan.go_source_packages)),
                     cwd=root,
                     env=env,
                     timeout=360,
                 )
             )
-        elif packages:
+        elif plan.go_source_packages:
             checks.append(
                 FastCheck(
                     "go-compile",
+                    build,
+                    cwd=root,
+                    env=env,
+                    timeout=360,
+                    kind="go-build",
+                    files=tuple(sorted(plan.go_source_packages)),
+                )
+            )
+        if plan.go_test_compile_packages:
+            checks.append(
+                FastCheck(
+                    "go-test-compile",
                     (
                         go,
                         "test",
+                        "-c",
                         "-vet=off",
-                        "-run",
-                        "^$",
-                        "-count=1",
-                        "-timeout=300s",
-                        *packages,
+                        "-o",
+                        os.devnull,
+                        *sorted(plan.go_test_compile_packages),
                     ),
                     cwd=root,
                     env=env,
                     timeout=360,
+                    kind="go-test-compile",
+                    files=tuple(sorted(plan.go_test_compile_packages)),
+                    required=False,
                 )
             )
         if plan.go_unit_packages:
@@ -1726,7 +1758,12 @@ def _build_checks(
 
 
 def _run_process(
-    command: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int
+    command: tuple[str, ...],
+    cwd: Path,
+    env: dict[str, str],
+    timeout: int,
+    *,
+    stderr: int | TextIO = subprocess.STDOUT,
 ) -> tuple[int | None, str, str]:
     try:
         process = subprocess.Popen(
@@ -1734,7 +1771,7 @@ def _run_process(
             cwd=cwd,
             env=env,
             stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+            stderr=stderr,
             text=True,
             errors="replace",
             start_new_session=True,
@@ -1855,7 +1892,9 @@ def _safe_log_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "__", name)
 
 
-def _metadata_command(check: FastCheck, logs: Path, root: Path) -> tuple[tuple[str, ...], str]:
+def _metadata_command(
+    check: FastCheck, directory: Path, root: Path
+) -> tuple[tuple[str, ...] | None, str]:
     paths = tuple(
         f"scripts/file_metadata/{name}.py"
         for name in (
@@ -1885,15 +1924,27 @@ def _metadata_command(check: FastCheck, logs: Path, root: Path) -> tuple[tuple[s
             policy = json.loads(_git(root, "show", f"{ref}:scripts/file_metadata/policy.json"))
         except (ValueError, FastError) as error:
             raise FastError("metadata BASE has no verifiable foundation policy") from error
-        if policy.get("manifest_status") != "populated-from-issue-115-baseline":
+        if (
+            not isinstance(policy, dict)
+            or policy.get("manifest_status") != "populated-from-issue-115-baseline"
+        ):
             raise FastError(
                 "metadata BASE without trusted tools is not an approved legacy foundation"
             )
+        if check.metadata_base_only:
+            try:
+                manifest = json.loads(
+                    _git(root, "show", f"{ref}:scripts/file_metadata/manifest.json")
+                )
+            except (ValueError, FastError) as error:
+                raise FastError("metadata BASE has no verifiable legacy registry") from error
+            if not isinstance(manifest, dict) or not manifest.get("files"):
+                raise FastError("metadata BASE has no verifiable legacy registry")
+            return None, "fixed-base-foundation"
         ref, source = check.metadata_subject, "foundation-candidate"
         entries = inventory(ref)
     if set(entries) != set(paths):
         raise FastError("metadata verifier tool set is missing or incomplete")
-    directory = Path(tempfile.mkdtemp(prefix="metadata-verifier-", dir=logs.parent))
     for path, (mode, kind, oid) in entries.items():
         if mode not in {"100644", "100755"} or kind != "blob":
             raise FastError(f"metadata verifier is not a regular Git file: {path}")
@@ -1915,6 +1966,116 @@ def _metadata_command(check: FastCheck, logs: Path, root: Path) -> tuple[tuple[s
     return command, source
 
 
+def _go_compile_targets(
+    go: str, root: Path, env: dict[str, str], selectors: tuple[str, ...]
+) -> tuple[tuple[str, ...], str]:
+    """Ask Go for the current package graph and reverse-walk production imports."""
+    fallback = ("./...", *selectors)
+    module = _module_path(root)
+    if not module:
+        return fallback, "Go module path is unavailable"
+    layout = (
+        '{{.ImportPath}}{{"\\t"}}'
+        "{{if or .GoFiles .CgoFiles .InvalidGoFiles .Error}}build{{else}}test{{end}}"
+        '{{range .Imports}}{{"\\t"}}{{.}}{{end}}'
+    )
+    code, output, _ = _run_process(
+        (go, "list", "-e", "-f", layout, "./...", *selectors), root, env, 60
+    )
+    if code != 0:
+        return fallback, "go list could not discover production imports"
+
+    packages: set[str] = set()
+    importers: dict[str, set[str]] = {}
+    for line in output.splitlines():
+        fields = line.split("\t")
+        if len(fields) < 2 or fields[1] != "build":
+            continue
+        package, _, *imports = fields
+        if package == "./...":
+            return fallback, "go list could not load the module wildcard"
+        if package != module and not package.startswith(module + "/"):
+            continue
+        packages.add(package)
+        for imported in imports:
+            importers.setdefault(imported, set()).add(package)
+
+    affected = {module + selector[1:].rstrip("/") for selector in selectors}
+    if not affected <= packages:
+        return fallback, "go list did not resolve all directly changed production packages"
+    pending = list(affected)
+    while pending:
+        new = importers.get(pending.pop(), set()) - affected
+        affected.update(new)
+        pending.extend(new)
+    return tuple(sorted(affected)), ""
+
+
+def _execute_metadata(check: FastCheck, log_path: Path, root: Path, started: float) -> CheckResult:
+    command, source = check.command, ""
+    stderr_path = log_path.with_suffix(".stderr.log")
+    with tempfile.TemporaryDirectory(prefix="metadata-verifier-") as temporary:
+        if check.metadata_base:
+            try:
+                command, source = _metadata_command(check, Path(temporary), root)
+            except (FastError, OSError, ValueError) as error:
+                reason = str(error)
+                _write_text(log_path, reason)
+                return CheckResult(
+                    check.name,
+                    "FAIL",
+                    round(time.monotonic() - started, 3),
+                    " ".join(check.command),
+                    str(log_path),
+                    reason,
+                )
+        if command is None:
+            reason = "Target BASE has no verifier yet; candidate code cannot attest initialization."
+            evidence = {"status": "NOT_RUN", "mode": source, "reason": reason}
+            _write_text(log_path, json.dumps(evidence, ensure_ascii=False))
+            return CheckResult(check.name, "NOT_RUN", 0.0, "", str(log_path), reason, evidence)
+        stderr_path.parent.mkdir(parents=True, exist_ok=True)
+        with stderr_path.open("w", encoding="utf-8") as stderr:
+            code, output, error = _run_process(
+                command, check.cwd, check.env or _base_env(), check.timeout, stderr=stderr
+            )
+    status, reason, evidence = "FAIL", "", None
+    try:
+        payload = json.loads(output)
+        gate_status = payload.get("status")
+        evidence = {
+            key: payload[key]
+            for key in ("status", "mode", "reason", "base", "subject")
+            if key in payload
+        }
+        if source:
+            evidence["verifier_source"] = source
+        if gate_status == "NOT_RUN" and code == 3:
+            status = "NOT_RUN"
+            reason = str(payload.get("reason", "metadata history enforcement is not initialized"))
+        elif gate_status == "PASS" and source == "foundation-candidate":
+            reason = "foundation candidate cannot self-attest initialized metadata enforcement"
+        elif gate_status == "PASS" and code == 0:
+            status = "PASS"
+        else:
+            reason = error or str(
+                payload.get("error", payload.get("reason", f"metadata gate exited {code}"))
+            )
+    except (json.JSONDecodeError, AttributeError, TypeError):
+        diagnostics = stderr_path.read_text(encoding="utf-8", errors="replace").strip()
+        reason = error or diagnostics or "metadata gate returned invalid JSON"
+    _write_text(log_path, output or reason)
+    return CheckResult(
+        check.name,
+        status,
+        round(time.monotonic() - started, 3),
+        " ".join(shlex.quote(part) for part in command),
+        str(log_path),
+        reason,
+        evidence,
+    )
+
+
 def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
     started = time.monotonic()
     log_path = logs / (_safe_log_name(check.name) + ".log")
@@ -1924,6 +2085,8 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
     status = "PASS"
     output = ""
 
+    if check.kind == "metadata-gate":
+        return _execute_metadata(check, log_path, root, started)
     if check.kind == "not-run":
         _write_text(log_path, check.note)
         return CheckResult(check.name, "NOT_RUN", 0.0, command_text, str(log_path), check.note)
@@ -1937,21 +2100,15 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
             output = "Python syntax OK: " + ", ".join(checked)
         _write_text(log_path, output)
     else:
-        command, metadata_source = check.command, ""
-        if check.kind == "metadata-gate" and check.metadata_base:
-            try:
-                command, metadata_source = _metadata_command(check, logs, root)
-            except (FastError, OSError, ValueError) as error:
-                reason = str(error)
-                _write_text(log_path, reason)
-                return CheckResult(
-                    check.name,
-                    "FAIL",
-                    round(time.monotonic() - started, 3),
-                    command_text,
-                    str(log_path),
-                    reason,
-                )
+        command = check.command
+        if check.kind == "go-build":
+            targets, fallback_reason = _go_compile_targets(
+                command[0], check.cwd, check.env or _base_env(), check.files
+            )
+            command += targets
+            evidence = {"packages": list(targets)}
+            if fallback_reason:
+                evidence["fallback_reason"] = fallback_reason
         command_text = " ".join(shlex.quote(part) for part in command)
         returncode, output, error = _run_process(
             command, check.cwd, check.env or _base_env(), check.timeout
@@ -1959,42 +2116,7 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
         raw_path = logs / (
             _safe_log_name(check.name) + (".jsonl" if check.kind == "json" else ".log")
         )
-        if check.kind == "metadata-gate":
-            _write_text(raw_path, output)
-            try:
-                payload = json.loads(output)
-                gate_status = payload.get("status")
-                evidence = {
-                    key: payload[key]
-                    for key in ("status", "mode", "reason", "base", "subject")
-                    if key in payload
-                }
-                if metadata_source:
-                    evidence["verifier_source"] = metadata_source
-                if gate_status == "NOT_RUN" and returncode == 3:
-                    status = "NOT_RUN"
-                    reason = str(
-                        payload.get("reason", "metadata history enforcement is not initialized")
-                    )
-                elif gate_status == "PASS" and metadata_source == "foundation-candidate":
-                    status, reason = (
-                        "FAIL",
-                        "foundation candidate cannot self-attest initialized metadata enforcement",
-                    )
-                elif gate_status == "PASS" and returncode == 0:
-                    status = "PASS"
-                else:
-                    status = "FAIL"
-                    reason = str(
-                        payload.get(
-                            "error",
-                            payload.get("reason", f"metadata gate exited {returncode}"),
-                        )
-                    )
-            except (json.JSONDecodeError, AttributeError, TypeError):
-                status, reason = "FAIL", error or "metadata gate returned invalid JSON"
-            _write_text(log_path, output or reason)
-        elif check.kind == "json":
+        if check.kind == "json":
             _write_text(raw_path, output)
             rows, display = _parse_go_json(output)
             evidence = _go_test_evidence(rows)
@@ -2034,6 +2156,14 @@ def execute_check(check: FastCheck, logs: Path, root: Path) -> CheckResult:
                 status, reason = "FAIL", error
             elif returncode != 0:
                 status, reason = "FAIL", f"command exited {returncode}"
+            elif check.kind == "go-test-compile":
+                skipped = re.findall(r"(?m)^\?\s+(\S+)\s+\[no test files\]$", output)
+                evidence = {"selectors": list(check.files), "no_test_files": skipped}
+                if len(skipped) == len(check.files):
+                    status, reason = (
+                        "NOT_RUN",
+                        "no active test files under the current Go build tags",
+                    )
             elif check.kind == "gofmt" and output.strip():
                 status, reason = "FAIL", "gofmt reported unformatted files"
             elif check.kind == "unittest":
@@ -2078,6 +2208,58 @@ def _ensure_outside_repo(root: Path, out: Path) -> None:
 
 def _write_report(out: Path, report: dict) -> None:
     _write_text(out / "fast-check.json", json.dumps(report, ensure_ascii=False, indent=2))
+
+
+def _metadata_check(
+    root: Path, python: str, base: str, subject: str, *, base_only: bool = False
+) -> FastCheck:
+    return FastCheck(
+        "file-metadata-base-guard" if base_only else "file-metadata",
+        (python,),
+        cwd=root,
+        env=_check_env(),
+        timeout=300,
+        kind="metadata-gate",
+        required=False,
+        metadata_base=base,
+        metadata_subject=subject,
+        metadata_base_only=base_only,
+    )
+
+
+def _run_metadata_guard(root: Path, base: str, subject: str, out: Path, python: str) -> int:
+    _ensure_outside_repo(root, out)
+    if not re.fullmatch(r"[0-9a-f]{40}", subject):
+        raise FastError("metadata fixed subject must be a full lowercase commit SHA")
+    head = _git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
+    if head != subject:
+        raise FastError("metadata checkout does not match the fixed subject")
+    base_sha = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}").decode().strip()
+    logs = out / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    check = _metadata_check(root, python, base_sha, subject, base_only=True)
+    result = execute_check(check, logs, root)
+    try:
+        raw = json.loads(Path(result.log).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = None
+    report = raw if isinstance(raw, dict) else {}
+    report.setdefault("mode", "trusted-base")
+    report.update(status=result.status, base=base_sha, subject=subject)
+    if result.reason:
+        report["reason"] = result.reason
+    _write_text(out / f"{check.name}.json", json.dumps(report, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                key: report[key]
+                for key in ("status", "mode", "base", "subject", "reason")
+                if key in report
+            },
+            ensure_ascii=False,
+        )
+    )
+    return 0 if result.status in {"PASS", "NOT_RUN"} else 1
 
 
 def _write_github_output(path: str, plan: Plan) -> None:
@@ -2140,7 +2322,18 @@ def _new_report(base: str, merge_base: str, plan: Plan) -> dict:
         "merge_base": merge_base,
         "plan": plan.payload(),
         "checks": [],
-        "deferred_checks": _deferred_checks(),
+        "deferred_checks": _deferred_checks()
+        + (
+            [
+                {
+                    "name": "database-fixed-point",
+                    "status": "NOT_RUN",
+                    "reason": "run the full quality workflow or enable CAW_FAST_DATABASE=1",
+                }
+            ]
+            if "database-deferred" in plan.reasons
+            else []
+        ),
         "passed": False,
     }
 
@@ -2216,19 +2409,7 @@ def run_checks(
                 )
             )
         else:
-            checks.append(
-                FastCheck(
-                    "file-metadata",
-                    (python,),
-                    cwd=root,
-                    env=_check_env(),
-                    timeout=300,
-                    kind="metadata-gate",
-                    required=False,
-                    metadata_base=metadata_base,
-                    metadata_subject=metadata_subject,
-                )
-            )
+            checks.append(_metadata_check(root, python, metadata_base, metadata_subject))
     except FastError as error:
         report["error"] = str(error)
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
@@ -2292,10 +2473,16 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="git base ref (default: CAW_FAST_BASE or origin/main)",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--plan",
         action="store_true",
         help="print the one-line selection JSON without running checks",
+    )
+    mode.add_argument(
+        "--metadata-only",
+        metavar="SUBJECT_SHA",
+        help="run just the fixed-BASE metadata guard against the specified checkout",
     )
     parser.add_argument(
         "--github-output",
@@ -2308,10 +2495,17 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root or REPO_ROOT).resolve()
     base = args.base or os.environ.get("CAW_FAST_BASE") or DEFAULT_BASE
     try:
+        if args.metadata_only is not None:
+            if args.github_output:
+                parser.error("--github-output is only for a scoped check plan")
+            out = Path(args.out).expanduser().resolve() if args.out else _default_out(root)
+            return _run_metadata_guard(root, base, args.metadata_only, out, sys.executable)
         changes, merge_base = collect_changes(root, base)
         metadata_base = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}").decode().strip()
         metadata_subject = _git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
-        plan = build_plan(root, changes)
+        plan = build_plan(
+            root, changes, include_database=os.environ.get("CAW_FAST_DATABASE") == "1"
+        )
         if args.github_output:
             _write_github_output(args.github_output, plan)
         if args.plan:

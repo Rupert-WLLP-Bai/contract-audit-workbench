@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-21
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -27,11 +27,14 @@ import (
 	"contractaudit/internal/approval"
 	"contractaudit/internal/config"
 	"contractaudit/internal/docir"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/docversion"
 	"contractaudit/internal/execution"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	"contractaudit/internal/telemetry"
 
+	"contractaudit/internal/platform/outbox"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -65,7 +68,7 @@ type Store struct {
 	clauseOriginalReader   ClauseOriginalReader
 	requireRemoteDocuments bool
 	toolEvidence           ToolEvidenceReader
-	experienceAcceptor     ExperienceResultAcceptor
+	experienceAcceptor     knowledgeApp.ExperienceResultAcceptor
 	telemetry              atomic.Pointer[telemetry.Exporter]
 	metricWorkerID         atomic.Value
 	clmMetrics             atomic.Pointer[CLMMetricsSnapshot]
@@ -119,7 +122,7 @@ type state struct {
 	Snapshots               []RunSnapshot              `json:"snapshots"`
 	Audits                  []AuditRecord              `json:"audits"`
 	Jobs                    []Job                      `json:"jobs"`
-	Outbox                  []OutboxRecord             `json:"outbox"`
+	Outbox                  []outbox.Record            `json:"outbox"`
 	Generations             []generationRecord         `json:"generations"`
 	Remediations            []remediationRecord        `json:"remediations"`
 	Reports                 []frozenReport             `json:"reports"`
@@ -205,7 +208,7 @@ func (st *state) normalize() {
 		st.Jobs = []Job{}
 	}
 	if st.Outbox == nil {
-		st.Outbox = []OutboxRecord{}
+		st.Outbox = []outbox.Record{}
 	}
 	if st.Generations == nil {
 		st.Generations = []generationRecord{}
@@ -337,21 +340,7 @@ func (c Case) allows(user accounts.User) bool {
 	return caseReadAllowed(c, user)
 }
 
-// Document is the immutable original-file snapshot.
-type Document struct {
-	ID             string `json:"id"`
-	TenantID       string `json:"tenant_id"`
-	OrgID          string `json:"org_id"`
-	CaseID         string `json:"case_id"`
-	Role           string `json:"role"`
-	Filename       string `json:"filename"`
-	MediaType      string `json:"media_type"`
-	Digest         string `json:"digest"`
-	Size           int64  `json:"size"`
-	Origin         string `json:"origin"`
-	StorageBackend string `json:"-"`
-	CreatedAt      string `json:"created_at"`
-}
+type Document = documentcontract.Document
 
 type UsageObservation struct {
 	Source       string `json:"source"`

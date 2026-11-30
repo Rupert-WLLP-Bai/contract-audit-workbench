@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-21
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -31,6 +31,7 @@ import (
 	"contractaudit/internal/clmoutbox/consumer"
 	"contractaudit/internal/config"
 	"contractaudit/internal/outboxrelay"
+	"contractaudit/internal/platform/outbox"
 	"contractaudit/internal/store"
 
 	"github.com/jackc/pgx/v5"
@@ -254,7 +255,7 @@ type ackLossStore struct {
 	failed atomic.Bool
 }
 
-func (s *ackLossStore) AckCLMOutbox(ctx context.Context, claim store.CLMOutboxClaim) error {
+func (s *ackLossStore) AckCLMOutbox(ctx context.Context, claim outbox.CLMClaim) error {
 	if s.failed.CompareAndSwap(false, true) {
 		return errors.New("simulated lost ACK response")
 	}

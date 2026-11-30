@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-25
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,6 +23,8 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/rulepack"
 	"contractaudit/internal/telecom"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 type scriptedToolEvidenceReader struct {
@@ -116,18 +118,18 @@ func newToolEvidenceFixture(t *testing.T) toolEvidenceFixture {
 // "no supported statement" answer.
 func buildToolPayload(t *testing.T, fixture toolEvidenceFixture, capability string, facts ...rulepack.Fact) json.RawMessage {
 	t.Helper()
-	body := toolEvidencePayload{
-		SchemaVersion: toolEvidenceSchemaVersion, ToolVersion: toolEvidenceToolVersion,
+	body := toolwire.Evidence{
+		SchemaVersion: toolwire.EvidenceSchemaVersion, ToolVersion: toolwire.EvidenceToolVersion,
 		CaseID: fixture.claim.CaseID, RunID: fixture.runID, AttemptID: fixture.attemptID,
-		CapabilityID: capability, Status: toolEvidenceStatusEmpty,
+		CapabilityID: capability, Status: toolwire.EvidenceNoStatement,
 	}
 	for _, fact := range facts {
 		citation := fact.Citations[0]
-		body.Facts = append(body.Facts, toolEvidenceFact{
+		body.Facts = append(body.Facts, toolwire.EvidenceFact{
 			RuleID: fact.RuleID, ObjectRef: fact.ObjectRef, Value: fact.Value, Unit: fact.Unit,
 			MeasurementWindow: fact.MeasurementWindow, TimeZone: fact.TimeZone, Calendar: fact.Calendar,
 			OutageDefinition: fact.OutageDefinition, Exclusions: fact.Exclusions, Basis: fact.Basis,
-			Citations: []toolEvidenceCitation{{
+			Citations: []toolwire.EvidenceCitation{{
 				DocumentID: citation.SourceID, DocumentRole: "draft_contract", OriginalDigest: "draft-digest",
 				ParsedDocumentID: fixture.docs[0].ParsedDocument.ID, ParserID: "text", ParserVersion: "1",
 				ConfigHash: "cfg", NormalizationVersion: "norm-v1", NormalizedDigest: fixture.docs[0].ParsedDocument.NormalizedDigest,
@@ -137,7 +139,7 @@ func buildToolPayload(t *testing.T, fixture toolEvidenceFixture, capability stri
 		})
 	}
 	if len(body.Facts) > 0 {
-		body.Status = toolEvidenceStatusFound
+		body.Status = toolwire.EvidenceFound
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -185,20 +187,20 @@ func TestToolEvidenceConsumerCorroboratesCompleteDraftEvidenceOnly(t *testing.T)
 		lower.Citations[0].Start == upper.Citations[0].Start {
 		t.Fatalf("test setup: expected two distinct bandwidth statements: %+v %+v", lower, upper)
 	}
-	bandwidth := mandatoryToolCapabilities[0]
+	bandwidth := toolcontract.EvidenceCapabilities()[0]
 	deterministicFacts := append([]rulepack.Fact(nil), fixture.request.Facts...)
 	deterministic := reportBytes(t, fixture.request)
 	detReport, err := telecom.Execute(context.Background(), fixture.request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(detReport.Results) != len(mandatoryToolCapabilities) {
+	if len(detReport.Results) != len(toolcontract.EvidenceCapabilities()) {
 		t.Fatalf("test setup: the deterministic run did not evaluate every rule: %+v", detReport.Results)
 	}
 
 	emptyAnswers := func() map[string]json.RawMessage {
-		responses := make(map[string]json.RawMessage, len(mandatoryToolCapabilities))
-		for _, capability := range mandatoryToolCapabilities {
+		responses := make(map[string]json.RawMessage, len(toolcontract.EvidenceCapabilities()))
+		for _, capability := range toolcontract.EvidenceCapabilities() {
 			responses[capability.CapabilityID] = buildToolPayload(t, fixture, capability.CapabilityID)
 		}
 		return responses
@@ -215,10 +217,10 @@ func TestToolEvidenceConsumerCorroboratesCompleteDraftEvidenceOnly(t *testing.T)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if len(reader.calls) != len(mandatoryToolCapabilities) {
+		if len(reader.calls) != len(toolcontract.EvidenceCapabilities()) {
 			t.Fatalf("%s: the consumer did not ask for every mandatory capability in order: %+v", name, reader.calls)
 		}
-		for i, capability := range mandatoryToolCapabilities {
+		for i, capability := range toolcontract.EvidenceCapabilities() {
 			call := reader.calls[i]
 			if call.CapabilityID != capability.CapabilityID || call.CaseID != fixture.claim.CaseID ||
 				call.RunID != fixture.runID || call.AttemptID != fixture.attemptID || call.JobID != fixture.claim.JobID ||
@@ -292,7 +294,7 @@ func TestToolEvidenceConsumerCorroboratesCompleteDraftEvidenceOnly(t *testing.T)
 	// 6. The complete equivalent set (any order, every mandatory capability) is
 	// corroborated: same outcome, stable canonical IDs and no duplicated facts.
 	responses = emptyAnswers()
-	for _, capability := range mandatoryToolCapabilities {
+	for _, capability := range toolcontract.EvidenceCapabilities() {
 		var facts []rulepack.Fact
 		for _, fact := range fixture.canonical {
 			if fact.RuleID == capability.RuleID {
@@ -349,13 +351,13 @@ func TestToolEvidenceConsumerCorroboratesCompleteDraftEvidenceOnly(t *testing.T)
 	for _, result := range report.Results {
 		ruled[result.RuleID] = true
 	}
-	for _, capability := range mandatoryToolCapabilities {
+	for _, capability := range toolcontract.EvidenceCapabilities() {
 		if !ruled[capability.RuleID] {
 			t.Fatalf("rule %s stopped running: %+v", capability.RuleID, report.Results)
 		}
 	}
 	// Every mandatory capability was corroborated by its own complete set.
-	for _, capability := range mandatoryToolCapabilities {
+	for _, capability := range toolcontract.EvidenceCapabilities() {
 		entry := capabilityStatus(outcome, capability.CapabilityID)
 		if entry.Status != toolEvidenceAccepted || entry.Rejected != 0 {
 			t.Fatalf("capability %s was not corroborated: %+v", capability.CapabilityID, entry)

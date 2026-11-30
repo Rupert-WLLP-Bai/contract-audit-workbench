@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -110,7 +110,7 @@ func (h *handler) contextCommands(next http.Handler) http.Handler {
 			return
 		}
 		headers := r.Header.Values("X-Context-Version")
-		if len(headers) != 1 || !store.ValidContextVersion(headers[0]) {
+		if len(headers) != 1 || !accounts.ValidContextVersion(headers[0]) {
 			writeErr(w, fault.New(428, "context_required", "写入命令需要原始上下文版本"))
 			return
 		}

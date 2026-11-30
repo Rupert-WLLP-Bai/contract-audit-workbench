@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -40,10 +40,6 @@ type SessionContext struct {
 	AuthorityRevision string        `json:"-"`
 }
 
-func ValidContextVersion(raw string) bool {
-	v, e := strconv.ParseInt(raw, 10, 64)
-	return e == nil && v > 0 && strconv.FormatInt(v, 10) == raw
-}
 func contextError(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
@@ -91,7 +87,7 @@ func (s *Store) SessionContext(ctx context.Context, token string) (SessionContex
 }
 func UserSessionContext(user accounts.User) (SessionContext, error) {
 	proof, ok := user.CommandAuthority()
-	if !ok || !ValidContextVersion(proof.ContextVersion) || proof.CSRFToken == "" {
+	if !ok || !accounts.ValidContextVersion(proof.ContextVersion) || proof.CSRFToken == "" {
 		return SessionContext{}, fault.New(401, "session_invalid", "会话上下文不可用")
 	}
 	var member *string
@@ -111,7 +107,7 @@ func (s *Store) ListSessionContexts(ctx context.Context, token string) ([]accoun
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	digest := sessionTokenDigest(token)
+	digest := accounts.SessionTokenDigest(token)
 	if err = setLocalSessionScope(ctx, tx, digest); err != nil {
 		return nil, err
 	}
@@ -136,7 +132,7 @@ func (s *Store) ListSessionContexts(ctx context.Context, token string) ([]accoun
 	return list, tx.Commit(ctx)
 }
 func (s *Store) SwitchSessionContext(ctx context.Context, token, expected, membership string) error {
-	if !ValidContextVersion(expected) || !canonicalUUID(membership) {
+	if !accounts.ValidContextVersion(expected) || !canonicalUUID(membership) {
 		return fault.Invalid("上下文版本或成员标识无效")
 	}
 	user, _, err := s.AuthenticateSession(ctx, token)
@@ -156,7 +152,7 @@ func (s *Store) SwitchSessionContext(ctx context.Context, token, expected, membe
 		return err
 	}
 	version, _ := strconv.ParseInt(expected, 10, 64)
-	_, err = tx.Exec(ctx, `SELECT tenant_context_switch($1,$2,$3,$4::uuid)`, sessionTokenDigest(token), version, proof.AuthorityRevision, membership)
+	_, err = tx.Exec(ctx, `SELECT tenant_context_switch($1,$2,$3,$4::uuid)`, accounts.SessionTokenDigest(token), version, proof.AuthorityRevision, membership)
 	if err != nil {
 		return contextError(err)
 	}
@@ -173,7 +169,7 @@ type commandProof struct {
 // BindCommandContext is only called after exact-session HTTP authentication and
 // CSRF validation. Neither digest nor revision is accepted from browser JSON.
 func BindCommandContext(ctx context.Context, token, version, revision string) context.Context {
-	return context.WithValue(ctx, commandProofKey{}, commandProof{digest: sessionTokenDigest(token), version: version, revision: revision})
+	return context.WithValue(ctx, commandProofKey{}, commandProof{digest: accounts.SessionTokenDigest(token), version: version, revision: revision})
 }
 
 type commandUserKey struct{}
@@ -192,9 +188,6 @@ func commandContext(ctx context.Context, user accounts.User) context.Context {
 		}
 	}
 	return ctx
-}
-func BindCommandUser(user accounts.User, token, version, revision string) accounts.User {
-	return accounts.WithCommandAuthority(user, accounts.CommandAuthority{SessionDigest: sessionTokenDigest(token), ContextVersion: version, Revision: revision})
 }
 func contextProof(ctx context.Context) (commandProof, bool) {
 	p, ok := ctx.Value(commandProofKey{}).(commandProof)

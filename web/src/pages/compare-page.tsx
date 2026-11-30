@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,7 +18,8 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { errorMessage } from "../api/http";
 import { getReview } from "../api/endpoints";
 import { paths } from "../api/paths";
-import { useReview, useWorkbench } from "../api/queries";
+import { useReview, useSession } from "../api/queries";
+import { useWorkbench } from "../api/workbench-queries";
 import type {
   EvidenceAnchor,
   Finding,
@@ -29,6 +30,7 @@ import type {
 import { PageStatus } from "../components/page-status";
 import { TechnicalDetail } from "../components/technical-detail";
 import { InvalidTimeDetail } from "../components/invalid-time-detail";
+import { actorReadContextKey } from "../domain/actor-read-context";
 import { businessCapabilityLabel, businessDomainLabel } from "../domain/business-labels";
 import { caseIdentityDetails } from "../domain/case-identity";
 import { compactTime, preciseTime } from "../domain/time";
@@ -488,7 +490,10 @@ function MaterialPane({
 }
 
 export function ComparePage() {
-  const snapshotQuery = useWorkbench("week");
+  const session = useSession();
+  const actorScope =
+    session.isSuccess && session.fetchStatus === "idle" ? actorReadContextKey(session.data) : "";
+  const snapshotQuery = useWorkbench("week", actorScope, { revalidateOnEntry: true });
   const [params, setParams] = useSearchParams();
   const caseSelection = params.get("case_id") ?? "";
   const leftRunSelection = params.get("left_run_id") ?? "";
@@ -519,7 +524,10 @@ export function ComparePage() {
   const [mainView, setMainView] = useState<"outcome" | "original">("original");
   const [findingSelection, setFindingSelection] = useState("");
 
-  const snapshot = snapshotQuery.data;
+  const snapshot =
+    actorScope && snapshotQuery.isSuccess && snapshotQuery.fetchStatus === "idle"
+      ? snapshotQuery.data
+      : undefined;
   const selectedCase = params.has("case_id")
     ? (snapshot?.cases.find((item) => item.id === caseSelection) ?? null)
     : (snapshot?.cases.find(
@@ -714,26 +722,28 @@ export function ComparePage() {
     leftInvalid,
     rightInvalid,
   ]);
-  if (snapshotQuery.isLoading)
+  if (session.isPending || session.fetchStatus !== "idle" || snapshotQuery.fetchStatus !== "idle")
     return <PageStatus kind="loading" title="正在读取可比较的真实审查记录" />;
-  if (snapshotQuery.isError || !snapshot)
+  if (session.isError || snapshotQuery.isError || !snapshot) {
+    const failedQuery = session.isError ? session : snapshotQuery;
     return (
       <PageStatus
         kind="error"
         title="版本对照数据没有加载"
-        detail={errorMessage(snapshotQuery.error)}
+        detail={errorMessage(failedQuery.error)}
         action={
           <Button
             aria-label={"重试"}
             type="primary"
             htmlType="button"
-            onClick={() => void snapshotQuery.refetch()}
+            onClick={() => void failedQuery.refetch()}
           >
             重试
           </Button>
         }
       />
     );
+  }
 
   const leftHref =
     selectedCase && leftRun && leftAttemptId && leftData

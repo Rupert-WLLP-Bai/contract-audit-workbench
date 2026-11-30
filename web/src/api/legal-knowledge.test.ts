@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-15
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,13 +12,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindTestIdempotency, clearTestSession, installTestSession } from "../test/session";
+import { getLegalKnowledgeForCase, parseLegalKnowledgeVersion } from "./governed-knowledge";
 import {
   getCompanyPolicySourceStatus,
-  getLegalKnowledgeForCase,
   getLegalSourceCaptureForCase,
   importLegalSource,
   parseCompanySourceStatusList,
-  parseLegalKnowledgeVersion,
   parseLegalSearchPage,
   parseLegalSourceCapture,
   searchAdminLegalKnowledge,

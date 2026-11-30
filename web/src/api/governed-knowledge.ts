@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -359,6 +359,19 @@ export function parseKnowledgeVersion(value: unknown): KnowledgeVersion {
     created_at: text(v.created_at, "version.created_at"),
   };
 }
+export function parseLegalKnowledgeVersion(value: unknown): KnowledgeVersion {
+  const version = parseKnowledgeVersion(value);
+  if (version.content.kind !== "legal" || !version.content.legal_metadata)
+    throw new Error("服务返回的版本不是完整法律规范版本");
+  if (
+    version.ref.knowledge_id !== version.content.knowledge_id ||
+    version.ref.content_sha256 !== version.content.legal_metadata.norm_text_sha256
+  ) {
+    throw new Error("法律版本引用与正文摘要不一致");
+  }
+  return version;
+}
+
 function summary(value: unknown, path: string): KnowledgeSummary {
   const v = obj(value, path);
   return {
@@ -468,6 +481,19 @@ export function getGovernedKnowledge(
     return version;
   });
 }
+export function getLegalKnowledgeForCase(
+  caseId: string,
+  knowledgeId: string,
+  versionId: string,
+  signal?: AbortSignal,
+) {
+  return requestJson(
+    `/api/cases/${encodeURIComponent(caseId)}/legal-knowledge/${encodeURIComponent(knowledgeId)}/versions/${encodeURIComponent(versionId)}`,
+    { method: "GET", signal },
+    parseLegalKnowledgeVersion,
+  );
+}
+
 export function getKnowledgeHistory(
   knowledgeId: string,
   signal?: AbortSignal,

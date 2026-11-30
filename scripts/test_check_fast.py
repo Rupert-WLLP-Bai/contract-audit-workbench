@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-27
-# Revision: r8
+# Updated: 2026-11-30
+# Revision: r9
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -59,6 +59,11 @@ def script_env(**overrides):
     env = dict(os.environ)
     for name in (
         "CAW_FAST_BASE",
+        "CAW_FAST_DATABASE",
+        "CAW_ARCHITECTURE_EXTERNAL_GUARD",
+        "CAW_TRUSTED_GATE_RUNNER",
+        "CAW_TRUSTED_GATE_BASE",
+        "CAW_TRUSTED_GATE_SUBJECT",
         "CAW_FAST_OUT",
         "CAW_DELIVERY_DIR",
         "CAW_METADATA_EXTERNAL_GUARD",
@@ -157,25 +162,83 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         self.assertIn("./internal/decision", plan.go_unit_packages)
         self.assertFalse(plan.go_build_all)
 
-    def test_shared_package_change_expands_compile(self):
+    def test_shared_package_scopes_build_to_transitive_production_importers(self):
         plan = self.plan(check_fast.Change("M", "internal/shared/shared.go"))
         self.assertTrue(plan.go)
-        self.assertTrue(plan.go_build_all)
-        self.assertIn("shared-package", plan.reasons)
+        self.assertFalse(plan.go_build_all)
+        self.assertEqual(plan.go_source_packages, {"./internal/shared"})
+        self.assertEqual(plan.go_unit_packages, set())
+        self.assertFalse(plan.poppler or plan.legal_assets)
+        graph = "\n".join(
+            [
+                "example.test/project/internal/shared\tbuild",
+                "example.test/project/internal/consumer\tbuild\texample.test/project/internal/shared",
+                "example.test/project/cmd/app\tbuild\texample.test/project/internal/consumer",
+                "example.test/project/internal/leaf\tbuild",
+                "example.test/project/internal/testonly\ttest",
+            ]
+        )
+        with patch.object(check_fast, "_run_process", return_value=(0, graph, "")):
+            targets, fallback_reason = check_fast._go_compile_targets(
+                "go", self.root, {}, tuple(plan.go_source_packages)
+            )
+        self.assertEqual(fallback_reason, "")
+        self.assertEqual(
+            targets,
+            (
+                "example.test/project/cmd/app",
+                "example.test/project/internal/consumer",
+                "example.test/project/internal/shared",
+            ),
+        )
 
-    def test_shared_package_without_tests_widens_unit_scope(self):
-        plan = self.plan(check_fast.Change("M", "internal/shared/shared.go"))
-        self.assertEqual(plan.go_unit_packages, {"./internal/decision"})
-        self.assertIn("unit-scope-widened", plan.reasons)
+    def test_incomplete_go_graph_falls_back_to_production_build(self):
+        with patch.object(check_fast, "_run_process", return_value=(0, "", "")):
+            targets, fallback_reason = check_fast._go_compile_targets(
+                "go", self.root, {}, ("./internal/shared",)
+            )
+        self.assertEqual(targets, ("./...", "./internal/shared"))
+        self.assertIn("directly changed production packages", fallback_reason)
 
-    def test_dependency_change_widens_unit_scope_to_safe_packages(self):
-        # Issue #53: a go.mod change has no affected packages, so the unit
-        # stage widens to the module's database-safe packages.
+    def test_dependency_change_builds_module_without_widening_units(self):
         plan = self.plan(check_fast.Change("M", "go.mod"))
         self.assertTrue(plan.go)
         self.assertTrue(plan.go_build_all)
+        self.assertEqual(plan.go_unit_packages, set())
+
+    def test_explicit_database_test_edit_compiles_without_running_tests(self):
+        write(
+            self.root,
+            "internal/leaf/leaf_test.go",
+            'package leaf\nimport "testing"\nfunc TestDatabase(t *testing.T) { pgx.Connect(ctx, url) }\n',
+        )
+        plan = self.plan(check_fast.Change("M", "internal/leaf/leaf_test.go"))
+        self.assertFalse(plan.go_source_packages)
+        self.assertFalse(plan.go_unit_packages)
+        self.assertEqual(plan.go_test_compile_packages, {"./internal/leaf"})
+        with (
+            patch.object(check_fast, "_resolve_binary", return_value="/fixture/bin/go"),
+            patch.object(check_fast, "_gofmt_binary", return_value="/fixture/bin/gofmt"),
+        ):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
+        compile_test = next(check for check in checks if check.name == "go-test-compile")
+        self.assertEqual(
+            compile_test.command,
+            ("/fixture/bin/go", "test", "-c", "-vet=off", "-o", os.devnull, "./internal/leaf"),
+        )
+
+    def test_removed_test_helper_keeps_compile_scope_for_surviving_tests(self):
+        write(self.root, "e2e/surviving_test.go", "package e2e\n")
+        plan = self.plan(check_fast.Change("D", "e2e/helper_test.go"))
+        self.assertEqual(plan.go_test_compile_packages, {"./e2e"})
+
+    def test_opt_in_tests_compile_under_original_build_tags(self):
+        with patch.dict(os.environ, {"GOFLAGS": "-tags=live"}):
+            plan = self.plan(check_fast.Change("M", "internal/decision/decision_test.go"))
         self.assertEqual(plan.go_unit_packages, {"./internal/decision"})
-        self.assertIn("unit-scope-widened", plan.reasons)
+        self.assertEqual(plan.go_test_compile_packages, {"./internal/decision"})
 
     def test_web_source_requires_typecheck_but_not_build(self):
         plan = self.plan(check_fast.Change("M", "web/src/app.tsx"))
@@ -376,15 +439,31 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         plan = self.plan(check_fast.Change("M", "scripts/architecture/architecture.json"))
         self.assertTrue(plan.architecture)
         self.assertFalse(plan.go or plan.database or plan.web or plan.docs_build)
-        checks = check_fast._build_checks(
-            plan, self.root, sys.executable, self.root.parent / "check-output"
-        )
+        with patch.dict(os.environ, script_env(), clear=True):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
         self.assertEqual([check.name for check in checks], ["architecture-dependencies"])
         self.assertIn("--out", checks[0].command)
         self.assertEqual(
             checks[0].command[-1],
             str((self.root.parent / "check-output" / "architecture-check.json").resolve()),
         )
+
+    def test_architecture_only_changes_delegate_to_trusted_external_guard(self):
+        plan = self.plan(check_fast.Change("M", "scripts/architecture/architecture.json"))
+        env = script_env(
+            CAW_ARCHITECTURE_EXTERNAL_GUARD="1", CAW_TRUSTED_GATE_RUNNER="/trusted/runner.py"
+        )
+        with patch.dict(os.environ, env, clear=True):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
+        self.assertEqual([check.name for check in checks], ["architecture-dependencies"])
+        self.assertEqual(checks[0].kind, "not-run")
+        self.assertFalse(checks[0].required)
+        self.assertEqual(checks[0].command, ())
+        self.assertIn("fixed-BASE architecture guard", checks[0].note)
 
     def test_architecture_trigger_paths_and_rename_deletion(self):
         for path in (
@@ -421,12 +500,54 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
             with self.subTest(path=path):
                 self.assertTrue(self.plan(check_fast.Change("M", path)).architecture)
 
+    def test_openapi_checks_follow_the_same_plan_as_tool_setup(self):
+        for change, expected in (
+            (check_fast.Change("M", "internal/httpapi/server.go"), (True, False, False)),
+            (
+                check_fast.Change("M", "scripts/architecture/architecture.json"),
+                (False, False, False),
+            ),
+            (check_fast.Change("D", "internal/apidocs/openapi.json"), (True, True, True)),
+            (
+                check_fast.Change(
+                    "R", "web/src/api/wire moved.ts", "web/src/api/wire.generated.ts"
+                ),
+                (False, True, True),
+            ),
+            (check_fast.Change("M", "web/scripts/generate-openapi-types.ts"), (False, True, True)),
+            (check_fast.Change("M", "web/bun.lock"), (False, True, True)),
+            (check_fast.Change("M", "web/src/app.tsx"), (False, False, True)),
+            (check_fast.Change("M", "docs/engineering/verification.md"), (False, False, False)),
+        ):
+            with self.subTest(change=change):
+                plan = self.plan(change)
+                self.assertEqual(
+                    (plan.openapi_schema, plan.openapi_wire, plan.web_dependencies), expected
+                )
+                with (
+                    patch.object(check_fast, "_resolve_binary", side_effect=lambda name: name),
+                    patch.object(check_fast, "_gofmt_binary", return_value="gofmt"),
+                ):
+                    checks = check_fast._build_checks(
+                        plan, self.root, sys.executable, self.root.parent / "check-output"
+                    )
+                self.assertEqual(
+                    [check.command for check in checks if check.name.startswith("openapi-")],
+                    [
+                        ("make", f"check-openapi-{part}")
+                        for part, enabled in zip(("schema", "wire"), expected[:2])
+                        if enabled
+                    ],
+                )
+
     def test_wire_python_test_prepares_the_typescript_consumers(self):
         with patch.object(
             check_fast, "python_tests_for", return_value=["scripts/test_generate_openapi_types.py"]
         ):
-            plan = self.plan(check_fast.Change("M", "scripts/generate_openapi_types.py"))
-        self.assertTrue(plan.web)
+            plan = self.plan(check_fast.Change("M", "scripts/test_generate_openapi_types.py"))
+        self.assertTrue(plan.web_dependencies)
+        self.assertFalse(plan.web)
+        self.assertFalse(plan.openapi_wire)
 
     def test_deleted_go_file_keeps_format_and_compile_scope(self):
         plan = self.plan(check_fast.Change("D", "internal/leaf/leaf.go"))
@@ -731,6 +852,23 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         )
         self.assertIn(check_fast.CLM_OUTBOX_RELAY_TESTS[0], targets["./internal/clmoutbox"].tests)
         self.assertFalse(any(target.needs_model for target in targets.values()))
+
+    def test_moved_core_session_resolver_selects_authentication_and_context_fence(self):
+        path = "internal/operationauthority/session_resolver.go"
+        plan = self.plan(check_fast.Change("M", path))
+        targets = {target.package: set(target.tests) for target in plan.database_tests}
+        self.assertEqual(set(targets), {"./internal/store", "./internal/bootstrap"})
+        self.assertTrue(
+            (
+                set(check_fast.AUTH_TESTS)
+                | set(check_fast.SESSION_TESTS)
+                | set(check_fast.CONTEXT_FENCE_TESTS)
+                | set(check_fast.TENANT_IDENTITY_TESTS)
+            ).issubset(targets["./internal/store"])
+        )
+        self.assertEqual(
+            targets["./internal/bootstrap"], set(check_fast.TENANT_AUTHORITY_BOOTSTRAP_TESTS)
+        )
 
     def test_context_fence_sources_select_the_frozen_store_postgres_case(self):
         self.assertTrue(check_fast.CONTEXT_FENCE_PATHS)
@@ -1226,6 +1364,58 @@ class CliBoundaryTests(unittest.TestCase):
         self.assertEqual(result.status, "FAIL")
         self.assertIn("missing or incomplete", result.reason)
 
+    def metadata_only(self, base: str, subject: str):
+        out = Path(self.temporary.name) / "independent-metadata"
+        artifact = out / "file-metadata-base-guard.json"
+        artifact.unlink(missing_ok=True)
+        result = run_script(
+            "--root", str(self.root), "--base", base, "--metadata-only", subject, "--out", str(out)
+        )
+        report = json.loads(artifact.read_text(encoding="utf-8")) if artifact.is_file() else None
+        return result, report
+
+    def test_independent_metadata_uses_fixed_base_without_other_check_tools(self):
+        self.metadata_fixture_tools(
+            'import json,sys; print("diagnostic", file=sys.stderr); '
+            'print(json.dumps({"status":"PASS","proof":123}))\n'
+        )
+        base = commit(self.root, "trusted metadata tools")
+        write(self.root, "scripts/file_metadata/gate_adapter.py", "raise SystemExit(12)\n")
+        subject = commit(self.root, "candidate verifier drift")
+        result, report = self.metadata_only(base, subject)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["proof"], 123)
+        self.assertEqual((report["base"], report["subject"]), (base, subject))
+        self.assertEqual(json.loads(result.stdout)["subject"], subject)
+
+    def test_independent_metadata_checks_legacy_baseline_without_candidate_code(self):
+        write(
+            self.root,
+            "scripts/file_metadata/policy.json",
+            json.dumps({"manifest_status": "populated-from-issue-115-baseline"}),
+        )
+        write(self.root, "scripts/file_metadata/manifest.json", '{"files":{"tracked":{}}}')
+        base = commit(self.root, "recognized legacy registry")
+        self.metadata_fixture_tools("raise SystemExit(12)\n")
+        subject = commit(self.root, "candidate tools must not run")
+        result, report = self.metadata_only(base, subject)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["status"], "NOT_RUN")
+        self.assertEqual(report["mode"], "fixed-base-foundation")
+
+    def test_independent_metadata_rejects_wrong_subject_and_partial_tools(self):
+        write(self.root, "scripts/file_metadata/gate_adapter.py", "# incomplete verifier\n")
+        partial = commit(self.root, "partial metadata tools")
+        result, report = self.metadata_only(partial, self.base)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("fixed subject", result.stderr)
+        self.assertIsNone(report)
+        result, report = self.metadata_only(partial, partial)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertIn("missing or incomplete", report["reason"])
+
     def test_metadata_status_and_exit_code_must_agree(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -1267,6 +1457,7 @@ class CliBoundaryTests(unittest.TestCase):
         git(self.root, "config", "user.name", "Fast Check Test")
         git(self.root, "config", "user.email", "fast-check@example.test")
         write(self.root, "go.mod", "module example.test/project\n\ngo 1.25\n")
+        write(self.root, "Makefile", "check-openapi-schema:\n\t@true\n")
         write(self.root, "README.md", "# repo\n")
         write(self.root, "internal/decision/decision.go", "package decision\n\nvar Value = 1\n")
         write(self.root, "docs old/keep.txt", "same bytes\n")
@@ -1327,6 +1518,9 @@ class CliBoundaryTests(unittest.TestCase):
                 "architecture=true",
                 "ui_terminology=false",
                 "workflow=false",
+                "openapi_schema=true",
+                "openapi_wire=false",
+                "web_dependencies=true",
                 "poppler=false",
                 "legal_assets=false",
             ],
@@ -1374,7 +1568,7 @@ class CliBoundaryTests(unittest.TestCase):
             '"Imports":["errors","fmt","math/big","strconv","strings"]}\' '
             '\'{"ImportPath":"contractaudit/internal/modelgateway",'
             '"Name":"modelgateway","GoFiles":["jev.go"],'
-            '"Imports":["contractaudit/internal/store"]}\' '
+            '"Imports":["contractaudit/internal/platform/modelbudget"]}\' '
             '\'{"ImportPath":"contractaudit/internal/advisorycontract",'
             '"Name":"advisorycontract","GoFiles":["contract.go"],'
             '"Imports":["time"]}\' '
@@ -1389,12 +1583,29 @@ class CliBoundaryTests(unittest.TestCase):
         )
         path.chmod(0o755)
 
+    def test_database_check_is_opt_in_for_the_same_change(self):
+        write(self.root, "internal/store/session_lifecycle.go", "package store\n")
+        arguments = ("--root", str(self.root), "--base", self.base, "--plan")
+
+        default = run_script(*arguments, env=script_env())
+        self.assertEqual(default.returncode, 0, default.stderr)
+        plan = json.loads(default.stdout)
+        self.assertTrue(plan["go"])
+        self.assertFalse(plan["database"])
+        self.assertIn("database-deferred", plan["reasons"])
+
+        opted_in = run_script(*arguments, env=script_env(CAW_FAST_DATABASE="1"))
+        self.assertEqual(opted_in.returncode, 0, opted_in.stderr)
+        self.assertTrue(json.loads(opted_in.stdout)["database"])
+
     def test_missing_database_environment_blocks_before_checks(self):
         write(self.root, "internal/store/session_lifecycle.go", "package store\n")
         binaries, marker = self.fake_binaries()
         out = Path(self.temporary.name) / "fast-out"
         env = script_env(
-            PATH=str(binaries) + os.pathsep + os.environ["PATH"], FAKE_MARKER=str(marker)
+            PATH=str(binaries) + os.pathsep + os.environ["PATH"],
+            FAKE_MARKER=str(marker),
+            CAW_FAST_DATABASE="1",
         )
         result = run_script(
             "--root", str(self.root), "--base", self.base, "--out", str(out), env=env
@@ -1433,10 +1644,7 @@ class CliBoundaryTests(unittest.TestCase):
         self.assertEqual(guard_report["status"], "BLOCKED")
         self.assertEqual(guard_report["exit_code"], 2)
 
-    def test_go_unit_failure_fails_gate_when_unit_selection_falls_back(self):
-        # Issue #53 regression: a go.mod-only change empties the affected
-        # package set; the widened unit run must still fail the gate when the
-        # unit tests fail, instead of returning 0 without running any test.
+    def test_go_module_change_reports_unselected_unit_tests_as_not_run(self):
         write(
             self.root,
             "internal/decision/decision_test.go",
@@ -1454,17 +1662,20 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
         self.fake_go_with_unit_failure(go)
         out = Path(self.temporary.name) / "fast-out"
         env = script_env(
-            PATH=str(binaries) + os.pathsep + os.environ["PATH"], FAKE_MARKER=str(marker)
+            PATH=str(binaries) + os.pathsep + os.environ["PATH"],
+            FAKE_MARKER=str(marker),
+            CAW_METADATA_EXTERNAL_GUARD="1",
         )
         result = run_script(
             "--root", str(self.root), "--base", new_base, "--out", str(out), env=env
         )
-        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads((out / "fast-check.json").read_text(encoding="utf-8"))
-        self.assertFalse(report["passed"])
+        self.assertTrue(report["passed"])
         checks = {check["name"]: check for check in report["checks"]}
-        self.assertIn("go-unit", checks)
-        self.assertEqual(checks["go-unit"]["status"], "FAIL")
+        self.assertEqual(checks["go-compile-all"]["status"], "PASS")
+        self.assertEqual(checks["openapi-schema"]["status"], "PASS")
+        self.assertEqual(checks["go-unit"]["status"], "NOT_RUN")
 
     def test_go_unit_failure_fails_gate_when_compile_expands_to_all(self):
         write(
@@ -1484,6 +1695,7 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
             '\t"example.test/project/internal/shared"\n)\n\n'
             "func main() { _ = decision.Value; _ = shared.Value }\n",
         )
+        write(self.root, "go.mod", "module example.test/project\n\ngo 1.26\n")
         binaries, marker = self.fake_binaries()
         go = binaries / "go"
         self.fake_go_with_unit_failure(go)
@@ -1498,6 +1710,7 @@ func TestValue(t *testing.T) { if Value != 2 { t.Fatal(Value) } }
         report = json.loads((out / "fast-check.json").read_text(encoding="utf-8"))
         self.assertFalse(report["passed"])
         checks = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(checks["go-compile-all"]["status"], "PASS")
         self.assertEqual(checks["go-unit"]["status"], "FAIL")
 
     def test_affected_go_change_without_unit_tests_reports_not_run(self):

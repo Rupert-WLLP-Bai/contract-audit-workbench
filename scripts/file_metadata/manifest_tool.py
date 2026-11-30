@@ -1,17 +1,17 @@
 # File metadata (manifest mirror):
-# Purpose: Read-only manifest inventory/validation prototype for FILE-01/02.
+# Purpose: Validates file metadata and prepares a Git patch for refreshing committed provenance and existing header mirrors.
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-02
-# Updated: 2026-11-15
-# Revision: r2
+# Updated: 2026-11-28
+# Revision: r3
 # Copyright: See LICENSE
 # End file metadata.
 
-"""Read-only FILE metadata manifest inventory and validation.
+"""Validate FILE metadata and refresh mirrors from fixed Git history.
 
-No command in this module writes to the target repository. Schema validation is
-closed over a declared keyword set and rejects unsupported keywords.
+Refresh previews a Git patch. Explicit application updates the manifest and
+existing mirrors for supported paths.
 """
 
 from __future__ import annotations
@@ -20,9 +20,12 @@ import argparse
 from datetime import date, datetime, timezone
 import fnmatch
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import sys
+import tempfile
 
 from git_inventory import (
     GitRepo,
@@ -34,7 +37,15 @@ from git_inventory import (
     new_path_revision,
     parse_raw_changes,
 )
-from metadata_core import FILE_KIND_STYLE, STYLES, metadata_body, MetadataError
+from metadata_core import (
+    FILE_KIND_STYLE,
+    STYLES,
+    MetadataError,
+    insert_header,
+    metadata_body,
+    parse_header,
+    render_fields,
+)
 
 SUPPORTED_SCHEMA_KEYWORDS = {
     "$schema",
@@ -988,6 +999,253 @@ def build_candidate_manifest(
     return candidate
 
 
+def _refresh_record(repo, subject, path, change, previous, record, policy):
+    rule = policy.classify(path)
+    validate_record(path, record, policy)
+    kind, style, _ = _native(rule, path)
+    if "160000" in (change.old_mode, change.new_mode):
+        raise ManifestError(f"{path}: gitlink changes require manual metadata review")
+    after_bytes = repo.blob(change.new_oid)
+    after = TreeEntry(path, change.new_path, change.new_mode, "blob", change.new_oid, after_bytes)
+    if previous is None:
+        provenance = repo.path_provenance(
+            path, subject=subject, style=style, handling=rule["handling"], file_kind=kind
+        )
+        revision = new_path_revision()
+        if record["created"] != provenance.created.__dict__ or record["revision"] != revision:
+            raise ManifestError(f"{path}: added path needs a reviewed introduction and r1")
+        updated = provenance.updated.__dict__
+    else:
+        before = TreeEntry(
+            path,
+            change.old_path,
+            change.old_mode,
+            "blob",
+            change.old_oid,
+            repo.blob(change.old_oid),
+        )
+        revision = revision_for_window(
+            previous["revision"],
+            before,
+            after,
+            style=style or STYLES["slash"],
+            handling=rule["handling"],
+            file_kind=kind or "go",
+        )
+        if _same_normalized_body(before, after, rule, path):
+            updated = previous["updated"]
+        else:
+            provenance = repo.path_provenance(
+                path, subject=subject, style=style, handling=rule["handling"], file_kind=kind
+            )
+            updated = provenance.updated.__dict__
+
+    if style is None:
+        record.update(updated=updated, revision=revision)
+        return after, after_bytes
+    header = parse_header(after_bytes, style)
+    expected = render_fields(record)
+    if header is None or any(
+        header.fields[key] != value
+        for key, value in expected.items()
+        if key not in {"Updated", "Revision"}
+    ):
+        raise ManifestError(f"{path}: mirror identity differs from the reviewed record")
+    record.update(updated=updated, revision=revision)
+    body = metadata_body(after_bytes, style, rule["handling"], file_kind=kind, mode=after.mode)
+    return after, insert_header(
+        body, record, style=style, handling=rule["handling"], file_kind=kind, mode=after.mode
+    )
+
+
+def _refresh_patch(replacements: dict[str, tuple[TreeEntry, bytes]]) -> bytes:
+    if not replacements:
+        return b""
+    # Use Git for path quoting and binary/line-ending handling. The temporary
+    # index never stages files in the caller's worktree.
+    with tempfile.TemporaryDirectory(prefix="caw-metadata-refresh-") as directory:
+        temp = GitRepo(directory)
+        config = (
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "core.attributesFile=" + os.devnull,
+            "-c",
+            "core.hooksPath=" + os.devnull,
+        )
+        temp.run(*config, "init", "-q", "--template=")
+        for name, (entry, _) in replacements.items():
+            if "\\" in name or any(part in {"", ".", "..", ".git"} for part in name.split("/")):
+                raise ManifestError(f"unsafe refresh path: {name!r}")
+            target = temp.repo / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(entry.content)
+            target.chmod(0o755 if entry.mode == "100755" else 0o644)
+        temp.run(*config, "add", "-f", "--", *replacements)
+        for name, (_, content) in replacements.items():
+            (temp.repo / name).write_bytes(content)
+        return temp.run(
+            *config,
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--binary",
+            "--unified=3",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--",
+            *replacements,
+        )
+
+
+def refresh_metadata(repo: Path, base: str, subject: str, *, apply: bool = False) -> bytes:
+    """Refresh changed existing paths and removals; preserve reviewed new identities."""
+    if any(
+        os.environ.get(name)
+        for name in (
+            "GIT_DIR",
+            "GIT_COMMON_DIR",
+            "GIT_INDEX_FILE",
+            "GIT_WORK_TREE",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        )
+    ):
+        raise ManifestError("refresh requires a Git worktree without index or object overrides")
+    git = GitRepo(repo)
+    base_sha, _ = git.commit_identity(base)
+    subject_sha, _ = git.commit_identity(subject)
+    if (
+        base_sha.encode("ascii")
+        not in git.run("rev-list", "--first-parent", subject_sha).splitlines()
+    ):
+        raise ManifestError("refresh requires the base on the subject's first-parent history")
+
+    def verify_checkout():
+        head, _ = git.commit_identity("HEAD")
+        if head != subject_sha or git.run(
+            "status", "--porcelain=v1", "-z", "--untracked-files=normal"
+        ):
+            raise ManifestError(
+                "refresh application requires a clean checkout at the fixed subject"
+            )
+
+    if apply:
+        verify_checkout()
+    previous, _, base_manifest = load_anchored_previous(repo, base_sha)
+    candidate, oid, original = load_anchored_previous(repo, subject_sha)
+
+    def fixed_config(path):
+        established = git.run("show", f"{base_sha}:{path}")
+        if git.run("show", f"{subject_sha}:{path}") != established:
+            raise ManifestError(f"{path}: metadata configuration changes require manual review")
+        return json.loads(established, object_pairs_hook=_pairs)
+
+    policy = Policy(fixed_config("scripts/file_metadata/policy.json"))
+    schema = fixed_config("scripts/file_metadata/schema.json")
+    validate_schema(candidate, schema)
+    files = candidate["files"]
+    for key in ("baseline_head", "baseline_timestamp", "tracked_file_count"):
+        if candidate["inventory"][key] != previous["inventory"][key]:
+            raise ManifestError("refresh requires the original manifest inventory baseline")
+
+    changes = git.diff(base_sha, subject_sha)
+    identities = [
+        b":(literal)" + change.new_path
+        for change in changes
+        if change.status in {"M", "T"} and change.new_path != MANIFEST_PATH.encode()
+    ]
+    if identities:
+        interrupted = git.run(
+            "log",
+            "--first-parent",
+            "--full-history",
+            "--diff-merges=first-parent",
+            "--format=",
+            "--name-only",
+            "-z",
+            "--diff-filter=AD",
+            "--no-renames",
+            f"{base_sha}..{subject_sha}",
+            "--",
+            *identities,
+        ).split(b"\x00")
+        if paths := sorted({value.decode("utf-8", "strict") for value in interrupted if value}):
+            raise ManifestError(f"interrupted file identity needs a reviewed record: {paths[:8]}")
+
+    replacements: dict[str, tuple[TreeEntry, bytes]] = {}
+    for change in changes:
+        raw_path = change.new_path or change.old_path
+        name = raw_path.decode("utf-8", "strict")
+        if name == MANIFEST_PATH:
+            continue
+        if change.status == "D":
+            files.pop(name, None)
+            continue
+        if name not in files:
+            raise ManifestError(f"{name}: new tracked path needs a reviewed manifest record")
+        if change.status.startswith("R"):
+            validate_record(name, files[name], policy)
+            old_name = change.old_path.decode("utf-8", "strict")
+            if old_name in files:
+                raise ManifestError(f"{name}: migrate the reviewed rename record first")
+            continue
+        if change.status not in {"A", "M", "T"} or (
+            change.status != "A" and name not in previous["files"]
+        ):
+            raise ManifestError(f"{name}: unsupported provenance change {change.status}")
+        entry, rendered = _refresh_record(
+            git, subject_sha, name, change, previous["files"].get(name), files[name], policy
+        )
+        if rendered != entry.content:
+            replacements[name] = entry, rendered
+
+    def tracked_paths(ref):
+        raw = git.run("ls-tree", "-r", "--name-only", "-z", ref)
+        return set(raw.decode("utf-8", "strict").removesuffix("\x00").split("\x00"))
+
+    missing, stale = compare_manifest_coverage(tracked_paths(subject_sha), files)
+    if missing or stale:
+        raise ManifestError(f"manifest scope mismatch: missing={missing[:8]}, stale={stale[:8]}")
+    inventory_sha = previous["inventory"]["baseline_head"]
+    candidate["inventory"]["explicit_additions"] = sorted(set(files) - tracked_paths(inventory_sha))
+
+    def encode():
+        return (json.dumps(candidate, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    manifest_record = files[MANIFEST_PATH]
+    validate_record(MANIFEST_PATH, manifest_record, policy)
+    prior_revision = previous["files"][MANIFEST_PATH]["revision"]
+    manifest_record["revision"] = prior_revision
+    raw_manifest_path = MANIFEST_PATH.encode()
+    base_mode, _, _ = git._tree_entry_for_path(base_sha, raw_manifest_path)
+    mode, _, _ = git._tree_entry_for_path(subject_sha, raw_manifest_path)
+    if encode() != base_manifest or mode != base_mode:
+        manifest_record["revision"] = f"r{int(prior_revision[1:]) + 1}"
+    validate_schema(candidate, schema)
+    content = encode()
+    if content != original:
+        entry = TreeEntry(MANIFEST_PATH, raw_manifest_path, mode, "blob", oid, original)
+        replacements[MANIFEST_PATH] = entry, content
+    patch = _refresh_patch(replacements)
+    if apply and patch:
+        verify_checkout()
+        for name, (entry, _) in replacements.items():
+            target = git.repo / name
+            mode = target.lstat().st_mode
+            if (
+                not stat.S_ISREG(mode)
+                or target.resolve() != target
+                or bool(mode & 0o111) != (entry.mode == "100755")
+                or target.read_bytes() != entry.content
+            ):
+                raise ManifestError(f"{name}: worktree bytes or mode differ from fixed subject")
+        git.run("apply", "--check", "--whitespace=nowarn", "-", input=patch)
+        git.run("apply", "--whitespace=nowarn", "-", input=patch)
+    return patch
+
+
 def report(
     repo,
     manifest,
@@ -1015,9 +1273,7 @@ def report(
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
-        description="Read-only FILE metadata manifest plan/report prototype"
-    )
+    ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     for name in ("plan", "report"):
         sp = sub.add_parser(name)
@@ -1037,8 +1293,22 @@ def main(argv=None):
             help="required with --verify-history; fixed baseline snapshot",
         )
         sp.add_argument("--verify-history", action="store_true")
+    refresh = sub.add_parser("refresh")
+    refresh.add_argument("--repo", required=True, type=Path)
+    refresh.add_argument("--base", required=True, help="actual target branch or SHA")
+    refresh.add_argument("--subject", required=True, help="committed candidate ref")
+    refresh.add_argument("--apply", action="store_true", help="apply metadata to a clean worktree")
     args = ap.parse_args(argv)
     try:
+        if args.command == "refresh":
+            patch = refresh_metadata(args.repo, args.base, args.subject, apply=args.apply)
+            if args.apply:
+                print(
+                    "Updated metadata mirrors and manifest." if patch else "Metadata is up to date."
+                )
+            else:
+                sys.stdout.buffer.write(patch)
+            return 0
         report(
             args.repo,
             load_json(args.manifest),

@@ -1,10 +1,10 @@
 // File metadata (manifest mirror):
-// Purpose: LLMEndpointSettings is the single platform-level model endpoint configured by the admin surface. The provider credential stays sealed in SecretCiphertext and is never part of the… Related `store` operations include HasAPIKey, Active, LLMEndpoint, SaveLLMEndpoint.
+// Purpose: Reads and updates the platform endpoint row, sealed credentials, and model selection in PostgreSQL.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-30
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,34 +19,11 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/llmendpoint"
 	"github.com/jackc/pgx/v5"
 )
 
-// LLMEndpointSettings is the single platform-level model endpoint configured
-// by the admin surface. The provider credential stays sealed in
-// SecretCiphertext and is never part of the HTTP view.
-type LLMEndpointSettings struct {
-	Name             string
-	Protocol         string
-	BaseURL          string
-	Models           []string
-	ReviewModel      string
-	OCRModel         string
-	SecretCiphertext []byte
-	Revision         int64
-	UpdatedAt        string
-	UpdatedBy        string
-}
-
-// HasAPIKey reports whether a sealed credential is stored.
-func (s LLMEndpointSettings) HasAPIKey() bool { return len(s.SecretCiphertext) > 0 }
-
-// Active reports whether this row carries every identity the runtime needs.
-func (s LLMEndpointSettings) Active() bool {
-	return s.Protocol == "openai-compatible" && strings.TrimSpace(s.BaseURL) != "" &&
-		strings.TrimSpace(s.ReviewModel) != "" && strings.TrimSpace(s.OCRModel) != "" &&
-		containsModelID(s.Models, s.ReviewModel) && containsModelID(s.Models, s.OCRModel)
-}
+type LLMEndpointSettings = llmendpoint.Settings
 
 // LLMEndpointInput is one atomic replacement of the endpoint identity. The
 // ciphertext is produced by the caller; the store never sees a plaintext key.
@@ -220,7 +197,7 @@ func (s *Store) SaveLLMModelSelection(ctx context.Context, user accounts.User, r
 	if expectedRevision != nil && *expectedRevision != out.Revision {
 		return LLMEndpointSettings{}, fault.Conflict("模型端点已被其他管理员更新，请刷新后重试")
 	}
-	if !containsModelID(out.Models, reviewModel) || !containsModelID(out.Models, ocrModel) {
+	if !slices.Contains(out.Models, reviewModel) || !slices.Contains(out.Models, ocrModel) {
 		return LLMEndpointSettings{}, fault.Invalid("所选模型不在端点模型列表中，请重新探测")
 	}
 	out.ReviewModel = reviewModel
@@ -236,8 +213,4 @@ func (s *Store) SaveLLMModelSelection(ctx context.Context, user accounts.User, r
 		return LLMEndpointSettings{}, err
 	}
 	return out, nil
-}
-
-func containsModelID(models []string, want string) bool {
-	return slices.Contains(models, want)
 }

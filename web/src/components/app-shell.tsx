@@ -3,14 +3,15 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r10
+// Updated: 2026-11-28
+// Revision: r11
 // Copyright: See LICENSE
 // End file metadata.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, type NavigateFunction } from "react-router";
-import { useCaseDetail, useLogout, useSession } from "../api/queries";
+import { useCaseDetail, useSession } from "../api/queries";
+import { useLogout } from "../features/session/session-mutations";
 import { presentedPersonName } from "../domain/organization";
 import { actorReadContextKey } from "../domain/actor-read-context";
 import { readCaseListReturn } from "./section-navigation";

@@ -3,16 +3,14 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
 package httpapi
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -92,37 +90,6 @@ func sessionOperationTicketHandler(st *store.Store) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"ticket": ticket})
 	}
-}
-
-func (r *coreSessionResolver) IssueOperationTicket(ctx context.Context, token string, scope model.DelegatedScope) (string, error) {
-	body, err := json.Marshal(scope)
-	if err != nil {
-		return "", err
-	}
-	endpoint := r.endpoint[:len(r.endpoint)-len("/internal/v1/session-authority")] + "/internal/v1/session-operation-ticket"
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Content-Type", "application/json")
-	response, err := r.client.Do(request)
-	if err != nil {
-		return "", errors.New("operation ticket unavailable")
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 {
-		return "", errors.New("operation ticket refused")
-	}
-	var result struct {
-		Ticket string `json:"ticket"`
-	}
-	d := json.NewDecoder(io.LimitReader(response.Body, 16384))
-	d.DisallowUnknownFields()
-	if d.Decode(&result) != nil || d.Decode(new(any)) != io.EOF {
-		return "", errors.New("invalid operation ticket")
-	}
-	return result.Ticket, nil
 }
 
 func documentOperationTicketHandler(st *store.Store, credential string) http.HandlerFunc {

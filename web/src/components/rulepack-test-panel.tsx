@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,7 +12,7 @@ import { Card } from "antd";
 import { Button, Input, Select } from "antd";
 import { useState, useEffect, useRef, type FormEvent, type RefObject } from "react";
 import { errorMessage, isConflict } from "../api/http";
-import { useTestRulePack } from "../api/queries";
+import { useTestRulePack } from "../api/rulepack-queries";
 import type {
   RulePackManifest,
   RulePackRelation,

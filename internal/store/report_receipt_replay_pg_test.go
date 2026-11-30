@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-12
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -130,7 +130,7 @@ func TestReportReceiptReplayAfterNewSessionPostgres(t *testing.T) {
 		(SELECT count(*) FROM business_audit_events WHERE run_id IN (SELECT id FROM review_runs WHERE case_id=$1)), command_origin_org,response_json::text
 		FROM core_write_receipts WHERE case_id=$1 AND route=$2 AND idempotency_key=$3`, fixture.caseID,
 		"POST /api/cases/"+fixture.caseID+"/reports", key).Scan(&stamp, &version, &reports, &receipts, &auditFacts, &originOrg, &responseAfter)
-	if err != nil || stamp != sessionTokenDigest(tokenA) || version != 1 || reports != 1 || receipts != 1 || auditFacts != originalAuditFacts || originOrg != actorA.OrgID || responseAfter != originalResponse {
+	if err != nil || stamp != accounts.SessionTokenDigest(tokenA) || version != 1 || reports != 1 || receipts != 1 || auditFacts != originalAuditFacts || originOrg != actorA.OrgID || responseAfter != originalResponse {
 		t.Fatalf("replay changed original stamp/response/origin or duplicated business facts: stamp=%q version=%d reports=%d receipts=%d audit_facts=%d origin_org=%q err=%v", stamp, version, reports, receipts, auditFacts, originOrg, err)
 	}
 	legacyKey := "legacy-report-origin"

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/administration"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 func TestEmbeddedOCRTicketExactSelectionPG(t *testing.T) {
@@ -203,7 +205,7 @@ func TestEmbeddedOCRBudgetPG(t *testing.T) {
 		if result.err == nil {
 			acceptedCount++
 			lease = result.lease
-		} else if errors.Is(result.err, ErrModelBudgetExceeded) {
+		} else if errors.Is(result.err, modelbudget.ErrExceeded) {
 			denied++
 		} else {
 			t.Fatalf("reserve OCR budget: %v", result.err)
@@ -269,7 +271,7 @@ func TestEmbeddedOCRBudgetPG(t *testing.T) {
 	if err = s.pool.QueryRow(ctx, `SELECT money_period_day::text,money_cost_state,money_reserved_minor::text FROM model_usage WHERE lease_id='old-lease'`).Scan(&oldDay, &oldState, &oldReserve); err != nil || oldDay != "2020-12-31" || oldState != "unknown_hold" || oldReserve != "25" {
 		t.Fatalf("cross-period hold drifted: %s %s %s %v", oldDay, oldState, oldReserve, err)
 	}
-	adjustment := TenantMoneyAdjustmentInput{LeaseID: "old-lease", Kind: "reconciliation", AmountMinor: "17", IdempotencyKey: "billing-1", Reason: "trusted billing invoice"}
+	adjustment := administration.TenantMoneyAdjustmentInput{LeaseID: "old-lease", Kind: "reconciliation", AmountMinor: "17", IdempotencyKey: "billing-1", Reason: "trusted billing invoice"}
 	first, err := s.AppendTenantMoneyAdjustment(context.Background(), profile, adjustment)
 	if err != nil {
 		t.Fatal(err)

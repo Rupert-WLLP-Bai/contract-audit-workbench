@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,7 +15,6 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { errorMessage, isForbidden } from "../api/http";
 import {
   getCompanyPolicySourceStatus,
-  getLegalKnowledgeForCase,
   getLegalSourceCaptureForCase,
   importLegalSource,
   searchAdminLegalKnowledge,
@@ -25,7 +24,7 @@ import {
   type LegalSourceCapture,
 } from "../api/legal-knowledge";
 import { useCases, useSession } from "../api/queries";
-import type { KnowledgeVersion } from "../api/governed-knowledge";
+import { getLegalKnowledgeForCase, type KnowledgeVersion } from "../api/governed-knowledge";
 import {
   clearPendingMutationKey,
   idempotencyActorScope,
@@ -33,7 +32,7 @@ import {
 } from "../api/idempotency";
 import { CaseLegalApplicabilityPanel } from "../components/case-legal-applicability-panel";
 import { PageStatus } from "../components/page-status";
-import { ListPage } from "../components/page-patterns";
+import { ListPage, PageHeading } from "../components/page-patterns";
 import { beijingInputToUtc, toBeijingInputValue } from "../components/beijing-datetime";
 import { formatDateTime } from "../domain/review";
 import "./legal-knowledge-page.css";
@@ -524,12 +523,10 @@ export function LegalKnowledgePage() {
       );
     return (
       <section className="page page-legal-knowledge">
-        <header className="page-head">
-          <div>
-            <h1>案件适用依据</h1>
-            <p>先选择案件，再按条文名称、条号或正文检索。</p>
-          </div>
-        </header>
+        <PageHeading
+          title="案件适用依据"
+          description="先选择案件，再按条文名称、条号或正文检索。"
+        />
         <ul className="document-list">
           {(cases.data ?? []).map((item) => (
             <li key={item.id}>
@@ -549,19 +546,22 @@ export function LegalKnowledgePage() {
       <nav className="page-back" aria-label="案件导航">
         <Link to={`/cases/${encodeURIComponent(caseId)}`}>返回案件</Link>
       </nav>
-      <header className="page-head legal-reader-head">
-        <div>
-          <h1>案件适用依据</h1>
-          <p>采购与履约依据核对</p>
-        </div>
-        {showSourceAction ? (
-          <div className="legal-reader-actions">
-            <Button type="primary" htmlType="button" onClick={openSourceDetails}>
+      <PageHeading
+        title="案件适用依据"
+        description="采购与履约依据核对"
+        actions={
+          showSourceAction ? (
+            <Button
+              className="legal-reader-source-action"
+              type="primary"
+              htmlType="button"
+              onClick={openSourceDetails}
+            >
               查看来源详情
             </Button>
-          </div>
-        ) : null}
-      </header>
+          ) : undefined
+        }
+      />
       <Alert
         className="legal-reader-notice"
         type="info"

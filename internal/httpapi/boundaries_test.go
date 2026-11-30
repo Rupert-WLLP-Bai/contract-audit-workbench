@@ -3,14 +3,15 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-31
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
 package httpapi
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
 )
 
@@ -58,6 +60,60 @@ func TestJSONRequiresExactlyOneBoundedObject(t *testing.T) {
 				t.Fatalf("error = %v; expected HTTP %d", err, tc.status)
 			}
 		})
+	}
+}
+
+func TestIdempotentClientRoutesValidateBodyBeforeHeader(t *testing.T) {
+	mux := http.NewServeMux()
+	h := &handler{}
+	registerContractDraftRoutes(mux, h)
+	registerClauseProposalRoutes(mux, h)
+	for _, path := range []string{"/api/contracts", "/api/cases/example/clause-proposals"} {
+		t.Run(path, func(t *testing.T) {
+			for _, tc := range []struct {
+				name, body, message string
+				keys                []string
+			}{
+				{"non-object before duplicate key", `[]`, "请求正文必须是一个 JSON 对象", []string{"first", "second"}},
+				{"unknown field before missing key", `{"unexpected":true}`, "请求格式不正确", nil},
+				{"missing key", `{}`, "写命令必须携带 Idempotency-Key 请求头", nil},
+				{"empty key", `{}`, "写命令必须携带 Idempotency-Key 请求头", []string{""}},
+				{"duplicate key", `{}`, "Idempotency-Key必须是唯一的请求头", []string{"first", "second"}},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(tc.body))
+					r = r.WithContext(context.WithValue(r.Context(), authenticatedRequestKey{}, authenticatedRequest{audience: "client"}))
+					for _, key := range tc.keys {
+						r.Header.Add("Idempotency-Key", key)
+					}
+					w := httptest.NewRecorder()
+					mux.ServeHTTP(w, r)
+					if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), tc.message) {
+						t.Fatalf("status=%d body=%s, want 422 with %q", w.Code, w.Body, tc.message)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestIdempotentClientCommandPassesRawKey(t *testing.T) {
+	type commandInput struct {
+		Name string `json:"name"`
+	}
+	const rawKey = " example key "
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"name":"example"}`))
+	r.Header.Set("Idempotency-Key", rawKey)
+	r = r.WithContext(context.WithValue(r.Context(), authenticatedRequestKey{}, authenticatedRequest{audience: "client"}))
+	w := httptest.NewRecorder()
+	serveClientIdempotentJSONCommand(&handler{}, w, r, http.StatusCreated, func(_ accounts.User, _ *http.Request, input commandInput, key string) (any, error) {
+		if input.Name != "example" || key != rawKey {
+			t.Fatalf("input=%+v key=%q, want decoded input and %q", input, key, rawKey)
+		}
+		return input, nil
+	})
+	if w.Code != http.StatusCreated || strings.TrimSpace(w.Body.String()) != `{"name":"example"}` {
+		t.Fatalf("status=%d body=%s, want 201 and encoded response", w.Code, w.Body)
 	}
 }
 

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r21
+// Updated: 2026-11-28
+// Revision: r22
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -55,8 +55,8 @@ import {
   useReviewDiagnostics,
   useSession,
   useSubmitDecision,
-  useWorkbench,
 } from "../api/queries";
+import { useWorkbench } from "../api/workbench-queries";
 import { paths } from "../api/paths";
 import { evidenceRequestsKey, listEvidenceRequests } from "../api/evidence-workflow";
 import { caseOptionLabel } from "../domain/case-identity";
@@ -327,7 +327,6 @@ export function ReviewPage() {
   const [streamLive, setStreamLive] = useState(false);
   const [streamReconnectKey, setStreamReconnectKey] = useState(0);
   const review = useReview(caseId, runId, selectedAttemptId, streamLive);
-  const workbench = useWorkbench("week");
   const createRelation = useCreateCaseRelation(caseId);
   const createReport = useCreateReport(caseId);
   const [submittedReportScope, setSubmittedReportScope] = useState<string | null>(null);
@@ -353,6 +352,8 @@ export function ReviewPage() {
   const actorScope =
     session.isSuccess && !session.isFetching ? actorReadContextKey(session.data) : "";
   const navigationActorScope = session.data ? actorReadContextKey(session.data) : "";
+  const workbenchActorScope = session.fetchStatus === "idle" ? actorScope : "";
+  const workbench = useWorkbench("week", workbenchActorScope, { revalidateOnEntry: true });
   const previousNavigationScope = useRef(navigationActorScope);
   const restoredReviewVisit = useRef("");
   const readingContent = useRef<HTMLDivElement>(null);
@@ -1261,7 +1262,10 @@ export function ReviewPage() {
     writeReviewDrawer(next, ...workTargetDrawer(target.kind));
     void navigate(`${caseHref(caseId, latest.id)}?${next}`, { state: savedReturn(target) });
   }
-  const snapshot = workbench.data;
+  const snapshot =
+    workbenchActorScope && workbench.isSuccess && workbench.fetchStatus === "idle"
+      ? workbench.data
+      : undefined;
   const contextCase = snapshot?.cases.find((item) => item.id === caseId);
   const profile =
     contextCase?.profile ?? snapshot?.profiles.find((item) => item.case_id === caseId) ?? null;

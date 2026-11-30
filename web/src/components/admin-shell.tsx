@@ -3,14 +3,15 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
 import { useLocation, useNavigate, NavLink, Outlet } from "react-router";
 import { useState } from "react";
-import { useLogout, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useLogout } from "../features/session/session-mutations";
 import { actorRoleLabel } from "../domain/review";
 import { PageStatus } from "./page-status";
 import { CircuitMark } from "./circuit-mark";

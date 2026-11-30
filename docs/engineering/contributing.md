@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-11-01 -->
-<!-- Updated: 2026-11-20 -->
-<!-- Revision: r7 -->
+<!-- Updated: 2026-11-28 -->
+<!-- Revision: r8 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -16,7 +16,21 @@
 
 新业务入口使用相应领域模块。`internal/store` 现有接口渐进迁移；新增业务逻辑须先提交 ADR，写清数据归属、事务和授权边界及迁移路径。缺陷修复和迁移适配按原语义处理。结构重构使用 `refactor/` 分支，批次与流程例外遵循 `AGENTS.md`；机器检查按架构守卫的渐进范围执行。
 
-根 Agent 是唯一分支和提交操作人，负责刷新基线、切分支、整理提交并整合最终结果。共享主检出可并行处理，但每个写入者必须先收到明确且互不重叠的文件所有权；写入者不切分支、不提交。共享核心、schema、授权、公共接口、依赖锁、CI/workflow 与 AGENTS 由单一写入者串行维护。
+## Agent 并行
+
+协调者先核对开放 Issue、待办池和在途分支，固定共同基线。明确授权的独立迭代可以先在本地短分支实施。每个任务只填五项：
+
+| 项目 | 内容 |
+| --- | --- |
+| 目标 | 一个可观察、可验收的结果，以及关联 Issue 或授权来源 |
+| 基线 | 起点 SHA 与隔离 worktree 路径 |
+| 可写范围 | 明确目录或文件。公共入口、依赖锁、CI 和迁移由协调者指定唯一写入者 |
+| 依赖 | 需要先确定的接口或前置任务。其他任务可并行推进 |
+| 局部验收 | 对应模块的最快检查及保留的业务契约 |
+
+- Agent 开始前确认可写范围，遇到外部文件需要配合时通知协调者。独立的前端、Go 和 CI 工作可在同一批推进；跨层公共契约先由负责人定稿。
+- 先定位领域权威和已有实现。页面结构、状态和表单优先查 `web/src/components/`、Ant Design 与设计 token；浏览器远程状态交给 TanStack Query。HTTP 处理优先在 `internal/httpapi/command.go` 找现有请求处理入口，业务编排归对应领域。
+- 交接需附变更路径、实际验证和待决项。协调者核对交叉 diff，按可回退范围独立提交。多人复审使用同一 SHA。
 
 ## 检查与证据
 
@@ -31,7 +45,9 @@ Web 代码使用 ESLint 9、typescript-eslint、React Hooks 规则和 Prettier�
 ### 实现风格
 
 - Go 1.26 优先使用标准库惯用法（如 `slices`、`maps`、`strings.Cut`、`reflect.TypeFor` 和内置 `new`），让业务条件与错误链易读、易调试；保留 request、task 和 attempt 追踪信息，避免代码高尔夫。
+- 客户端 JSON 写接口需要在正文之后校验必填 `Idempotency-Key` 时，使用 `serveClientIdempotentJSONCommand`。回调接收原始键，由领域命令继续执行自己的幂等规则。
 - React 远程读取使用 TanStack Query；查询键包含完整有效 actor 上下文，查询函数传递取消信号。授权错误（尤其 403）后不继续展示缓存数据。
+- Web 登录、退出和上下文切换由 `web/src/features/session/session-mutations.ts` 负责。跨标签信号由 `web/src/api/context-sync.ts` 传递，应用入口接收信号后执行本页的身份、草稿和缓存清理。
 - 只为可复用的领域行为建立接口或 Hook；避免单用途万能层和压缩业务判断的嵌套表达式。
 
 本地安装及完整静态检查：
@@ -71,7 +87,7 @@ PR 快速门禁只把本次变更且仍存在的源文件交给对应 lint/forma
 
 ### 日常操作
 
-1. 开工先看本轮剩余工作，只做本轮 Issue：
+1. 开工先看本轮剩余工作和负责人明确授权的范围：
 
    ```bash
    gh api repos/Rupert-WLLP-Bai/contract-audit-workbench/milestones --jq '.[] | select(.state=="open") | .title'

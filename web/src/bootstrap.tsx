@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r8
+// Updated: 2026-11-28
+// Revision: r9
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,6 +18,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { invalidateSessionIdentity, queryRetryDelay, shouldRetryQuery } from "./api/http";
 import { clearIdentityQueries } from "./api/queries";
 import { installContextInvalidation } from "./api/context-sync";
+import { clearAllDecisionDrafts } from "./hooks/decision-drafts";
 import { clearAllEvidenceDrafts } from "./features/review/evidence-request-drafts";
 import { ApplicationError } from "./components/application-error";
 
@@ -152,12 +153,14 @@ const queryClient = new QueryClient({
   },
 });
 
-installContextInvalidation(() => {
+const stopContextInvalidation = installContextInvalidation(() => {
+  clearAllDecisionDrafts();
   invalidateSessionIdentity();
   clearAllEvidenceDrafts();
   clearIdentityQueries(queryClient);
   void queryClient.resetQueries({ queryKey: ["session"] });
 });
+if (stopContextInvalidation) import.meta.hot?.dispose(stopContextInvalidation);
 
 function rootElement(): HTMLElement {
   const root = document.getElementById("root");

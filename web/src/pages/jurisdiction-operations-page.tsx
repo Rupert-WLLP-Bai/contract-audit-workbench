@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-19
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -327,7 +327,7 @@ export function JurisdictionOperationsPage() {
               className="jurisdiction-alert"
               type="warning"
               showIcon
-              message="统计投影不是当前状态"
+              title="统计投影不是当前状态"
               description="页面按 PostgreSQL 持久快照提供汇总；重算期间可能落后，请结合构建时间和 dirty 标记判断。"
             />
           ) : null}

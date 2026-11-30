@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-31
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,25 +19,28 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 type gatewayFakeStore struct {
 	user             accounts.User
 	sessionAudience  string
-	workspace        store.Workspace
+	workspace        toolcontract.FrozenWorkspace
 	workspaceErr     error
 	userCalls        int
 	workspaceCalls   int
 	reserveCalls     int
 	finishCalls      int
-	reserveRequest   store.ToolCallRequest
+	reserveRequest   toolcontract.CallRequest
 	finishStatus     string
 	finishOutputSize int64
 	cancelRequest    context.CancelFunc
@@ -54,15 +57,15 @@ func (f *gatewayFakeStore) AuthenticateSession(_ context.Context, token string) 
 	return f.user, f.sessionAudience, nil
 }
 
-func (f *gatewayFakeStore) WorkspaceAttempt(_ accounts.User, _, _, _ string) (store.Workspace, error) {
+func (f *gatewayFakeStore) ReadToolEvidence(_ accounts.User, _, _, _ string) (toolcontract.FrozenWorkspace, error) {
 	f.workspaceCalls++
 	if f.workspaceErr != nil {
-		return store.Workspace{}, f.workspaceErr
+		return toolcontract.FrozenWorkspace{}, f.workspaceErr
 	}
 	return f.workspace, nil
 }
 
-func (f *gatewayFakeStore) ReserveToolCall(_ context.Context, _ accounts.User, in store.ToolCallRequest) (string, error) {
+func (f *gatewayFakeStore) ReserveToolCall(_ context.Context, _ accounts.User, in toolcontract.CallRequest) (string, error) {
 	f.reserveCalls++
 	f.reserveRequest = in
 	if f.cancelRequest != nil {
@@ -87,7 +90,7 @@ func TestMCPProfileRejectsMirroredMethodAndToolMismatchBeforeAuthentication(t *t
 		headTool   string
 	}{
 		{name: "method", method: "tools/list", headMethod: "tools/call"},
-		{name: "tool", method: "tools/call", headMethod: "tools/call", tool: ToolName, headTool: "other_tool"},
+		{name: "tool", method: "tools/call", headMethod: "tools/call", tool: toolwire.FrozenEvidenceToolName, headTool: "other_tool"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := testBackend(t)
@@ -279,7 +282,7 @@ func TestMCPProfileRejectsDuplicateTrailingAndUnsupportedArguments(t *testing.T)
 
 	t.Run("unknown argument", func(t *testing.T) {
 		backend := testBackend(t)
-		request := mcpRequest("tools/call", ToolName, map[string]any{
+		request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 			"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 			"capability_id": "dedicated_line.minimum_bandwidth", "deadline": time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
 			"tenant_id": "attacker-tenant",
@@ -327,7 +330,7 @@ func TestFrozenEvidenceRejectsOutOfBoundsSelectionIDsBeforeWorkspaceRead(t *test
 				"deadline":      time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
 			}
 			args[test.field] = test.value
-			request := mcpRequest("tools/call", ToolName, args, time.Now().Add(30*time.Second))
+			request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, args, time.Now().Add(30*time.Second))
 			recorder := httptest.NewRecorder()
 			NewHandler(backend, Options{}).ServeHTTP(recorder, request)
 
@@ -350,11 +353,11 @@ func TestFrozenEvidenceAcceptsMaximumLengthSelectionIDs(t *testing.T) {
 	runID := strings.Repeat("r", 119) + "zZ9-_.:0A"
 	attemptID := strings.Repeat("a", 119) + "zZ9-_.:0A"
 	backend.workspace.Case.ID = caseID
-	backend.workspace.Snapshot.RunID = runID
-	backend.workspace.Execution.Attempt.ID = attemptID
-	backend.workspace.Execution.Attempt.RunID = runID
+	backend.workspace.SnapshotRunID = runID
+	backend.workspace.Attempt.ID = attemptID
+	backend.workspace.Attempt.RunID = runID
 	backend.workspace.Documents[0].Document.CaseID = caseID
-	request := mcpRequest("tools/call", ToolName, map[string]any{
+	request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 		"case_id": caseID, "run_id": runID, "attempt_id": attemptID,
 		"capability_id": "dedicated_line.minimum_bandwidth",
 		"deadline":      time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
@@ -376,19 +379,19 @@ func TestFrozenEvidenceRejectsMismatchedWorkspaceBindingBeforeReservation(t *tes
 	}{
 		{name: "case identity", mutate: func(b *gatewayFakeStore) { b.workspace.Case.ID = "other-case" }},
 		{name: "tenant identity", mutate: func(b *gatewayFakeStore) { b.workspace.Case.TenantID = "other-tenant" }},
-		{name: "snapshot run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Snapshot.RunID = "other-run" }},
-		{name: "missing execution", mutate: func(b *gatewayFakeStore) { b.workspace.Execution = nil }},
-		{name: "missing attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt = nil }},
-		{name: "attempt identity", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.ID = "other-attempt" }},
-		{name: "attempt run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.RunID = "other-run" }},
-		{name: "non-frozen attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.HistoryKind = "current" }},
-		{name: "missing frozen input hash", mutate: func(b *gatewayFakeStore) { b.workspace.Execution.Attempt.InputHash = nil }},
-		{name: "empty frozen input hash", mutate: func(b *gatewayFakeStore) { empty := ""; b.workspace.Execution.Attempt.InputHash = &empty }},
+		{name: "snapshot run identity", mutate: func(b *gatewayFakeStore) { b.workspace.SnapshotRunID = "other-run" }},
+
+		{name: "missing attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt = nil }},
+		{name: "attempt identity", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.ID = "other-attempt" }},
+		{name: "attempt run identity", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.RunID = "other-run" }},
+		{name: "non-frozen attempt", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.HistoryKind = "current" }},
+		{name: "missing frozen input hash", mutate: func(b *gatewayFakeStore) { b.workspace.Attempt.InputHash = nil }},
+		{name: "empty frozen input hash", mutate: func(b *gatewayFakeStore) { empty := ""; b.workspace.Attempt.InputHash = &empty }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := testBackend(t)
 			test.mutate(backend)
-			request := mcpRequest("tools/call", ToolName, map[string]any{
+			request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 				"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 				"capability_id": "dedicated_line.minimum_bandwidth",
 				"deadline":      time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
@@ -444,7 +447,7 @@ func TestFrozenEvidenceRejectsUnsupportedCapabilityAndDeadline(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			backend := testBackend(t)
-			request := mcpRequest("tools/call", ToolName, map[string]any{
+			request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 				"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 				"capability_id": test.capabilityID, "deadline": test.deadline.Format(time.RFC3339Nano),
 			}, time.Now().Add(30*time.Second))
@@ -459,6 +462,7 @@ func TestFrozenEvidenceRejectsUnsupportedCapabilityAndDeadline(t *testing.T) {
 
 func TestMCPStatelessDiscoveryAndToolList(t *testing.T) {
 	backend := testBackend(t)
+	configureToolListIdentity(t, backend, []access.Grant{{Role: "viewer", Scope: "tenant"}})
 	for _, method := range []string{"server/discover", "tools/list"} {
 		request := mcpRequest(method, "", nil, time.Now().Add(30*time.Second))
 		recorder := httptest.NewRecorder()
@@ -469,12 +473,41 @@ func TestMCPStatelessDiscoveryAndToolList(t *testing.T) {
 		if recorder.Header().Get("MCP-Session-Id") != "" {
 			t.Fatalf("%s emitted a protocol session id", method)
 		}
-		var response map[string]any
+		var response struct {
+			ID     int
+			Result struct {
+				SupportedVersions []string
+				Tools             []struct {
+					Name        string
+					InputSchema struct {
+						Properties map[string]struct {
+							Enum []string
+						}
+					}
+				}
+			}
+		}
 		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 			t.Fatal(err)
 		}
-		if response["id"] != float64(1) {
-			t.Fatalf("%s response id=%v", method, response["id"])
+		if response.ID != 1 {
+			t.Fatalf("%s response id=%d", method, response.ID)
+		}
+		switch method {
+		case "server/discover":
+			if !slices.Equal(response.Result.SupportedVersions, []string{"2026-07-28"}) {
+				t.Fatalf("published MCP versions changed: %v", response.Result.SupportedVersions)
+			}
+		case "tools/list":
+			tools := response.Result.Tools
+			if len(tools) != 1 || tools[0].Name != "frozen_evidence_read" {
+				t.Fatalf("unexpected evidence tool catalog: %+v", tools)
+			}
+			got := tools[0].InputSchema.Properties["capability_id"].Enum
+			want := []string{"dedicated_line.minimum_bandwidth", "dedicated_line.monthly_availability", "payment.advance_ratio.ceiling"}
+			if !slices.Equal(got, want) {
+				t.Fatalf("published evidence capabilities = %v, want %v", got, want)
+			}
 		}
 	}
 	if backend.userCalls != 2 || backend.reserveCalls != 0 || backend.workspaceCalls != 0 {
@@ -484,7 +517,7 @@ func TestMCPStatelessDiscoveryAndToolList(t *testing.T) {
 
 func TestFrozenEvidenceReadReturnsSelectedFrozenCitationAndChargesSerializedContent(t *testing.T) {
 	backend := testBackend(t)
-	request := mcpRequest("tools/call", ToolName, map[string]any{
+	request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 		"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 		"capability_id": "dedicated_line.minimum_bandwidth", "deadline": time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
 	}, time.Now().Add(30*time.Second))
@@ -504,7 +537,13 @@ func TestFrozenEvidenceReadReturnsSelectedFrozenCitationAndChargesSerializedCont
 	if len(response.Result.Content) != 1 {
 		t.Fatalf("content=%+v", response.Result.Content)
 	}
-	var evidence evidencePayload
+	// Pin the original v1 encoding, including omissions and the bytes charged.
+	const frozenWireDigest = "8d75d742d8d36fc558ff3e7a38aa384c197da7febec9aa10a593e01f840f679e"
+	digest := sha256.Sum256([]byte(response.Result.Content[0].Text))
+	if hex.EncodeToString(digest[:]) != frozenWireDigest {
+		t.Fatalf("frozen v1 evidence encoding changed: %s", response.Result.Content[0].Text)
+	}
+	var evidence toolwire.Evidence
 	if err := json.Unmarshal([]byte(response.Result.Content[0].Text), &evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -518,7 +557,7 @@ func TestFrozenEvidenceReadReturnsSelectedFrozenCitationAndChargesSerializedCont
 	if backend.reserveCalls != 1 || backend.finishCalls != 1 || backend.finishStatus != "completed" {
 		t.Fatalf("reservation lifecycle=%d/%d status=%s", backend.reserveCalls, backend.finishCalls, backend.finishStatus)
 	}
-	if backend.reserveRequest.ToolVersion != ToolVersion || backend.reserveRequest.CapabilityID != evidence.CapabilityID || backend.reserveRequest.Deadline.IsZero() {
+	if backend.reserveRequest.ToolVersion != toolwire.EvidenceToolVersion || backend.reserveRequest.CapabilityID != evidence.CapabilityID || backend.reserveRequest.Deadline.IsZero() {
 		t.Fatalf("reservation did not carry frozen tool identity: %+v", backend.reserveRequest)
 	}
 	if backend.finishOutputSize != int64(len(response.Result.Content[0].Text)) {
@@ -530,7 +569,7 @@ func TestFrozenEvidenceReadFinishesCancelledReservation(t *testing.T) {
 	backend := testBackend(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	backend.cancelRequest = cancel
-	request := mcpRequest("tools/call", ToolName, map[string]any{
+	request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 		"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 		"capability_id": "dedicated_line.minimum_bandwidth", "deadline": time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
 	}, time.Now().Add(30*time.Second))
@@ -545,7 +584,7 @@ func TestFrozenEvidenceReadFinishesCancelledReservation(t *testing.T) {
 func TestStoreFailureDoesNotExposeDatabaseDetails(t *testing.T) {
 	backend := testBackend(t)
 	backend.workspaceErr = errors.New("postgres password=secret connection details")
-	request := mcpRequest("tools/call", ToolName, map[string]any{
+	request := mcpRequest("tools/call", toolwire.FrozenEvidenceToolName, map[string]any{
 		"case_id": "case-1", "run_id": "run-1", "attempt_id": "attempt-1",
 		"capability_id": "dedicated_line.minimum_bandwidth", "deadline": time.Now().Add(30 * time.Second).Format(time.RFC3339Nano),
 	}, time.Now().Add(30*time.Second))
@@ -571,17 +610,17 @@ func testBackend(t *testing.T) *gatewayFakeStore {
 	inputHash := "frozen-input-hash"
 	return &gatewayFakeStore{
 		user: user,
-		workspace: store.Workspace{
-			Case:     store.Case{ID: "case-1", TenantID: user.TenantID, BusinessLine: "ENT", Scenario: "telecom_dedicated_line", ContractType: "service"},
-			Snapshot: store.RunSnapshot{RunID: "run-1"},
-			Execution: &store.Execution{Attempt: &store.Attempt{
+		workspace: toolcontract.FrozenWorkspace{
+			Case:          toolcontract.CaseScope{ID: "case-1", TenantID: user.TenantID, BusinessLine: "ENT", Scenario: "telecom_dedicated_line", ContractType: "service"},
+			SnapshotRunID: "run-1",
+			Attempt: &toolcontract.FrozenAttempt{
 				ID: "attempt-1", RunID: "run-1", HistoryKind: "frozen", InputHash: &inputHash,
 				ParsedDocumentIDs: []string{"parsed-1"},
-			}},
-			Documents: []store.Interpreted{{
-				Document: store.Document{ID: "doc-1", TenantID: user.TenantID, CaseID: "case-1", Role: "draft_contract", Filename: "draft.txt", Digest: "original-digest"},
+			},
+			Documents: []toolcontract.EvidenceDocument{{
+				Document: toolcontract.OriginalDocument{ID: "doc-1", TenantID: user.TenantID, CaseID: "case-1", Role: "draft_contract", Filename: "draft.txt", Digest: "original-digest"},
 				Ready:    true, Text: text,
-				ParsedDocument: &store.ParsedDocument{
+				ParsedDocument: &toolcontract.ParsedDocument{
 					ID: "parsed-1", DocumentID: "doc-1", OriginalDigest: "original-digest", ParserID: "text-parser", ParserVersion: "1",
 					ConfigHash: "config-hash", NormalizationVersion: "norm-v1", NormalizedDigest: normalizedDigest,
 					ArtifactDigest: "artifact-digest", Status: "ready", Text: text,
@@ -604,7 +643,7 @@ func mcpRequest(method, toolName string, args map[string]any, _ time.Time) *http
 	request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(string(body)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json, text/event-stream")
-	request.Header.Set("MCP-Protocol-Version", ProtocolVersion)
+	request.Header.Set("MCP-Protocol-Version", toolwire.MCPProtocolVersion)
 	request.Header.Set("Mcp-Method", method)
 	if method == "tools/call" {
 		request.Header.Set("Mcp-Name", toolName)
@@ -615,7 +654,7 @@ func mcpRequest(method, toolName string, args map[string]any, _ time.Time) *http
 
 func testMeta() map[string]any {
 	return map[string]any{
-		"io.modelcontextprotocol/protocolVersion":    ProtocolVersion,
+		"io.modelcontextprotocol/protocolVersion":    toolwire.MCPProtocolVersion,
 		"io.modelcontextprotocol/clientInfo":         map[string]string{"name": "boundary-test", "version": "1.0"},
 		"io.modelcontextprotocol/clientCapabilities": map[string]any{},
 	}

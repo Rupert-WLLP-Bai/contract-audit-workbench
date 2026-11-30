@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-29
-// Updated: 2026-11-15
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -263,7 +263,7 @@ describe("OperatorAuditPage", () => {
     expect(mocks.listExternalSnapshots).toHaveBeenCalledWith("case-1", expect.anything());
 
     await user.click(screen.getByRole("tab", { name: "服务对象" }));
-    expect(await screen.findByRole("heading", { name: "服务对象与冻结事实" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "服务对象与合同事实" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "合同对象与外部对象映射" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "依据与差异" }));

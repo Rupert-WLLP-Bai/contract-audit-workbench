@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,6 +19,7 @@ import (
 
 	"contractaudit/internal/config"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/platform/outbox"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -37,15 +38,15 @@ func loadJobs(ctx context.Context, q queryer, caseID ...string) ([]Job, error) {
 	return scanJobs(rows)
 }
 
-func loadOutbox(ctx context.Context, q queryer) ([]OutboxRecord, error) {
+func loadOutbox(ctx context.Context, q queryer) ([]outbox.Record, error) {
 	rows, err := q.Query(ctx, `SELECT id, job_id, tenant_id, org_id, case_id, event_type, payload, state, created_at, delivered_at FROM outbox_events WHERE state='pending' ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []OutboxRecord
+	var out []outbox.Record
 	for rows.Next() {
-		var item OutboxRecord
+		var item outbox.Record
 		if err := rows.Scan(&item.ID, &item.JobID, &item.TenantID, &item.OrgID, &item.CaseID, &item.EventType, &item.Payload, &item.State, &item.CreatedAt, &item.DeliveredAt); err != nil {
 			return nil, err
 		}
@@ -146,7 +147,7 @@ func syncJobs(ctx context.Context, tx pgx.Tx, items []Job, allowLocalDemo ...boo
 	return nil
 }
 
-func syncOutbox(ctx context.Context, tx pgx.Tx, items []OutboxRecord) error {
+func syncOutbox(ctx context.Context, tx pgx.Tx, items []outbox.Record) error {
 	for _, item := range items {
 		if !json.Valid([]byte(item.Payload)) {
 			return errInvalidOutboxPayload

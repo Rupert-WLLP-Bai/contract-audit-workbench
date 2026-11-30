@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-30
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/modelbudget"
 )
 
 func TestFrozenDocumentConfigurationUsesPersistedSelection(t *testing.T) {
@@ -98,15 +99,15 @@ func TestFrozenDocumentConfigurationUsesPersistedSelection(t *testing.T) {
 	if err := authorizeFrozenDocumentConfiguration(ctx, tx, scope, models.ConfigurationID()); err != nil {
 		t.Fatalf("frozen provider rejected: %v", err)
 	}
-	if err := authorizeFrozenDocumentConfiguration(ctx, tx, scope, "other-provider"); !errors.Is(err, ErrModelConfigurationChanged) {
+	if err := authorizeFrozenDocumentConfiguration(ctx, tx, scope, "other-provider"); !errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		t.Fatalf("changed provider: %v", err)
 	}
-	if err := authorizeFrozenDocumentConfiguration(ctx, tx, scope, ""); !errors.Is(err, ErrModelConfigurationChanged) {
+	if err := authorizeFrozenDocumentConfiguration(ctx, tx, scope, ""); !errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		t.Fatalf("empty provider: %v", err)
 	}
 	wrongScope := scope
 	wrongScope.ParseSelectionID = "wrong-selection"
-	if err := authorizeFrozenDocumentConfiguration(ctx, tx, wrongScope, models.ConfigurationID()); !errors.Is(err, ErrModelScopeUnavailable) {
+	if err := authorizeFrozenDocumentConfiguration(ctx, tx, wrongScope, models.ConfigurationID()); !errors.Is(err, modelbudget.ErrScopeUnavailable) {
 		t.Fatalf("wrong selection: %v", err)
 	}
 	if err := tx.Rollback(ctx); err != nil {
@@ -115,7 +116,7 @@ func TestFrozenDocumentConfigurationUsesPersistedSelection(t *testing.T) {
 	modelStore := &Store{pool: modelPool, schema: st.schema}
 	modelStore.UseOperationAuthority(durableTestOperationAuthority{core: st})
 	scope.ConfigurationID = models.ConfigurationID()
-	if _, err := modelStore.ReserveModelChatCall(ctx, "document", scope, "ocr", 1, 20, 20, modelBudgetTestLimits(), "other-provider"); !errors.Is(err, ErrModelConfigurationChanged) {
+	if _, err := modelStore.ReserveModelChatCall(ctx, "document", scope, "ocr", 1, 20, 20, modelBudgetTestLimits(), "other-provider"); !errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		t.Fatalf("changed provider reservation: %v", err)
 	}
 	if _, err := modelStore.ReserveModelChatCall(ctx, "document", scope, "ocr", 1, 20, 20, modelBudgetTestLimits(), models.ConfigurationID()); err != nil {

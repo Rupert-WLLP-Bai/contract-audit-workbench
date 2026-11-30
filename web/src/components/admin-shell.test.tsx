@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-30
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,18 +23,16 @@ let logoutPending = false;
 
 vi.mock("../api/queries", () => ({
   useSession: () => session,
+  useContextChoices: () => ({ data: [], isPending: false, isError: false }),
+}));
+
+vi.mock("../features/session/session-mutations", () => ({
   useLogout: () => ({
     isPending: logoutPending,
     mutateAsync,
   }),
-  useContextChoices: () => ({ data: [], isPending: false, isError: false }),
   useSwitchContext: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  clearIdentityQueries: vi.fn(),
   revalidateSessionContext: vi.fn(),
-  queryKeys: {
-    session: ["session", "client"],
-    sessionFor: (audience: string) => ["session", audience],
-  },
 }));
 
 const admin: Actor = {

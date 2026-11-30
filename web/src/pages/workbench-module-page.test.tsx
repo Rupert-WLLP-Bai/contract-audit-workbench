@@ -3,21 +3,24 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r14
+// Updated: 2026-11-28
+// Revision: r15
 // Copyright: See LICENSE
 // End file metadata.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { chooseOption, renderWithAntd as render } from "../test/antd";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { queryKeys } from "../api/queries";
+import { workbenchSnapshotKey } from "../api/workbench-queries";
 import * as statusText from "../components/status-text";
+import { actorReadContextKey } from "../domain/actor-read-context";
 import type {
+  Actor,
   KnowledgeInput,
   WorkbenchDocument,
   WorkbenchRemediation,
@@ -472,6 +475,7 @@ class WorkbenchService {
   snapshot = snapshot();
   responseSnapshot: unknown = undefined;
   actorId = "reviewer-1";
+  membershipId = "member-reviewer-1";
   requests: { key: string; body: unknown }[] = [];
   failures = new Map<string, { status: number; message: string }[]>();
   taskVersions = new Map<string, number>();
@@ -481,8 +485,10 @@ class WorkbenchService {
   revokeTaskCreationCapabilityOnFailure = false;
   snapshotGate: ReturnType<typeof Promise.withResolvers<void>> | null = null;
   sessionGate: ReturnType<typeof Promise.withResolvers<void>> | null = null;
+  taskCreationGate: Promise<void> | null = null;
   knowledgeResponses = new Map<string, unknown>();
   pendingKnowledge = new Map<string, Promise<Response>>();
+  pendingPreviews = new Map<string, Promise<Response>>();
 
   fail(key: string, status: number, message: string) {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { status, message }]);
@@ -533,7 +539,7 @@ class WorkbenchService {
           org_id: "org-alpha",
         },
         active_context: {
-          membership_id: "member-reviewer-1",
+          membership_id: this.membershipId,
           tenant_id: "tenant-public",
           tenant_name: "公开租户",
           org_id: "org-alpha",
@@ -571,6 +577,8 @@ class WorkbenchService {
         redaction_policy: "案件正文按授权脱敏",
         users: [],
       });
+    const preview = this.pendingPreviews.get(key);
+    if (preview) return preview;
     const parts = new URL(path, "http://workbench.test").pathname
       .split("/")
       .map(decodeURIComponent);
@@ -604,6 +612,7 @@ class WorkbenchService {
       return item ? json(item) : json({ error: "知识版本不存在" }, 404);
     }
     if (method === "POST" && parts[2] === "cases" && parts[4] === "tasks") {
+      if (this.taskCreationGate) await this.taskCreationGate;
       const submitted = body as WorkbenchTaskInput;
       if (
         !this.snapshot.cases.some((item) => item.id === parts[3]) ||
@@ -780,6 +789,7 @@ afterEach(() => {
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   setSessionIdentity(null);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -878,6 +888,48 @@ describe("workbench tasks", () => {
         service.requests.some((item) => item.key === "POST /api/cases/case%2Falpha/tasks"),
       ).toBe(true),
     );
+  });
+
+  it.each([
+    ["resumes a queued task for the submitted case after the selection changes", false],
+    ["does not resume a queued task after the session context changes", true],
+  ])("%s", async (_name, changeContext) => {
+    const service = new WorkbenchService();
+    service.snapshot.cases.find((item) => item.id === "case-empty")!.can_create_task = true;
+    const { user, client } = open("tasks", service);
+    await list("审查任务");
+    await user.click(screen.getByRole("button", { name: "分派任务" }));
+    await chooseOption(user, screen.getByLabelText("关联案件"), /专线采购案件.*case\/alpha/);
+    await chooseOption(user, screen.getByLabelText("责任人"), "审查员甲，reviewer");
+    await user.type(screen.getByLabelText("任务名称"), "提交时选定的案件");
+    const taskRequests = () =>
+      service.requests.filter(({ key }) => /^POST \/api\/cases\/.+\/tasks$/.test(key));
+
+    act(() => onlineManager.setOnline(false));
+    try {
+      await user.click(screen.getByRole("button", { name: "保存任务" }));
+      expect(await screen.findByRole("button", { name: "正在保存" })).toBeDisabled();
+      expect(taskRequests()).toHaveLength(0);
+      if (changeContext) {
+        const actor = client.getQueryData<Actor>(queryKeys.session)!;
+        setSessionIdentity({ ...actor, csrf_token: "new-session-proof" });
+      } else {
+        await chooseOption(user, screen.getByLabelText("关联案件"), /未启动案件.*case-empty/);
+      }
+      act(() => onlineManager.setOnline(true));
+
+      if (changeContext) {
+        await waitFor(() =>
+          expect(client.getMutationCache().getAll()[0]?.state.status).toBe("error"),
+        );
+        expect(taskRequests()).toHaveLength(0);
+      } else {
+        await waitFor(() => expect(taskRequests()).toHaveLength(1));
+        expect(taskRequests()[0]!.key).toBe("POST /api/cases/case%2Falpha/tasks");
+      }
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
   });
 
   it("preserves the knowledge creation entry without task capability", async () => {
@@ -1021,7 +1073,9 @@ describe("workbench tasks", () => {
   });
 
   it("uses assignee and creator IDs for task tabs and resolves authorized case details", async () => {
-    const { user } = open("tasks");
+    const service = new WorkbenchService();
+    service.snapshot.tasks[0]!.due_at = "";
+    const { user } = open("tasks", service);
     const rows = await list("审查任务");
     await openFirstRecord("审查任务");
     expect(await rows.findByRole("row", { name: /核实付款依据/ })).toHaveClass(
@@ -1036,6 +1090,7 @@ describe("workbench tasks", () => {
     const taskSummary = details().getByLabelText("所选任务摘要");
     expect(within(taskSummary).getByText("待处理")).toBeInTheDocument();
     expect(within(taskSummary).getByText("审查员甲")).toBeInTheDocument();
+    expect(within(taskSummary).getByText("未设期限")).toBeInTheDocument();
     expect(within(taskSummary).getByText("专线采购案件")).toBeInTheDocument();
     await expectTechnicalField(user, "任务类型编码", "decision");
     await expectTechnicalField(user, "状态编码", "open");
@@ -1081,6 +1136,8 @@ describe("workbench tasks", () => {
   it("creates a dated task and moves its persisted completion to the completed tab", async () => {
     const service = new WorkbenchService();
     service.snapshot.tasks = [];
+    const creation = Promise.withResolvers<void>();
+    service.taskCreationGate = creation.promise;
     const { user } = open("tasks", service);
     const rows = await list("审查任务");
     expect(rows.getByText("当前没有任务")).toBeInTheDocument();
@@ -1097,6 +1154,18 @@ describe("workbench tasks", () => {
       target: { value: "2026-10-28" },
     });
     await user.click(screen.getByRole("button", { name: "保存任务" }));
+    try {
+      expect(await screen.findByRole("button", { name: "正在保存" })).toBeDisabled();
+      const form = screen.getByLabelText("任务名称").closest("form")!;
+      await act(async () => {
+        fireEvent.submit(form);
+      });
+      expect(
+        service.requests.filter((item) => item.key === "POST /api/cases/case%2Falpha/tasks"),
+      ).toHaveLength(1);
+    } finally {
+      creation.resolve();
+    }
 
     expect(await rows.findByRole("button", { name: /核对新合同/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByLabelText("任务名称")).not.toBeInTheDocument());
@@ -1428,7 +1497,10 @@ describe("workbench knowledge", () => {
       (entry) => entry.version_id !== policyV1,
     );
     await act(async () => {
-      await client.refetchQueries({ queryKey: queryKeys.workbench("week") });
+      const actor = client.getQueryData<Actor>(queryKeys.session) ?? null;
+      await client.refetchQueries({
+        queryKey: workbenchSnapshotKey("week", actorReadContextKey(actor)),
+      });
     });
     await waitFor(() => expect(screen.getByText("指定记录暂不可查看。")).toBeInTheDocument());
     expect(rows.getByRole("row", { name: /采购安全制度.*2\.0\.0/ })).toBeInTheDocument();
@@ -1786,7 +1858,9 @@ describe("workbench remediation and frozen artifacts", () => {
   });
 
   it("shows frozen report versions without exposing raw IDs or digests in the business view", async () => {
-    const { user } = open("reports");
+    const { service, user } = open("reports");
+    const reportRequest = "GET /api/cases/case%2Falpha/reports/report%2Ffrozen-2?format=html";
+    service.fail(reportRequest, 503, "报告暂时不可用");
     const rows = await list("报告");
     await openFirstRecord("报告");
     expect(within(rows.getByRole("table")).getAllByRole("button")).toHaveLength(3);
@@ -1796,8 +1870,13 @@ describe("workbench remediation and frozen artifacts", () => {
     expect(details().getByRole("heading", { name: "专线采购案件，审查报告 v2" })).toBeVisible();
     expectField("案件", "专线采购案件");
     expectField("报告版本", "2");
+    expect(await details().findByRole("alert")).toHaveTextContent("报告正文请求失败（HTTP 503）");
+    expect(details().queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    expect(service.requests.filter((request) => request.key === reportRequest)).toHaveLength(1);
+    await user.click(details().getByRole("button", { name: "重试" }));
     const reportFrame = await details().findByTitle("报告正文预览");
     expect(reportFrame).toHaveAttribute("sandbox", "");
+    expect(service.requests.filter((request) => request.key === reportRequest)).toHaveLength(2);
     await waitFor(() => expect(reportFrame.getAttribute("srcdoc")).toContain("冻结审查报告"));
     const frozen = details().getByRole("link", { name: "打开报告" });
     expect(frozen).toHaveAttribute(
@@ -1843,21 +1922,65 @@ describe("workbench remediation and frozen artifacts", () => {
     );
   });
 
+  it("cancels a report request when the selected frozen version changes", async () => {
+    const service = new WorkbenchService();
+    const reportPath = "/api/cases/case%2Falpha/reports/report%2Ffrozen-2?format=html";
+    const oldReport = Promise.withResolvers<Response>();
+    service.pendingPreviews.set(`GET ${reportPath}`, oldReport.promise);
+    const { user } = open("reports", service);
+    await openFirstRecord("报告");
+    expect(await details().findByText("正在加载报告正文…")).toBeVisible();
+    const init = vi.mocked(fetch).mock.calls.find(([input]) => input === reportPath)?.[1];
+    expect(new Headers(init?.headers).get("Accept")).toBe("text/html");
+
+    await selectRecord(user, /专线采购案件，审查报告 v1/);
+    expect((await details().findByTitle("报告正文预览")).getAttribute("srcdoc")).toContain(
+      "冻结审查报告",
+    );
+    expect(init?.signal?.aborted).toBe(true);
+
+    await act(async () => oldReport.resolve(new Response("<p>上一个版本的正文</p>")));
+    expect(details().getByTitle("报告正文预览").getAttribute("srcdoc")).not.toContain(
+      "上一个版本的正文",
+    );
+  });
+
+  it("clears the old preview selection when only the session membership changes", async () => {
+    const { client, router, service } = open("reports");
+    await openFirstRecord("报告");
+    expect(await details().findByTitle("报告正文预览")).toBeVisible();
+
+    service.sessionGate = Promise.withResolvers<void>();
+    const revalidation = client.invalidateQueries({ queryKey: queryKeys.session, exact: true });
+    expect(await screen.findByRole("heading", { name: "正在加载报告" })).toBeInTheDocument();
+    expect(screen.queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    service.membershipId = "different-membership";
+    service.sessionGate.resolve();
+    service.sessionGate = null;
+    await revalidation;
+
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await list("报告");
+    expect(screen.queryByTitle("报告正文预览")).not.toBeInTheDocument();
+    expect(
+      service.requests.filter(
+        ({ key }) => key === "GET /api/workbench?period=week&task_capabilities=1",
+      ),
+    ).toHaveLength(2);
+    expect(service.requests.filter(({ key }) => key.includes("?format=html"))).toHaveLength(1);
+  });
+
   it("links evidence originals, parser identity and citations to actual document and run IDs", async () => {
-    Object.defineProperty(URL, "createObjectURL", {
-      configurable: true,
-      value: vi.fn(() => "blob:evidence"),
-    });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:evidence");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const { user } = open("evidence");
     const rows = await list("证据中心");
     await openFirstRecord("证据中心");
     expect(rows.getByRole("columnheader", { name: "状态" })).toBeVisible();
     expectField("文件名", "采购原件.pdf");
-    expect(await details().findByTitle("采购原件.pdf原件预览")).toHaveAttribute(
-      "src",
-      "blob:evidence",
-    );
+    const evidenceFrame = await details().findByTitle("采购原件.pdf原件预览");
+    expect(evidenceFrame).toHaveAttribute("src", "blob:evidence");
+    expect(evidenceFrame).toHaveAttribute("sandbox", "");
     expectDisplayField("已记录文件类型", "PDF 文档");
     await expectTechnicalField(user, "文件类型标识", "application/pdf");
     expectField("字节数", "2048");
@@ -1867,6 +1990,7 @@ describe("workbench remediation and frozen artifacts", () => {
     );
     expect(details().getByRole("link", { name: "读取原件" })).toHaveAttribute("target", "_blank");
     await category(user, "证据中心", "引用片段");
+    expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:evidence");
     expect(
       screen.getByText(/具体的审查和执行记录/, { selector: 'p[role="status"]' }),
     ).toBeVisible();

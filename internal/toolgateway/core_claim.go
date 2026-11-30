@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -24,7 +24,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/coreauthority"
 	"contractaudit/internal/operationauthority"
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 const coreToolClaimAuthorityPath = "/internal/v1/tool/claim-authority"
@@ -33,7 +33,7 @@ type coreClaimRequest = operationauthority.ClaimRequest
 type coreClaimProjection = operationauthority.ClaimProjection
 
 type CoreClaimResolver interface {
-	AuthorizeToolResolution(context.Context, store.ToolInvocationContext) (store.ToolAuthority, error)
+	AuthorizeToolResolution(context.Context, toolcontract.InvocationContext) (toolcontract.Authority, error)
 }
 
 type coreClaimResolver struct {
@@ -53,68 +53,68 @@ func NewCoreClaimResolver(origin, caFile string, allowInsecureDev bool, appEnv, 
 	return &coreClaimResolver{endpoint: endpoint, http: client, token: token}, nil
 }
 
-func (resolver *coreClaimResolver) AuthorizeToolResolution(ctx context.Context, in store.ToolInvocationContext) (store.ToolAuthority, error) {
+func (resolver *coreClaimResolver) AuthorizeToolResolution(ctx context.Context, in toolcontract.InvocationContext) (toolcontract.Authority, error) {
 	if resolver == nil || ctx == nil || in.TenantID == "" || in.OrgID == "" || in.JobID == "" || in.WorkerID == "" ||
 		in.Generation <= 0 || in.CaseID == "" || in.RunID == "" || in.AttemptID == "" {
-		return store.ToolAuthority{}, store.ErrToolScopeUnavailable
+		return toolcontract.Authority{}, toolcontract.ErrScopeUnavailable
 	}
 	requestBody, err := json.Marshal(coreClaimRequest{TenantID: in.TenantID, OrgID: in.OrgID, JobID: in.JobID,
 		WorkerID: in.WorkerID, Generation: in.Generation, CaseID: in.CaseID, RunID: in.RunID, AttemptID: in.AttemptID})
 	if err != nil {
-		return store.ToolAuthority{}, errors.New("Core claim authority request cannot be encoded")
+		return toolcontract.Authority{}, errors.New("Core claim authority request cannot be encoded")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, resolver.endpoint, bytes.NewReader(requestBody))
 	if err != nil {
-		return store.ToolAuthority{}, errors.New("Core claim authority request is unavailable")
+		return toolcontract.Authority{}, errors.New("Core claim authority request is unavailable")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+resolver.token)
 	response, err := resolver.http.Do(request)
 	if err != nil {
-		return store.ToolAuthority{}, fmt.Errorf("Core claim authority request failed: %w", err)
+		return toolcontract.Authority{}, fmt.Errorf("Core claim authority request failed: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return store.ToolAuthority{}, store.ErrToolScopeUnavailable
+		return toolcontract.Authority{}, toolcontract.ErrScopeUnavailable
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, (64<<10)+1))
 	if err != nil || len(body) > 64<<10 {
-		return store.ToolAuthority{}, errors.New("Core claim authority response is unavailable")
+		return toolcontract.Authority{}, errors.New("Core claim authority response is unavailable")
 	}
 	var projection coreClaimProjection
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&projection); err != nil {
-		return store.ToolAuthority{}, errors.New("Core claim authority response is invalid")
+		return toolcontract.Authority{}, errors.New("Core claim authority response is invalid")
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return store.ToolAuthority{}, errors.New("Core claim authority response contains trailing data")
+		return toolcontract.Authority{}, errors.New("Core claim authority response contains trailing data")
 	}
 	if projection.JobID != in.JobID || projection.CaseID != in.CaseID || projection.RunID != in.RunID || projection.AttemptID != in.AttemptID ||
 		projection.Audience != "worker_claim" || !projection.Enabled || projection.ActorID == "" || projection.TenantID != in.TenantID ||
 		projection.OrgID != in.OrgID || projection.Role == "" {
-		return store.ToolAuthority{}, errors.New("Core claim authority response does not match the requested live scope")
+		return toolcontract.Authority{}, errors.New("Core claim authority response does not match the requested live scope")
 	}
 	var user accounts.User
 	if projection.UserOrgID == "" {
-		return store.ToolAuthority{}, errors.New("Core claim actor organization unavailable")
+		return toolcontract.Authority{}, errors.New("Core claim actor organization unavailable")
 	}
 	if projection.MembershipBound {
 		if projection.Issuer == "" || projection.Subject == "" || projection.PrincipalID == "" || projection.MembershipID == "" {
-			return store.ToolAuthority{}, errors.New("Core claim authority response has incomplete membership fields")
+			return toolcontract.Authority{}, errors.New("Core claim authority response has incomplete membership fields")
 		}
 		user = accounts.MembershipUser(projection.ActorID, projection.DisplayName, projection.Role, projection.TenantID,
 			projection.UserOrgID, projection.Issuer, projection.Subject, projection.Grants)
 		user.PrincipalID, user.MembershipID = projection.PrincipalID, projection.MembershipID
 	} else {
 		if projection.Issuer != "" || projection.Subject != "" || projection.PrincipalID != "" || projection.MembershipID != "" {
-			return store.ToolAuthority{}, errors.New("unbound Core claim contains enterprise identity fields")
+			return toolcontract.Authority{}, errors.New("unbound Core claim contains enterprise identity fields")
 		}
 		user = accounts.User{ID: projection.ActorID, DisplayName: projection.DisplayName, Role: projection.Role,
 			TenantID: projection.TenantID, OrgID: projection.UserOrgID, Enabled: true, Grants: projection.Grants}
 	}
-	return store.ToolAuthority{User: user, TenantID: projection.TenantID, OrgID: projection.OrgID,
+	return toolcontract.Authority{User: user, TenantID: projection.TenantID, OrgID: projection.OrgID,
 		CaseID: projection.CaseID, RunID: projection.RunID, AttemptID: projection.AttemptID, JobID: projection.JobID}, nil
 }
 
@@ -130,6 +130,6 @@ func WithCoreClaimResolver(backend Backend, resolver CoreClaimResolver) Backend 
 	return coreClaimBackend{Backend: backend, resolver: resolver}
 }
 
-func (backend coreClaimBackend) AuthorizeToolResolution(ctx context.Context, request store.ToolInvocationContext) (store.ToolAuthority, error) {
+func (backend coreClaimBackend) AuthorizeToolResolution(ctx context.Context, request toolcontract.InvocationContext) (toolcontract.Authority, error) {
 	return backend.resolver.AuthorizeToolResolution(ctx, request)
 }

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -355,7 +355,7 @@ export function ContractReferencesPanel({
               当前快照没有主体、材料或采购结果引用；核对仍会验证来源案件读权限。
             </p>
           ) : null}
-          {error !== null ? <Alert type="error" showIcon message={error} /> : null}
+          {error !== null ? <Alert type="error" showIcon title={error} /> : null}
           {check !== null && caseVisible ? (
             <div className="contracts-page-reference-result">
               <p className="meta">

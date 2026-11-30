@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/modelbudget"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -274,7 +275,7 @@ func TestModelBudgetUnknownExpiryKnownDuplicateAndRollback(t *testing.T) {
 		t.Fatalf("identical settlement was not idempotent: %v", err)
 	}
 	conflict := ModelCallResult{Status: "completed", ErrorCode: "provider_timeout"}
-	if err := st.FinishModelCall(ctx, unknown, conflict); !errors.Is(err, ErrModelCallSettlementConflict) {
+	if err := st.FinishModelCall(ctx, unknown, conflict); !errors.Is(err, modelbudget.ErrSettlementConflict) {
 		t.Fatalf("conflicting settlement was accepted: %v", err)
 	}
 	var gotInput, gotOutput, gotTotal *int64
@@ -708,7 +709,7 @@ func TestExperienceBudgetReservationSerializesWithReclamation(t *testing.T) {
 	}
 	select {
 	case result := <-staleDone:
-		if !errors.Is(result.err, ErrModelScopeUnavailable) {
+		if !errors.Is(result.err, modelbudget.ErrScopeUnavailable) {
 			t.Fatalf("superseded generation reserved a model call: %+v", result)
 		}
 	case <-ctx.Done():
@@ -853,7 +854,7 @@ func TestExperienceBudgetFenceRolePrivileges(t *testing.T) {
 		_ = modelTx.Rollback(ctx)
 		t.Fatalf("model role could not read its frozen execution identity: %v", err)
 	}
-	if err := authorizeFrozenModelConfiguration(ctx, modelTx, snapshotScope, "wrong-provider"); !errors.Is(err, ErrModelConfigurationChanged) {
+	if err := authorizeFrozenModelConfiguration(ctx, modelTx, snapshotScope, "wrong-provider"); !errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		_ = modelTx.Rollback(ctx)
 		t.Fatalf("model role accepted wrong execution identity: %v", err)
 	}
@@ -887,7 +888,7 @@ func TestExperienceBudgetFenceRolePrivileges(t *testing.T) {
 	// An omitted or forged caller declaration cannot affect the identity read
 	// from the immutable, digest-checked input under the dedicated model role.
 	scope.ConfigurationID = "forged-client-identity"
-	if _, err := modelStore.ReserveModelChatCall(ctx, "worker", scope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits(), "wrong-provider"); !errors.Is(err, ErrModelConfigurationChanged) {
+	if _, err := modelStore.ReserveModelChatCall(ctx, "worker", scope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits(), "wrong-provider"); !errors.Is(err, modelbudget.ErrConfigurationChanged) {
 		t.Fatalf("wrong provider accepted: %v", err)
 	}
 	chatLease, err := modelStore.ReserveModelChatCall(ctx, "worker", scope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits(), work.Input.ModelConfigurationID)
@@ -897,7 +898,7 @@ func TestExperienceBudgetFenceRolePrivileges(t *testing.T) {
 	settlePredispatch(t, ctx, modelStore, chatLease)
 	wrongScope := scope
 	wrongScope.CaseID += "-other"
-	if _, err := modelStore.ReserveModelChatCall(ctx, "worker", wrongScope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits(), "wrong-provider"); !errors.Is(err, ErrModelScopeUnavailable) {
+	if _, err := modelStore.ReserveModelChatCall(ctx, "worker", wrongScope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits(), "wrong-provider"); !errors.Is(err, modelbudget.ErrScopeUnavailable) {
 		t.Fatalf("authorization must precede configuration mismatch: %v", err)
 	}
 	lease, err := modelStore.ReserveModelCall(ctx, "worker", scope, "role-fence-model", 1, 20, 20, modelBudgetTestLimits())

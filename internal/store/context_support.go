@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -85,7 +85,7 @@ func (s *Store) RequestSupportGrant(ctx context.Context, user accounts.User, cas
 	return s.supportCommand(ctx, user, "request", "", caseID, input.PrincipalID, "", input)
 }
 func (s *Store) ChangeSupportGrant(ctx context.Context, user accounts.User, id, action, expected string) (SupportGrant, error) {
-	if !canonicalUUID(id) || !ValidContextVersion(expected) || (action != "approve" && action != "revoke") {
+	if !canonicalUUID(id) || !accounts.ValidContextVersion(expected) || (action != "approve" && action != "revoke") {
 		return SupportGrant{}, fault.Invalid("支援授权命令无效")
 	}
 	return s.supportCommand(ctx, user, action, id, "", "", expected, SupportGrantRequest{})

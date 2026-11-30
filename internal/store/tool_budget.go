@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -20,25 +20,19 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 	"github.com/jackc/pgx/v5"
 )
 
 const (
-	toolCallVersion           = "frozen-evidence/v1"
 	toolCallAttemptLimit      = 32
 	toolCallTenantMinuteLimit = 120
-	toolCallOutputLimit       = 64 << 10
 )
-
-// ToolCallRequest identifies one bounded read against an exact frozen attempt.
-type ToolCallRequest struct {
-	CaseID, RunID, AttemptID, CapabilityID, ToolVersion string
-	Deadline                                            time.Time
-}
 
 // ReserveToolCall atomically checks the current authorization and shared PG
 // budgets before recording one consumed tool invocation.
-func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in ToolCallRequest) (string, error) {
+func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in toolcontract.CallRequest) (string, error) {
 	ctx = commandContext(ctx, user)
 	if ctx == nil {
 		ctx = context.Background()
@@ -59,7 +53,7 @@ func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in Tool
 	if err != nil {
 		return "", err
 	}
-	if caseItem.BusinessLine != "ENT" || caseItem.Scenario != "telecom_dedicated_line" || caseItem.ContractType != "service" {
+	if !toolcontract.SupportsDedicatedLineService(caseItem.BusinessLine, caseItem.Scenario, caseItem.ContractType) {
 		return "", fault.Invalid("工具能力不适用于此类案件")
 	}
 
@@ -78,7 +72,7 @@ func (s *Store) ReserveToolCall(ctx context.Context, user accounts.User, in Tool
 	if err != nil {
 		return "", err
 	}
-	if caseItem.BusinessLine != "ENT" || caseItem.Scenario != "telecom_dedicated_line" || caseItem.ContractType != "service" {
+	if !toolcontract.SupportsDedicatedLineService(caseItem.BusinessLine, caseItem.Scenario, caseItem.ContractType) {
 		return "", fault.Invalid("工具能力不适用于此类案件")
 	}
 	var databaseNow time.Time
@@ -132,13 +126,13 @@ func (s *Store) FinishToolCall(ctx context.Context, user accounts.User, callID, 
 	if s == nil || s.pool == nil {
 		return fault.New(503, "store_unavailable", "储存服务暂不可用")
 	}
-	if !validToolBudgetID(callID) {
+	if !toolwire.ValidEvidenceIdentifier(callID) {
 		return fault.Invalid("工具调用编号无效")
 	}
 	if status != "completed" && status != "failed" && status != "cancelled" {
 		return fault.Invalid("工具调用终态无效")
 	}
-	if outputBytes < 0 || outputBytes > toolCallOutputLimit {
+	if outputBytes < 0 || outputBytes > toolwire.EvidenceMaxPayloadBytes {
 		return fault.New(413, "tool_output_too_large", "工具调用输出大小超过限制")
 	}
 	if (status == "completed" && outputBytes == 0) || (status != "completed" && outputBytes != 0) {
@@ -190,35 +184,20 @@ func (s *Store) FinishToolCall(ctx context.Context, user accounts.User, callID, 
 	return tx.Commit(ctx)
 }
 
-func validateToolCallRequest(in ToolCallRequest, now time.Time) error {
-	if !validToolBudgetID(in.CaseID) || !validToolBudgetID(in.RunID) || !validToolBudgetID(in.AttemptID) {
+func validateToolCallRequest(in toolcontract.CallRequest, now time.Time) error {
+	if !toolwire.ValidEvidenceIdentifier(in.CaseID) || !toolwire.ValidEvidenceIdentifier(in.RunID) || !toolwire.ValidEvidenceIdentifier(in.AttemptID) {
 		return fault.Invalid("案件、审查和执行编号的长度或格式不符合要求")
 	}
-	switch in.CapabilityID {
-	case "dedicated_line.minimum_bandwidth", "dedicated_line.monthly_availability", "payment.advance_ratio.ceiling":
-	default:
+	if _, ok := toolcontract.LookupEvidenceCapability(in.CapabilityID); !ok {
 		return fault.Invalid("工具能力不受支持")
 	}
-	if in.ToolVersion != toolCallVersion {
+	if in.ToolVersion != toolwire.EvidenceToolVersion {
 		return fault.Invalid("工具版本不受支持")
 	}
-	if in.Deadline.IsZero() || !in.Deadline.After(now) || in.Deadline.After(now.Add(60*time.Second)) {
+	if in.Deadline.IsZero() || !in.Deadline.After(now) || in.Deadline.After(now.Add(toolwire.EvidenceMaxDeadline)) {
 		return fault.Invalid("工具调用期限必须在未来 60 秒内")
 	}
 	return nil
-}
-
-func validToolBudgetID(value string) bool {
-	if value == "" || len(value) > 128 {
-		return false
-	}
-	for i := range value {
-		c := value[i]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == ':') {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Store) currentToolCase(user accounts.User, caseID, runID, attemptID string, allowCancelled bool) (accounts.User, Case, error) {

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/store"
 )
@@ -312,7 +313,7 @@ func (s *Service) prepare(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.config.ParseTimeout)
 	defer cancel()
 	classified := false
-	var frozen store.FrozenDocument
+	var frozen documentcontract.FrozenDocument
 	err = s.withQueue(ctx, func(ctx context.Context) error {
 		kind, err := s.store.DocumentPreparationKind(ctx, request)
 		if err != nil {
@@ -336,18 +337,18 @@ func validPrepareCredential(values []string, credential string) bool {
 	return len(values) == 1 && subtle.ConstantTimeCompare([]byte(values[0]), []byte(credential)) == 1
 }
 
-func decodePrepareRequest(body io.Reader) (store.PrepareDocumentRequest, error) {
-	var request store.PrepareDocumentRequest
+func decodePrepareRequest(body io.Reader) (documentcontract.PrepareDocumentRequest, error) {
+	var request documentcontract.PrepareDocumentRequest
 	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
-		return store.PrepareDocumentRequest{}, err
+		return documentcontract.PrepareDocumentRequest{}, err
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		if err == nil {
-			return store.PrepareDocumentRequest{}, errors.New("trailing preparation request data")
+			return documentcontract.PrepareDocumentRequest{}, errors.New("trailing preparation request data")
 		}
-		return store.PrepareDocumentRequest{}, err
+		return documentcontract.PrepareDocumentRequest{}, err
 	}
 	return request, nil
 }

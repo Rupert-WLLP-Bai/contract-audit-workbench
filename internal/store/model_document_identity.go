@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-30
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,6 +15,7 @@ import (
 
 	"contractaudit/internal/docir"
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/modelbudget"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -30,7 +31,7 @@ func authorizeFrozenDocumentConfiguration(ctx context.Context, tx pgx.Tx, scope 
 		scope.AttemptID, scope.RunID, scope.CaseID, scope.TenantID, scope.OrgID, scope.DocumentID, scope.ParseSelectionID).
 		Scan(&filename, &media, &parserID, &parserVersion, &configHash, &normalization)
 	if err != nil {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	var expectedParser string
 	switch fileKind(filename, media) {
@@ -41,11 +42,11 @@ func authorizeFrozenDocumentConfiguration(ctx context.Context, tx pgx.Tx, scope 
 	case kindDOCX:
 		expectedParser = "docx"
 	default:
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	if providerIdentity == "" || parserID != expectedParser || parserVersion == "" || normalization != docir.NormalizationVersion ||
 		configHash != ocrConfigurationHash(parserID, parserVersion, normalization, providerIdentity) {
-		return ErrModelConfigurationChanged
+		return modelbudget.ErrConfigurationChanged
 	}
 	return nil
 }

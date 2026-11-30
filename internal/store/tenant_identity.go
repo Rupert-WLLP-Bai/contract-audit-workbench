@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -62,7 +62,7 @@ func (s *Store) ResolveVerifiedOIDC(ctx context.Context, profile accounts.User, 
 	rows, err := s.pool.Query(ctx, `SELECT pending,principal_id,actor_id,issuer,subject,membership_id,tenant_id,tenant_name,
 		jurisdiction_id,org_unit_id,org_unit_name,role_code,grants,principal_revision,tenant_revision,membership_revision
 		FROM tenant_identity_oidc_login($1,$2,$3,$4,$5,$6)`, profile.Issuer, profile.Subject, audience,
-		hex.EncodeToString(pendingDigest[:]), sessionTokenDigest(sessionRaw), time.Now().UTC().Add(7*24*time.Hour).Format(time.RFC3339Nano))
+		hex.EncodeToString(pendingDigest[:]), accounts.SessionTokenDigest(sessionRaw), time.Now().UTC().Add(7*24*time.Hour).Format(time.RFC3339Nano))
 	if err != nil {
 		return accounts.OIDCLoginResult{}, mapIdentityError(err)
 	}
@@ -187,7 +187,7 @@ func (s *Store) ConsumePendingMembership(ctx context.Context, token, membershipI
 	err = tx.QueryRow(ctx, `SELECT principal_id,actor_id,issuer,subject,membership_id,tenant_id,tenant_name,jurisdiction_id,
 		org_unit_id,org_unit_name,role_code,grants,principal_revision,tenant_revision,membership_revision
 		FROM tenant_identity_consume_pending($1,$2::uuid,$3,$4,$5)`, digest, membershipID,
-		sessionTokenDigest(sessionRaw), audience, time.Now().UTC().Add(7*24*time.Hour).Format(time.RFC3339Nano)).Scan(
+		accounts.SessionTokenDigest(sessionRaw), audience, time.Now().UTC().Add(7*24*time.Hour).Format(time.RFC3339Nano)).Scan(
 		&principalID, &actorID, &issuer, &subject, &membership, &tenantID, &tenantName, &jurisdictionID,
 		&orgID, &orgName, &role, &grantsJSON, &principalRevision, &tenantRevision, &membershipRevision)
 	if err != nil {
@@ -204,7 +204,7 @@ func (s *Store) ConsumePendingMembership(ctx context.Context, token, membershipI
 	result.SessionToken = sessionRaw
 	result.User = accounts.MembershipUser(actorID, profile.DisplayName, role, tenantID, orgID, issuer, subject, grants)
 	result.User.PrincipalID, result.User.MembershipID = principalID, membership
-	_, current, err := s.sessionFromDigestTx(ctx, tx, sessionTokenDigest(sessionRaw))
+	_, current, err := s.sessionFromDigestTx(ctx, tx, accounts.SessionTokenDigest(sessionRaw))
 	if err != nil {
 		return accounts.OIDCLoginResult{}, err
 	}

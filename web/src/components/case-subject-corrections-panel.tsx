@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-15
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,15 +19,17 @@ import {
 } from "../api/idempotency";
 import {
   useCaseDetail,
-  useCaseSubjectChanges,
-  useCaseSubjects,
   useMaterialParsedDocuments,
   useMaterialParsedTextPage,
-  useProposeSubjectChange,
   useSession,
+} from "../api/queries";
+import {
+  useCaseSubjectChanges,
+  useCaseSubjects,
+  useProposeSubjectChange,
   useSubject,
   useSubjects,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type {
   CaseRoleBindingProjection,
   MaterialParsedTextPage,

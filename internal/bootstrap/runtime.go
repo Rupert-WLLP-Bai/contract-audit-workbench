@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -24,6 +24,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/config"
 	"contractaudit/internal/identity"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/localocr"
 	"contractaudit/internal/model"
 	"contractaudit/internal/objectstore"
@@ -79,7 +80,7 @@ type runtimeSettings struct {
 	readOnly           bool
 	objects            *objectstore.S3
 	modelConfig        model.Config
-	experienceAcceptor store.ExperienceResultAcceptor
+	experienceAcceptor knowledgeApp.ExperienceResultAcceptor
 	oidcConfig         identity.Config
 	oidcConfigured     bool
 }
@@ -232,7 +233,7 @@ func loadRuntimeToggles(selection config.Selection) (bool, bool, error) {
 type runtimeDependencies struct {
 	objects            *objectstore.S3
 	modelConfig        model.Config
-	experienceAcceptor store.ExperienceResultAcceptor
+	experienceAcceptor knowledgeApp.ExperienceResultAcceptor
 	oidcConfig         identity.Config
 	oidcConfigured     bool
 }
@@ -267,7 +268,7 @@ func configuredObjectsForService(service string) (*objectstore.S3, error) {
 	return nil, nil
 }
 
-func configuredExperienceAcceptorForService(service string) (store.ExperienceResultAcceptor, error) {
+func configuredExperienceAcceptorForService(service string) (knowledgeApp.ExperienceResultAcceptor, error) {
 	if service == "worker" {
 		return configuredExperienceResultAcceptor()
 	}
@@ -401,7 +402,7 @@ func applyServiceIdentity(ctx context.Context, st *store.Store, service string) 
 	return st.ValidateServiceDatabaseRole(ctx, service)
 }
 
-func wireWorkerDependencies(st *store.Store, experienceAcceptor store.ExperienceResultAcceptor) error {
+func wireWorkerDependencies(st *store.Store, experienceAcceptor knowledgeApp.ExperienceResultAcceptor) error {
 	preparer, err := configuredDocumentPreparer()
 	if err != nil {
 		return err

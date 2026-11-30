@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -13,6 +13,7 @@ package httpapi
 import (
 	"net/http"
 
+	"contractaudit/internal/platform/administration"
 	"contractaudit/internal/store"
 )
 
@@ -24,12 +25,6 @@ type tenantConfigRequest struct {
 type tenantLiveControlRequest struct {
 	ExpectedRevision string `json:"expected_revision"`
 	Enabled          bool   `json:"enabled"`
-}
-
-type tenantCostPolicyRequest struct {
-	ExpectedRevision string  `json:"expected_revision"`
-	DayLimitMinor    *string `json:"day_limit_minor"`
-	MonthLimitMinor  *string `json:"month_limit_minor"`
 }
 
 func (h *handler) tenantCostPolicy(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +46,7 @@ func (h *handler) setTenantCostPolicy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body tenantCostPolicyRequest
+	var body administration.TenantMoneyPolicyInput
 	if err := readJSON(w, r, &body); err != nil {
 		writeErr(w, err)
 		return
@@ -70,7 +65,7 @@ func (h *handler) setPlatformModelMoneyPolicy(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	var body store.PlatformMoneyPolicyInput
+	var body administration.PlatformMoneyPolicyInput
 	if err := readJSON(w, r, &body); err != nil {
 		writeErr(w, err)
 		return
@@ -102,7 +97,7 @@ func (h *handler) createTenantCostAdjustment(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	var body store.TenantMoneyAdjustmentInput
+	var body administration.TenantMoneyAdjustmentInput
 	if err := readJSON(w, r, &body); err != nil {
 		writeErr(w, err)
 		return

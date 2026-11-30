@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-19
-// Updated: 2026-11-19
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -25,11 +25,13 @@ vi.mock("../api/queries", () => ({
   queryKeys: {},
   useSession: () => ({ isSuccess: true, isFetching: false, data: { id: "reviewer" } }),
   useCaseClauseProposals: list,
-  useContractLedger: () => ({ data: { pages: [] } }),
   useCreateClauseProposal: () => mutation,
   useDeriveClauseProposalText: () => mutation,
   useUploadDocument: () => mutation,
   useDecideClauseProposal: () => mutation,
+}));
+vi.mock("../features/contracts/queries", () => ({
+  useContractLedger: () => ({ data: { pages: [] } }),
 }));
 
 const date = "2026-11-19T10:00:00Z";

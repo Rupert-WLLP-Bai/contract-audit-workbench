@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -21,7 +21,7 @@ import (
 	"regexp"
 	"strings"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 const maxJobContextBytes = 4 << 10
@@ -70,7 +70,7 @@ func (h *handler) callFrozenEvidenceForWorker(parent context.Context, raw string
 	if args.attemptID == "" || claim.AttemptID != args.attemptID {
 		return nil, invalidParams("Job context does not match the requested attempt.")
 	}
-	request := store.ToolInvocationContext{
+	request := toolcontract.InvocationContext{
 		TenantID: claim.TenantID, OrgID: claim.OrgID,
 		JobID: claim.JobID, WorkerID: claim.WorkerID, Generation: claim.Generation,
 		CaseID: args.caseID, RunID: args.runID, AttemptID: args.attemptID,
@@ -90,7 +90,7 @@ func (h *handler) callFrozenEvidenceForWorker(parent context.Context, raw string
 }
 
 func workerResolutionFailure(err error) *rpcFailure {
-	if errors.Is(err, store.ErrToolScopeUnavailable) {
+	if errors.Is(err, toolcontract.ErrScopeUnavailable) {
 		return &rpcFailure{
 			status: http.StatusConflict, code: codeInvalidRequest,
 			message: "The current job scope is unavailable.",

@@ -3,34 +3,97 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-14
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import * as clauseProposals from "./clause-proposals";
+import * as contracts from "./contracts";
 import * as api from "./endpoints";
-import { ApiError, setSessionIdentity } from "./http";
+import { ApiError, captureCommandContext, setSessionIdentity } from "./http";
 import { actorReadContextKey } from "../domain/actor-read-context";
+import { useContractLedger } from "../features/contracts/queries";
+import { revalidateSessionContext } from "../features/session/session-mutations";
 import {
   clearIdentityQueries,
   queryKeys,
   useCaseDetail,
   useCaseReviewHistory,
-  useCreateRulePack,
-  useKnowledge,
+  useDecideClauseProposal,
   useReview,
   useReviewDiagnostics,
+  useSession,
+  useTemplates,
+} from "./queries";
+import {
+  useCreateRulePack,
   useRulePack,
   useRulePackHistory,
   useRulePacks,
-  useSession,
-  useTemplates,
   useTestRulePack,
-} from "./queries";
+} from "./rulepack-queries";
+import { useKnowledge } from "./workbench-queries";
 import type { Actor, ReviewWorkspace } from "./types";
+
+it("keeps a newer session when an older revalidation fails in the same turn", async () => {
+  const actor: Actor = {
+    id: "reviewer",
+    display_name: "审查员",
+    role: "reviewer",
+    audience: "client",
+    tenant_id: "tenant",
+    org_id: "org",
+    principal_id: null,
+    csrf_token: "csrf-1",
+    context_switch_enabled: true,
+    active_context: {
+      membership_id: "membership",
+      tenant_id: "tenant",
+      tenant_name: "租户",
+      org_id: "org",
+      org_name: "部门",
+      context_version: "1",
+    },
+  };
+  const newer: Actor = {
+    ...actor,
+    csrf_token: "csrf-2",
+    active_context: { ...actor.active_context!, context_version: "2" },
+  };
+  const oldRead = Promise.withResolvers<Actor>();
+  const newRead = Promise.withResolvers<Actor>();
+  const getSession = vi
+    .spyOn(api, "getSession")
+    .mockReturnValueOnce(oldRead.promise)
+    .mockReturnValueOnce(newRead.promise);
+  const client = new QueryClient();
+  const reset = vi.spyOn(client, "resetQueries");
+  setSessionIdentity(actor);
+  client.setQueryData(queryKeys.session, actor);
+  try {
+    const former = revalidateSessionContext(client, "client");
+    const latest = revalidateSessionContext(client, "client");
+    const outcomes = Promise.all([
+      expect(former).resolves.toBeUndefined(),
+      expect(latest).resolves.toEqual(newer),
+    ]);
+    oldRead.reject(new Error("旧请求的网络错误"));
+    newRead.resolve(newer);
+    await outcomes;
+    expect(client.getQueryData(queryKeys.session)).toEqual(newer);
+    expect(captureCommandContext(newer).contextVersion).toBe("2");
+    expect(reset).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+    reset.mockRestore();
+    getSession.mockRestore();
+    setSessionIdentity(null);
+  }
+});
 
 function workspace(state: string): ReviewWorkspace {
   const attempt = {
@@ -251,6 +314,49 @@ describe("query hook gates", () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     setSessionIdentity(null);
+  });
+
+  it("refreshes the active contract ledger after a clause proposal decision", async () => {
+    const list = vi
+      .spyOn(contracts, "listContractLedger")
+      .mockResolvedValue({ items: [], next_cursor: null, has_more: false });
+    vi.spyOn(clauseProposals, "decideClauseProposal").mockResolvedValue({
+      id: "proposal",
+      case_id: "case",
+      run_id: "run",
+      attempt_id: "attempt",
+      input_hash: "frozen-input",
+      evidence_verified: true,
+      created_at: "2026-11-28T00:00:00Z",
+      created_by: "reviewer",
+      proposed_text: "验收后付款",
+      reason: "明确付款条件",
+      history: [],
+      status: "accept",
+      version: 2,
+    });
+    const client = testClient();
+    const { result, unmount } = renderHook(
+      () => ({
+        ledger: useContractLedger({ text: "设备" }, "reviewer-context", true),
+        decision: useDecideClauseProposal("case", "proposal"),
+      }),
+      { wrapper: testWrapper(client) },
+    );
+    try {
+      await waitFor(() => expect(result.current.ledger.isSuccess).toBe(true));
+      expect(list).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await result.current.decision.mutateAsync({
+          value: { action: "accept", confirmed: true, expected_version: 1 },
+          idempotencyKey: "decision-key",
+        });
+      });
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      client.clear();
+    }
   });
 
   it("does not retry the session query and keys it by audience", async () => {
@@ -553,35 +659,41 @@ describe("query hook gates", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("{}", { status: 500 }));
     const client = testClient();
-    const packs = renderHook(() => useRulePacks(), {
+    const packs = renderHook(({ enabled }) => useRulePacks(enabled), {
       wrapper: testWrapper(client),
+      initialProps: { enabled: false },
     });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(client.getQueryCache().find({ queryKey: queryKeys.rulePackList })?.options.retry).toBe(
-      false,
-    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    packs.rerender({ enabled: true });
+    await waitFor(() => expect(packs.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "list"] })?.options.retry,
+    ).toBe(false);
     packs.unmount();
 
     const pack = renderHook(({ packId, version }) => useRulePack(packId, version), {
       wrapper: testWrapper(client),
       initialProps: { packId: "p1", version: "v1" },
     });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const calls = fetchMock.mock.calls.length;
+    await waitFor(() => expect(pack.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     pack.rerender({ packId: "", version: "v1" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     pack.rerender({ packId: "p1", version: "" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(
-      client.getQueryCache().find({ queryKey: queryKeys.rulePack("p1", "v1") })?.options.retry,
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "detail", "p1", "v1"] })
+        ?.options.retry,
     ).toBe(false);
     pack.unmount();
 
@@ -589,21 +701,25 @@ describe("query hook gates", () => {
       wrapper: testWrapper(client),
       initialProps: { packId: "p1" },
     });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const historyCalls = fetchMock.mock.calls.length;
+    await waitFor(() => expect(history.result.current.isError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     history.rerender({ packId: "" });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(historyCalls);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(
-      client.getQueryCache().find({ queryKey: queryKeys.rulePackHistory("p1") })?.options.retry,
+      client.getQueryCache().find({ queryKey: ["admin", "rulepacks", "history", "p1"] })?.options
+        .retry,
     ).toBe(false);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
     history.unmount();
     client.clear();
   });
 
-  it("does not retry rule pack mutations", async () => {
+  it("invalidates rule pack reads only after a lifecycle mutation and disables retries", async () => {
     const actor = {
       id: "rulepack-admin",
       role: "admin",
@@ -657,6 +773,13 @@ describe("query hook gates", () => {
       .mockResolvedValueOnce(jsonResponse(created))
       .mockResolvedValueOnce(jsonResponse(tested));
     const client = testClient();
+    const rulePackReads = [
+      ["admin", "rulepacks", "list"],
+      ["admin", "rulepacks", "detail", "pack-1", "v1"],
+      ["admin", "rulepacks", "history", "pack-1"],
+    ];
+    const unrelated = ["admin", "llm-endpoint"];
+    for (const key of [...rulePackReads, unrelated]) client.setQueryData(key, {});
 
     const create = renderHook(() => useCreateRulePack(), {
       wrapper: testWrapper(client),
@@ -674,8 +797,11 @@ describe("query hook gates", () => {
     expect(createHeaders.get("X-CSRF-Token")).toBe(actor.csrf_token);
     const createEntry = client.getMutationCache().getAll()[0];
     expect(createEntry?.options.retry).toBe(false);
+    for (const key of rulePackReads) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
     create.unmount();
     client.clear();
+    for (const key of rulePackReads) client.setQueryData(key, {});
 
     const test = renderHook(() => useTestRulePack("pack-1", "v1"), {
       wrapper: testWrapper(client),
@@ -693,6 +819,7 @@ describe("query hook gates", () => {
     expect(testHeaders.get("X-CSRF-Token")).toBe(actor.csrf_token);
     const testEntry = client.getMutationCache().getAll()[0];
     expect(testEntry?.options.retry).toBe(false);
+    for (const key of rulePackReads) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
     test.unmount();
     client.clear();
   });

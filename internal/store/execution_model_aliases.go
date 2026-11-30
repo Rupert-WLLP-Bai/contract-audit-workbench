@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-14
-// Updated: 2026-11-14
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -13,6 +13,7 @@ package store
 import (
 	"sort"
 
+	"contractaudit/internal/documentcontract"
 	executionmodel "contractaudit/internal/execution/model"
 )
 
@@ -21,7 +22,7 @@ type Attempt = executionmodel.Attempt
 type ReviewScopeIdentity = executionmodel.ReviewScopeIdentity
 type AttemptParseSelection = executionmodel.AttemptParseSelection
 type FrozenMaterialSelection = executionmodel.FrozenMaterialSelection
-type FrozenDocument = executionmodel.FrozenDocument[Document]
+type FrozenDocument = documentcontract.FrozenDocument
 type AttemptInput = executionmodel.AttemptInput[Document]
 type RunSnapshot = executionmodel.RunSnapshot[PartyContextItem, ReviewKnowledgeSnapshot, ServiceObjectReviewContext]
 type Anchor = executionmodel.Anchor
@@ -31,16 +32,6 @@ type EvaluationEvidence = executionmodel.EvaluationEvidence
 type ConstraintEval = executionmodel.ConstraintEval
 type FindingSeveritySource = executionmodel.FindingSeveritySource
 type Finding = executionmodel.Finding
-
-// OriginalProof returns only immutable original-file facts used by frozen
-// execution checks. It performs no I/O or authorization and does not alter the
-// serialized Document value.
-func (d Document) OriginalProof() executionmodel.OriginalDocumentProof {
-	return executionmodel.OriginalDocumentProof{
-		ID: d.ID, Digest: d.Digest, TenantID: d.TenantID, OrgID: d.OrgID,
-		CaseID: d.CaseID, Role: d.Role, CreatedAt: d.CreatedAt,
-	}
-}
 
 func inputHashVersion(snapshot RunSnapshot) int {
 	return executionmodel.InputHashVersion(snapshot)

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-30
-// Updated: 2026-11-20
-// Revision: r11
+// Updated: 2026-11-28
+// Revision: r12
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -30,9 +30,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
-  useLogout: mocks.useLogout,
   useCaseDetail: mocks.useCaseDetail,
   useContextChoices: mocks.useContextChoices,
+}));
+
+vi.mock("../features/session/session-mutations", () => ({
+  useLogout: mocks.useLogout,
   useSwitchContext: mocks.useSwitchContext,
 }));
 

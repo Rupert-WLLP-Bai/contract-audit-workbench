@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,6 +12,7 @@ package store
 
 import (
 	"context"
+	"contractaudit/internal/platform/outbox"
 	"errors"
 	"testing"
 	"time"
@@ -79,10 +80,10 @@ func TestOutboxRelayClaimAckReleaseRecovery(t *testing.T) {
 		t.Fatalf("re-claim did not advance the fencing token: %+v", short)
 	}
 	time.Sleep(5 * time.Millisecond)
-	if err := executionStore.AckOutbox(ctx, short[0]); !errors.Is(err, ErrOutboxClaimLost) {
+	if err := executionStore.AckOutbox(ctx, short[0]); !errors.Is(err, outbox.ErrClaimLost) {
 		t.Fatalf("an expired lease could still be acknowledged: %v", err)
 	}
-	if err := executionStore.ReleaseOutbox(ctx, short[0], "expired_lease", 0); !errors.Is(err, ErrOutboxClaimLost) {
+	if err := executionStore.ReleaseOutbox(ctx, short[0], "expired_lease", 0); !errors.Is(err, outbox.ErrClaimLost) {
 		t.Fatalf("an expired lease could still be released: %v", err)
 	}
 	takeover, err := executionStore.ClaimOutbox(ctx, "relay-b", 8, time.Minute)
@@ -92,10 +93,10 @@ func TestOutboxRelayClaimAckReleaseRecovery(t *testing.T) {
 	if len(takeover) != 1 || takeover[0].Token != short[0].Token+1 || takeover[0].Owner != "relay-b" {
 		t.Fatalf("an expired lease was not taken over: %+v", takeover)
 	}
-	if err := executionStore.AckOutbox(ctx, short[0]); !errors.Is(err, ErrOutboxClaimLost) {
+	if err := executionStore.AckOutbox(ctx, short[0]); !errors.Is(err, outbox.ErrClaimLost) {
 		t.Fatalf("a superseded ACK was accepted: %v", err)
 	}
-	if err := executionStore.ReleaseOutbox(ctx, short[0], "stale_lease", 0); !errors.Is(err, ErrOutboxClaimLost) {
+	if err := executionStore.ReleaseOutbox(ctx, short[0], "stale_lease", 0); !errors.Is(err, outbox.ErrClaimLost) {
 		t.Fatalf("a superseded release was accepted: %v", err)
 	}
 	if err := executionStore.AckOutbox(ctx, takeover[0]); err != nil {

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-01
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,15 +23,15 @@ func TestAssetReceiptHMACUsesIndependentActionNamespace(t *testing.T) {
 	tenant, source, keyID := "tenant-a", "erp-fixture", "asset-key-1"
 	stamp := strconv.FormatInt(time.Now().UTC().Unix(), 10)
 	body := []byte(`{"contract_id":"00000000-0000-4000-8000-000000000001","handover_id":"00000000-0000-4000-8000-000000000002","event_id":"erp-event-1","event_type":"receipt","asset_code":"A-1","quantity":"1.000000","unit":"台","occurred_at":"2026-11-01T00:00:00Z"}`)
-	assetMAC := assetReceiptSignature(secret, tenant, source, keyID, stamp, body)
-	if paymentReceiptSignature(secret, tenant, source, keyID, stamp, body) == assetMAC {
+	assetMAC := signedSourceFixture(assetReceiptPreamble, secret, tenant, source, keyID, stamp, body)
+	if signedSourceFixture("", secret, tenant, source, keyID, stamp, body) == assetMAC {
 		t.Fatal("asset and payment actions unexpectedly share a signature namespace")
 	}
 	configured := []AssetReceiptSourceCredential{{TenantID: tenant, SourceID: source, KeyID: keyID, Secret: secret}}
 	request := httptest.NewRequest("POST", "/internal/v1/asset-receipts", strings.NewReader(`{"tenant_id":"attacker"}`))
 	request.Header.Set("X-Asset-Source-Key-ID", keyID)
 	request.Header.Set("X-Asset-Source-Timestamp", stamp)
-	request.Header.Set("X-Asset-Source-Signature", assetReceiptSignature(secret, tenant, source, keyID, stamp, []byte(`{"tenant_id":"attacker"}`)))
+	request.Header.Set("X-Asset-Source-Signature", signedSourceFixture(assetReceiptPreamble, secret, tenant, source, keyID, stamp, []byte(`{"tenant_id":"attacker"}`)))
 	response := httptest.NewRecorder()
 	assetReceiptHandler(nil, configured).ServeHTTP(response, request)
 	if response.Code != 400 {
@@ -41,7 +41,7 @@ func TestAssetReceiptHMACUsesIndependentActionNamespace(t *testing.T) {
 	request = httptest.NewRequest("POST", "/internal/v1/asset-receipts", strings.NewReader(string(body)))
 	request.Header.Set("X-Asset-Source-Key-ID", keyID)
 	request.Header.Set("X-Asset-Source-Timestamp", stamp)
-	request.Header.Set("X-Asset-Source-Signature", paymentReceiptSignature(secret, tenant, source, keyID, stamp, body))
+	request.Header.Set("X-Asset-Source-Signature", signedSourceFixture("", secret, tenant, source, keyID, stamp, body))
 	response = httptest.NewRecorder()
 	assetReceiptHandler(nil, configured).ServeHTTP(response, request)
 	if response.Code != 401 {

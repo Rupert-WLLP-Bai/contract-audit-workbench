@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -20,6 +20,7 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -38,21 +39,7 @@ type ExperienceDistillReceipt struct {
 	JobID string `json:"job_id"`
 }
 
-// ExperienceResultDelivery contains only the immutable result identity. Core
-// resolves the applicant from the stored input and checks current case access.
-type ExperienceResultDelivery struct {
-	TenantID     string `json:"tenant_id"`
-	JobID        string `json:"job_id"`
-	Generation   int64  `json:"generation"`
-	InputSHA256  string `json:"input_sha256"`
-	ResultSHA256 string `json:"result_sha256"`
-}
-
-type ExperienceResultAcceptor interface {
-	AcceptExperienceResult(context.Context, ExperienceResultDelivery) error
-}
-
-func (s *Store) UseExperienceResultAcceptor(acceptor ExperienceResultAcceptor) {
+func (s *Store) UseExperienceResultAcceptor(acceptor knowledgeApp.ExperienceResultAcceptor) {
 	s.mu.Lock()
 	s.experienceAcceptor = acceptor
 	s.mu.Unlock()
@@ -60,7 +47,7 @@ func (s *Store) UseExperienceResultAcceptor(acceptor ExperienceResultAcceptor) {
 
 // AcceptExperienceResult is the internal Core operation. Tenant scopes the
 // lookup; the worker cannot supply the applicant or candidate content.
-func (s *Store) AcceptExperienceResult(ctx context.Context, delivery ExperienceResultDelivery) error {
+func (s *Store) AcceptExperienceResult(ctx context.Context, delivery knowledgeApp.ExperienceResultDelivery) error {
 	if ctx == nil || !experienceIdentity(delivery.TenantID) || !experienceIdentity(delivery.JobID) || delivery.Generation < 1 {
 		return fault.Invalid("经验提炼结果的编号无效")
 	}

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-21
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -332,7 +332,7 @@ func assertExecutionAdmissionBinding(t *testing.T, ctx context.Context, admin *S
 		t.Fatalf("admission binding principal/membership = %q/%q, want %q/%q", boundPrincipal, boundMembership, user.PrincipalID, user.MembershipID)
 	}
 	// A session from another tenant cannot replay the same immutable job bind.
-	if _, err := executionPool.Exec(ctx, `SELECT tenant_identity_bind_admission($1,$2)`, sessionTokenDigest("not-the-admission-session"), jobID); err == nil {
+	if _, err := executionPool.Exec(ctx, `SELECT tenant_identity_bind_admission($1,$2)`, accounts.SessionTokenDigest("not-the-admission-session"), jobID); err == nil {
 		t.Fatal("an unrelated session digest bound an existing review job")
 	}
 	assertOperationAuthorityScopes(t, ctx, admin, user, sessionToken, jobID, runID, attemptID)

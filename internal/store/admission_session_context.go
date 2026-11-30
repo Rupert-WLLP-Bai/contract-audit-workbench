@@ -3,14 +3,18 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
 package store
 
-import "context"
+import (
+	"context"
+
+	"contractaudit/internal/accounts"
+)
 
 type admissionSessionContextKey struct{}
 
@@ -21,7 +25,7 @@ func WithAdmissionSessionToken(ctx context.Context, token string) context.Contex
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return context.WithValue(ctx, admissionSessionContextKey{}, sessionTokenDigest(token))
+	return context.WithValue(ctx, admissionSessionContextKey{}, accounts.SessionTokenDigest(token))
 }
 
 func admissionSessionDigest(ctx context.Context) string {
