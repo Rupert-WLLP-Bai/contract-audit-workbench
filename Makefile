@@ -147,9 +147,10 @@ test-functional:
 	$(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserFunctionalLive$$'
 
 test-core-e2e:
-	@run_id="core-$$(date +%s)-$$$$"; \
-	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=ordinary $(MAKE) test-functional E2E_FUNCTIONAL_GREP="@core-live" && \
-	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=oidc $(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$$'
+	@run_id="core-$$(date +%s)-$$$$"; status=0; \
+	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=ordinary $(MAKE) test-functional E2E_FUNCTIONAL_GREP="@core-live" || status=1; \
+	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=oidc $(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$$' || status=1; \
+	  exit $$status
 
 browser-install:
 	cd web && $(BUN) x playwright install chromium

@@ -98,7 +98,7 @@ make test-functional E2E_FUNCTIONAL_GREP='@core-live.*intake'
 go test -tags 'browser live' -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$'
 ```
 
-完整核心入口先执行普通 `@core-live` 流程，再执行专用 OIDC 流程；后者使用回环 OIDC 身份提供者和真实认证会话，不使用模型或 OCR。每次运行的证据在 `artifacts/documents-functional/<run-id>/ordinary/feature-outcomes.json` 和 `artifacts/documents-functional/<run-id>/oidc/feature-outcomes.json`，同目录包含 Playwright 结果；普通功能入口仍保留 `artifacts/documents-functional/feature-outcomes.json`。单独运行 OIDC 时查看其生成的 run ID 目录。空选择、跳过、缺失报告或失败不能记为 PASS。定点运行只证明所选范围，不代替完整入口。
+完整核心入口先执行普通 `@core-live` 流程，再执行专用 OIDC 流程；即使普通流程失败也会执行 OIDC，任一流程失败时整体失败。后者使用回环 OIDC 身份提供者和真实认证会话，不使用模型或 OCR。每次运行的证据在 `artifacts/documents-functional/<run-id>/ordinary/feature-outcomes.json` 和 `artifacts/documents-functional/<run-id>/oidc/feature-outcomes.json`，同目录包含 Playwright 结果；普通功能入口仍保留 `artifacts/documents-functional/feature-outcomes.json`。单独运行 OIDC 时查看其生成的 run ID 目录。空选择、跳过、缺失报告或失败不能记为 PASS。定点运行只证明所选范围，不代替完整入口。
 
 ## 固定候选完整检查
 
