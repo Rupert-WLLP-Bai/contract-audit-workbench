@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/store"
 )
@@ -125,7 +126,7 @@ func (s *Service) intakeUpload(w http.ResponseWriter, r *http.Request) {
 		user = accounts.User{ID: authority.ActorID, Role: authority.Role, TenantID: authority.TenantID, OrgID: authority.OrgID, Enabled: true, Grants: authority.Grants}
 	}
 	media := authority.MediaType
-	var result store.DocumentUploadResult
+	var result documentcontract.DocumentUploadResult
 	err = s.withPublicParse(store.WithOperationTicket(r.Context(), ticket), func(ctx context.Context) (string, error) {
 		return s.store.DocumentUploadKind(ctx, user, caseID, filename, media)
 	}, func(ctx context.Context) error {

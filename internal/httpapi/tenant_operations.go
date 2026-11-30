@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/platform/modelbudget"
 	"contractaudit/internal/store"
 	"contractaudit/internal/systemhealth"
 )
@@ -30,16 +31,16 @@ func unavailableTenantCost(now time.Time) tenantCostView {
 }
 
 type tenantOperationsView struct {
-	SchemaVersion       string                                 `json:"schema_version"`
-	TenantID            string                                 `json:"tenant_id"`
-	Directory           accounts.DirectoryStatusSnapshot       `json:"directory"`
-	LoginRateLimitScope string                                 `json:"login_rate_limit_scope"`
-	BudgetState         string                                 `json:"budget_state"`
-	Budget              *systemhealth.ModelBudgetGatewayStatus `json:"budget"`
-	Usage               store.TenantModelUsage                 `json:"usage"`
-	TenantControl       tenantControlView                      `json:"tenant_control"`
-	ExecutionQueue      executionQueueView                     `json:"execution_queue"`
-	Cost                tenantCostView                         `json:"cost"`
+	SchemaVersion       string                           `json:"schema_version"`
+	TenantID            string                           `json:"tenant_id"`
+	Directory           accounts.DirectoryStatusSnapshot `json:"directory"`
+	LoginRateLimitScope string                           `json:"login_rate_limit_scope"`
+	BudgetState         string                           `json:"budget_state"`
+	Budget              *modelbudget.GatewayStatus       `json:"budget"`
+	Usage               store.TenantModelUsage           `json:"usage"`
+	TenantControl       tenantControlView                `json:"tenant_control"`
+	ExecutionQueue      executionQueueView               `json:"execution_queue"`
+	Cost                tenantCostView                   `json:"cost"`
 }
 
 type tenantCostWindowView struct {

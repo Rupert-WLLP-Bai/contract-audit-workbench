@@ -1,10 +1,10 @@
 // File metadata (manifest mirror):
-// Purpose: CLM contract routes are registered by the shared server wiring. The gateway supports PUT for full replacement, so draft replacement uses PUT /api/contracts/{contractID}/draft; the… Related `httpapi` operations include registerContractDraftRoutes, requiredIdempotencyKey, contractLedgerQueryValue, contractLedgerOptionalString.
+// Purpose: Registers client contract draft and ledger routes and maps ledger filters, draft commands, exports, and legacy imports to their contract operations.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -49,19 +49,6 @@ func registerContractDraftRoutes(mux *http.ServeMux, h *handler) {
 		routeBinding{"PUT /api/contracts/{contractID}/draft", h.replaceContractDraft},
 		routeBinding{"POST /api/contracts/legacy-imports", h.importLegacyContract},
 	)
-}
-
-// requiredIdempotencyKey reads the mandatory Idempotency-Key header. CLM write
-// commands refuse replay-ambiguous requests instead of inventing a key.
-func requiredIdempotencyKey(r *http.Request) (string, error) {
-	values := r.Header.Values("Idempotency-Key")
-	if len(values) > 1 {
-		return "", fault.Invalid("Idempotency-Key必须是唯一的请求头")
-	}
-	if len(values) == 0 || values[0] == "" {
-		return "", fault.Invalid("写命令必须携带 Idempotency-Key 请求头")
-	}
-	return values[0], nil
 }
 
 func contractLedgerQueryValue(r *http.Request, key string) string {
@@ -176,11 +163,7 @@ func (h *handler) deleteContractSavedView(w http.ResponseWriter, r *http.Request
 }
 
 func (h *handler) createContractExport(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractExportInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractExportInput, key string) (any, error) {
 		body.IdempotencyKey = key
 		return h.store.CreateContractExport(req.Context(), user, body)
 	})
@@ -228,11 +211,7 @@ type contractDraftCreateRequest struct {
 }
 
 func (h *handler) createContractDraft(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractDraftCreateRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractDraftCreateRequest, key string) (any, error) {
 		return h.store.CreateContractDraft(req.Context(), user, store.CreateContractDraftInput{
 			ExpectedRowVersion: body.ExpectedRowVersion,
 			AuthorityMode:      body.AuthorityMode,
@@ -272,11 +251,7 @@ type contractDraftReplaceRequest struct {
 }
 
 func (h *handler) replaceContractDraft(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusOK, func(user accounts.User, req *http.Request, body contractDraftReplaceRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusOK, func(user accounts.User, req *http.Request, body contractDraftReplaceRequest, key string) (any, error) {
 		return h.store.ReplaceContractDraft(req.Context(), user, store.ReplaceContractDraftInput{
 			ContractID:         req.PathValue("contractID"),
 			ExpectedRowVersion: body.ExpectedRowVersion,
@@ -298,11 +273,7 @@ type contractLegacyImportRequest struct {
 }
 
 func (h *handler) importLegacyContract(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractLegacyImportRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractLegacyImportRequest, key string) (any, error) {
 		return h.store.ImportLegacySignedContract(req.Context(), user, store.LegacyImportInput{
 			ExpectedRowVersion:          body.ExpectedRowVersion,
 			AuthorityMode:               body.AuthorityMode,

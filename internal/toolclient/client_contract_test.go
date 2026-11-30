@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -21,6 +21,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 const toolClientCredential = "tool-client-test-private-key-0001"
@@ -197,8 +199,8 @@ func TestFrozenEvidenceSendsCurrentClaimAndReturnsReadOnlyPayload(t *testing.T) 
 		}
 		if r.Header.Get("Content-Type") != "application/json" ||
 			r.Header.Get("Accept") != "application/json, text/event-stream" ||
-			r.Header.Get("MCP-Protocol-Version") != ProtocolVersion ||
-			r.Header.Get("Mcp-Method") != "tools/call" || r.Header.Get("Mcp-Name") != ToolName ||
+			r.Header.Get("MCP-Protocol-Version") != toolwire.MCPProtocolVersion ||
+			r.Header.Get("Mcp-Method") != "tools/call" || r.Header.Get("Mcp-Name") != toolwire.FrozenEvidenceToolName ||
 			r.Header.Get("X-Contract-Service-Key") != toolClientCredential {
 			t.Errorf("request headers = %#v", r.Header)
 		}
@@ -229,7 +231,7 @@ func TestFrozenEvidenceSendsCurrentClaimAndReturnsReadOnlyPayload(t *testing.T) 
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode tool request: %v", err)
 		}
-		if body.JSONRPC != "2.0" || body.ID != "worker-frozen-evidence" || body.Method != "tools/call" || body.Params.Name != ToolName {
+		if body.JSONRPC != "2.0" || body.ID != "worker-frozen-evidence" || body.Method != "tools/call" || body.Params.Name != toolwire.FrozenEvidenceToolName {
 			t.Errorf("tool request envelope = %+v", body)
 		}
 		if body.Params.Arguments["attempt_id"] != request.AttemptID || body.Params.Arguments["case_id"] != request.CaseID ||

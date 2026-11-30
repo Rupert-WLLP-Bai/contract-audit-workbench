@@ -3,7 +3,7 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-21
+// Updated: 2026-11-28
 // Revision: r9
 // Copyright: See LICENSE
 // End file metadata.
@@ -20,10 +20,8 @@ import * as api from "./endpoints";
 import {
   assertCommandContextCurrent,
   captureCommandContext,
-  invalidateSessionIdentity,
   isForbidden,
   isUnauthenticated,
-  setSessionIdentity,
 } from "./http";
 import {
   clearPendingMutationKey,
@@ -31,15 +29,6 @@ import {
   newIdempotencyKey,
   pendingMutationKey,
 } from "./idempotency";
-import {
-  createContractSavedView,
-  deleteContractSavedView,
-  listContractLedger,
-  listContractSavedViews,
-  replaceContractSavedView,
-  type ContractLedgerColumn,
-  type ContractLedgerFilter,
-} from "./contracts";
 import type {
   Actor,
   CaseDetail,
@@ -51,31 +40,14 @@ import type {
   RemediationVerifyInput,
   ReportCreateInput,
   SessionAudience,
-  WorkbenchPeriod,
-  WorkbenchTaskInput,
-  WorkbenchTaskUpdateInput,
   CaseRelationInput,
-  KnowledgeInput,
   LLMEndpointInput,
   LLMModelSelectionInput,
   ReviewWorkspace,
   UploadDocumentInput,
-  BindExistingSubjectInput,
-  CaseRoleCreateInput,
-  SubjectChangeDecisionInput,
-  SubjectChangeProposalInput,
-  SubjectChangeSummary,
-  SubjectChangeDetail,
-  SubjectChangeImpact,
-  SubjectCreateInput,
-  SubjectSourceSnapshotInput,
-  SubjectSourceVerificationInput,
 } from "./types";
 import { isActiveAttemptState } from "../domain/review";
 import { actorReadContextKey } from "../domain/actor-read-context";
-import { clearAllDecisionDrafts } from "../hooks/decision-drafts";
-import { clearAllEvidenceDrafts } from "../features/review/evidence-request-drafts";
-import type { RulePackManifestInput, RulePackTestInput } from "./rulepacks";
 import {
   createClauseProposal,
   decideClauseProposal,
@@ -94,10 +66,6 @@ export const queryKeys = {
   contractDraftsPrefix: ["contracts", "drafts"] as const,
   contractDrafts: (actorScope: string) => ["contracts", "drafts", actorScope] as const,
   contractLedgerPrefix: ["contracts", "ledger"] as const,
-  contractLedger: (actorScope: string, query: string) =>
-    ["contracts", "ledger", actorScope, query] as const,
-  contractSavedViewsPrefix: ["contracts", "views"] as const,
-  contractSavedViews: (actorScope: string) => ["contracts", "views", actorScope] as const,
   pendingIntakes: (actorScope: string, cursor: string | null) =>
     ["intakes", "pending", actorScope, cursor] as const,
   cases: ["cases"] as const,
@@ -116,35 +84,7 @@ export const queryKeys = {
   settingsFor: (audience: SessionAudience) =>
     audience === "admin" ? (["settings", "admin"] as const) : queryKeys.settings,
   llmEndpoint: ["admin", "llm-endpoint"] as const,
-  rulePacks: ["admin", "rulepacks"] as const,
-  rulePackList: ["admin", "rulepacks", "list"] as const,
-  rulePack: (packId: string, version: string) =>
-    ["admin", "rulepacks", "detail", packId, version] as const,
-  rulePackHistory: (packId: string) => ["admin", "rulepacks", "history", packId] as const,
-  workbench: (period: WorkbenchPeriod, actorScope?: string) =>
-    actorScope === undefined
-      ? (["workbench", period] as const)
-      : (["workbench", period, actorScope] as const),
   workbenchPrefix: ["workbench"] as const,
-  subjectsPrefix: ["subjects"] as const,
-  subjects: (query: string, cursor: string | null, caseId?: string) =>
-    ["subjects", "list", caseId ?? null, query, cursor] as const,
-  subject: (subjectId: string) => ["subjects", "detail", subjectId] as const,
-  subjectHistory: (subjectId: string) => ["subjects", "history", subjectId] as const,
-  subjectCaseLinks: (subjectId: string, cursor: string | null) =>
-    ["subjects", "case-links", subjectId, cursor] as const,
-  caseSubjects: (caseId: string) => ["cases", caseId, "subjects"] as const,
-  caseSubjectChanges: (caseId: string, cursor: string | null) =>
-    ["cases", caseId, "subject-changes", cursor] as const,
-  caseSubjectChange: (caseId: string, requestId: string) =>
-    ["cases", caseId, "subject-changes", requestId] as const,
-  caseSubjectChangeImpact: (caseId: string, requestId: string) =>
-    ["cases", caseId, "subject-changes", requestId, "impact"] as const,
-  caseSubjectSourceSnapshots: (caseId: string, cursor: string | null) =>
-    ["cases", caseId, "subject-source-snapshots", cursor] as const,
-  caseSubjectSources: (caseId: string) => ["cases", caseId, "subject-sources"] as const,
-  caseSubjectSourceSnapshot: (caseId: string, snapshotId: string) =>
-    ["cases", caseId, "subject-source-snapshots", snapshotId] as const,
   materialParsedDocuments: (caseId: string, materialId: string, version: number) =>
     ["cases", caseId, "materials", materialId, "versions", version, "parsed-documents"] as const,
   materialParsedText: (
@@ -224,103 +164,13 @@ export function useContextChoices(audience: SessionAudience) {
   });
 }
 
-export async function revalidateSessionContext(
-  queryClient: QueryClient,
-  audience: SessionAudience,
-): Promise<Actor> {
-  const session = await api.getSession(audience);
-  if (setSessionIdentity(session)) clearAllEvidenceDrafts();
-  clearIdentityQueries(queryClient);
-  queryClient.setQueryData(queryKeys.sessionFor(audience), session);
-  return session;
-}
-
-export function useSwitchContext(audience: SessionAudience) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      membershipId,
-      context,
-    }: {
-      membershipId: string;
-      context: ReturnType<typeof captureCommandContext>;
-    }) => {
-      const actor = queryClient.getQueryData<Actor>(queryKeys.sessionFor(audience));
-      if (!actor || !actor.context_switch_enabled) throw new Error("当前会话未启用上下文切换");
-      assertCommandContextCurrent(context);
-      return api.switchContext(audience, membershipId, context);
-    },
-    onMutate: async ({ context }) => {
-      assertCommandContextCurrent(context);
-      clearAllDecisionDrafts();
-      clearAllEvidenceDrafts();
-      await queryClient.cancelQueries();
-      clearIdentityQueries(queryClient);
-    },
-    onSuccess: (session) => {
-      setSessionIdentity(session);
-      clearIdentityQueries(queryClient);
-      queryClient.setQueryData(queryKeys.sessionFor(audience), session);
-      queryClient.setQueryData(["auth", "contexts", audience], undefined);
-      window.dispatchEvent(new Event("caw:context-broadcast"));
-    },
-    onError: async () => {
-      try {
-        await revalidateSessionContext(queryClient, audience);
-      } catch {
-        invalidateSessionIdentity();
-        clearIdentityQueries(queryClient);
-        await queryClient.resetQueries({ queryKey: queryKeys.sessionFor(audience) });
-      }
-    },
-  });
-}
-
-export function useLogin(audience: SessionAudience = "client") {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { username: string; password: string }) =>
-      api.login(input.username, input.password, audience),
-    onSuccess: (actor: Actor) => {
-      if (setSessionIdentity(actor)) {
-        clearAllEvidenceDrafts();
-        clearIdentityQueries(queryClient);
-      }
-      queryClient.setQueryData(queryKeys.sessionFor(audience), actor);
-    },
-  });
-}
-
-export function useLogout(audience: SessionAudience = "client") {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.logout(audience),
-    onSettled: () => {
-      setSessionIdentity(null);
-      clearAllEvidenceDrafts();
-      clearIdentityQueries(queryClient);
-      void queryClient.resetQueries({
-        queryKey: queryKeys.sessionFor(audience),
-      });
-    },
-  });
-}
-
 export function useCases() {
   return useQuery({
     queryKey: queryKeys.cases,
     queryFn: ({ signal }) => api.listCases(signal),
   });
 }
-export function useWorkbench(period: WorkbenchPeriod = "week", actorScope?: string) {
-  return useQuery({
-    queryKey: queryKeys.workbench(period, actorScope),
-    queryFn: ({ signal }) => api.getWorkbench(period, signal),
-    enabled: actorScope === undefined || actorScope !== "",
-    staleTime: 30_000,
-  });
-}
-function invalidateCaseViews(
+export function invalidateCaseViews(
   queryClient: QueryClient,
   caseId: string,
   options: { caseList?: boolean; workbench?: boolean } = {},
@@ -373,119 +223,6 @@ export async function invalidateReviewMutationViews(
   ]);
 }
 
-function invalidateSubjectChangeViews(
-  queryClient: QueryClient,
-  caseId: string,
-  requestId: string,
-  approved: boolean,
-): Promise<void[]> {
-  const detail = queryClient.getQueryData<SubjectChangeDetail>(
-    queryKeys.caseSubjectChange(caseId, requestId),
-  );
-  const impact = queryClient.getQueryData<SubjectChangeImpact>(
-    queryKeys.caseSubjectChangeImpact(caseId, requestId),
-  );
-  const invalidations: Promise<void>[] = [
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.caseSubjectChange(caseId, requestId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.caseSubjectChangeImpact(caseId, requestId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
-      queryKey: ["cases", caseId, "subject-changes"],
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.case(caseId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.cases,
-      exact: true,
-    }),
-  ];
-  if (!approved) return Promise.all(invalidations);
-
-  invalidations.push(
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.caseSubjects(caseId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({ queryKey: ["subjects", "list"] }),
-  );
-  const subjectId =
-    detail?.summary.target_subject_id ??
-    (impact
-      ? "subject_id" in impact.after
-        ? impact.after.subject_id
-        : impact.after.subject.subject_id
-      : undefined);
-  if (subjectId) {
-    invalidations.push(
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.subject(subjectId),
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.subjectHistory(subjectId),
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["subjects", "case-links", subjectId],
-      }),
-    );
-  }
-  const affectedCaseIds = new Set([
-    ...(impact?.authorized_impact_cases.map((item) => item.case_id) ?? []),
-  ]);
-  for (const affectedCaseId of affectedCaseIds) {
-    if (affectedCaseId === caseId) continue;
-    invalidations.push(
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.case(affectedCaseId),
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.caseSubjects(affectedCaseId),
-        exact: true,
-      }),
-    );
-  }
-  return Promise.all(invalidations);
-}
-
-export function useCreateWorkbenchTask(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: WorkbenchTaskInput) => api.createWorkbenchTask(caseId, input),
-    onSuccess: () => invalidateCaseViews(queryClient, caseId, { workbench: true }),
-    onError: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.workbenchPrefix }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.session }),
-      ]);
-    },
-  });
-}
-
-export function useUpdateWorkbenchTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { caseId: string; taskId: string; update: WorkbenchTaskUpdateInput }) =>
-      api.updateWorkbenchTask(input.caseId, input.taskId, input.update),
-    onSuccess: (_task, input) =>
-      invalidateCaseViews(queryClient, input.caseId, { workbench: true }),
-    onError: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.workbenchPrefix }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.session }),
-      ]);
-    },
-  });
-}
-
 export function useCreateCaseRelation(caseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -507,26 +244,6 @@ export function useDeleteCaseRelation(caseId: string) {
         caseList: true,
         workbench: true,
       }),
-  });
-}
-
-export function useCreateKnowledge() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: KnowledgeInput) => api.createKnowledge(input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.workbenchPrefix,
-      });
-    },
-  });
-}
-
-export function useKnowledge(knowledgeId: string, versionId: string) {
-  return useQuery({
-    queryKey: ["knowledge", knowledgeId, versionId] as const,
-    queryFn: ({ signal }) => api.getKnowledge(knowledgeId, versionId, signal),
-    enabled: knowledgeId !== "" && versionId !== "",
   });
 }
 
@@ -601,30 +318,6 @@ export function useDecideClauseProposal(caseId: string, proposalId: string) {
   });
 }
 
-export function useSubjects(query: string, cursor: string | null, caseId?: string) {
-  return useQuery({
-    queryKey: queryKeys.subjects(query, cursor, caseId),
-    queryFn: ({ signal }) => api.listSubjects(caseId, query, cursor, 50, signal),
-    enabled: caseId === undefined || caseId !== "",
-  });
-}
-
-export function useSubject(subjectId: string) {
-  return useQuery({
-    queryKey: queryKeys.subject(subjectId),
-    queryFn: ({ signal }) => api.getSubject(subjectId, signal),
-    enabled: subjectId !== "",
-  });
-}
-
-export function useSubjectCaseLinks(subjectId: string, cursor: string | null = null) {
-  return useQuery({
-    queryKey: queryKeys.subjectCaseLinks(subjectId, cursor),
-    queryFn: ({ signal }) => api.getSubjectCaseLinks(subjectId, cursor, 50, signal),
-    enabled: subjectId !== "",
-  });
-}
-
 export function useMaterialParsedDocuments(
   caseId: string,
   materialId: string | undefined,
@@ -672,219 +365,6 @@ export function useMaterialParsedTextPage(
       materialId !== undefined &&
       version !== undefined &&
       parsedDocumentId !== undefined,
-  });
-}
-
-export function useSubjectHistory(subjectId: string) {
-  return useQuery({
-    queryKey: queryKeys.subjectHistory(subjectId),
-    queryFn: ({ signal }) => api.getSubjectHistory(subjectId, signal),
-    enabled: subjectId !== "",
-  });
-}
-
-export function useCaseSubjects(caseId: string) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjects(caseId),
-    queryFn: ({ signal }) => api.getCaseSubjects(caseId, signal),
-    enabled: caseId !== "",
-  });
-}
-
-export function useCreateSubject() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { subject: SubjectCreateInput; idempotencyKey: string }) =>
-      api.createSubject(input.subject, input.idempotencyKey),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: ["subjects", "list", null],
-      }),
-  });
-}
-
-export function useCreateCaseRole(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: CaseRoleCreateInput; idempotencyKey: string }) =>
-      api.createCaseRole(caseId, input.value, input.idempotencyKey),
-    onSuccess: async (result) => {
-      const subjectId = result.subject_id;
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.caseSubjects(caseId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.case(caseId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.cases,
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["subjects", "list", null],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["subjects", "list", caseId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.subject(subjectId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.subjectHistory(subjectId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["subjects", "case-links", subjectId],
-        }),
-      ]);
-    },
-  });
-}
-
-export function useBindExistingSubject(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: BindExistingSubjectInput; idempotencyKey: string }) =>
-      api.bindExistingSubject(caseId, input.value, input.idempotencyKey),
-    onSuccess: async (_result, input) => {
-      const subjectId = input.value.subject_id;
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.caseSubjects(caseId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.case(caseId),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.cases,
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["subjects", "list", caseId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["subjects", "case-links", subjectId],
-        }),
-      ]);
-    },
-  });
-}
-
-export function useCaseSubjectChanges(caseId: string, cursor: string | null = null) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectChanges(caseId, cursor),
-    queryFn: ({ signal }) => api.listCaseSubjectChanges(caseId, cursor, 50, signal),
-    enabled: caseId !== "",
-  });
-}
-
-export function useCaseSubjectChange(caseId: string, requestId: string) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectChange(caseId, requestId),
-    queryFn: ({ signal }) => api.getCaseSubjectChange(caseId, requestId, signal),
-    enabled: caseId !== "" && requestId !== "",
-  });
-}
-
-export function useCaseSubjectChangeImpact(
-  caseId: string,
-  requestId: string,
-  targetKind: SubjectChangeSummary["target_kind"] | null,
-) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectChangeImpact(caseId, requestId),
-    queryFn: ({ signal }) => {
-      if (targetKind === null) throw new Error("缺少更正目标类型");
-      return api.getCaseSubjectChangeImpact(caseId, requestId, targetKind, signal);
-    },
-    enabled: caseId !== "" && requestId !== "" && targetKind !== null,
-  });
-}
-
-export function useProposeSubjectChange(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: SubjectChangeProposalInput; idempotencyKey: string }) =>
-      api.proposeSubjectChange(caseId, input.value, input.idempotencyKey),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.caseSubjectChanges(caseId, null),
-        exact: true,
-      }),
-  });
-}
-
-export function useDecideSubjectChange(caseId: string, requestId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: SubjectChangeDecisionInput; idempotencyKey: string }) =>
-      api.decideSubjectChange(caseId, requestId, input.value, input.idempotencyKey),
-    onSuccess: (result) =>
-      invalidateSubjectChangeViews(queryClient, caseId, requestId, result.decision === "approved"),
-  });
-}
-
-export function useCreateSubjectSourceSnapshot(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: SubjectSourceSnapshotInput; idempotencyKey: string }) =>
-      api.createSubjectSourceSnapshot(caseId, input.value, input.idempotencyKey),
-    onSuccess: async (snapshot) => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.caseSubjectSourceSnapshots(caseId, null),
-        exact: true,
-      });
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.caseSubjectSourceSnapshot(caseId, snapshot.snapshot_id),
-        exact: true,
-      });
-    },
-  });
-}
-
-export function useSubjectSourceSnapshots(caseId: string, cursor: string | null = null) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectSourceSnapshots(caseId, cursor),
-    queryFn: ({ signal }) => api.listSubjectSourceSnapshots(caseId, cursor, 50, signal),
-    enabled: caseId !== "",
-  });
-}
-
-export function useSubjectSourceDirectory(caseId: string) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectSources(caseId),
-    queryFn: ({ signal }) => api.getSubjectSourceDirectory(caseId, signal),
-    enabled: caseId !== "",
-  });
-}
-
-export function useSubjectSourceSnapshot(caseId: string, snapshotId: string) {
-  return useQuery({
-    queryKey: queryKeys.caseSubjectSourceSnapshot(caseId, snapshotId),
-    queryFn: ({ signal }) => api.getSubjectSourceSnapshot(caseId, snapshotId, signal),
-    enabled: caseId !== "" && snapshotId !== "",
-  });
-}
-
-export function useVerifySubjectAgainstSourceSnapshot(caseId: string, snapshotId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { value: SubjectSourceVerificationInput; idempotencyKey: string }) =>
-      api.verifySubjectAgainstSourceSnapshot(caseId, snapshotId, input.value, input.idempotencyKey),
-    onSuccess: async (result) => {
-      if (result.request_id !== null) {
-        await queryClient.invalidateQueries({
-          queryKey: queryKeys.caseSubjectChanges(caseId, null),
-          exact: true,
-        });
-      }
-    },
   });
 }
 
@@ -1269,181 +749,5 @@ export function useSaveLLMModels() {
     mutationFn: (input: LLMModelSelectionInput) => api.saveLLMModels(input),
     onSuccess: refresh,
     retry: false,
-  });
-}
-export function useRulePacks() {
-  return useQuery({
-    queryKey: queryKeys.rulePackList,
-    queryFn: ({ signal }) => api.listRulePacks(signal),
-    retry: false,
-  });
-}
-
-export function useRulePack(packId: string, version: string) {
-  return useQuery({
-    queryKey: queryKeys.rulePack(packId, version),
-    queryFn: ({ signal }) => api.getRulePack(packId, version, signal),
-    enabled: packId !== "" && version !== "",
-    retry: false,
-  });
-}
-
-export function useRulePackHistory(packId: string) {
-  return useQuery({
-    queryKey: queryKeys.rulePackHistory(packId),
-    queryFn: ({ signal }) => api.getRulePackHistory(packId, signal),
-    enabled: packId !== "",
-    retry: false,
-  });
-}
-
-function useRulePackMutation<TInput, TOutput>(mutationFn: (input: TInput) => Promise<TOutput>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.rulePacks });
-    },
-    retry: false,
-  });
-}
-
-export function useCreateRulePack() {
-  return useRulePackMutation((manifest: RulePackManifestInput) => api.createRulePack(manifest));
-}
-
-export function useEditRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: { expectedRevision: number; manifest: RulePackManifestInput }) =>
-      api.editRulePack(packId, version, input.expectedRevision, input.manifest),
-  );
-}
-
-export function useValidateRulePack(packId: string, version: string) {
-  return useRulePackMutation((expectedRevision: number) =>
-    api.validateRulePack(packId, version, expectedRevision),
-  );
-}
-
-export function useApproveRulePack(packId: string, version: string) {
-  return useRulePackMutation((input: { expectedRevision: number; expectedContentHash: string }) =>
-    api.approveRulePack(packId, version, input.expectedRevision, input.expectedContentHash),
-  );
-}
-
-export function usePublishRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: {
-      expectedRevision: number;
-      expectedPointerRevision: number;
-      idempotencyKey: string;
-    }) =>
-      api.publishRulePack(
-        packId,
-        version,
-        input.expectedRevision,
-        input.expectedPointerRevision,
-        input.idempotencyKey,
-      ),
-  );
-}
-
-export function useDisableRulePack(packId: string, version: string) {
-  return useRulePackMutation(
-    (input: { expectedRevision: number; expectedPointerRevision: number }) =>
-      api.disableRulePack(packId, version, input.expectedRevision, input.expectedPointerRevision),
-  );
-}
-
-export function useRollbackRulePack(packId: string) {
-  return useRulePackMutation(
-    (input: { version: string; expectedPointerRevision: number; idempotencyKey: string }) =>
-      api.rollbackRulePack(
-        packId,
-        input.version,
-        input.expectedPointerRevision,
-        input.idempotencyKey,
-      ),
-  );
-}
-
-export function useTestRulePack(packId: string, version: string) {
-  return useMutation({
-    mutationFn: (input: RulePackTestInput) => api.testRulePack(packId, version, input),
-    retry: false,
-  });
-}
-
-export function useContractLedger(
-  filter: ContractLedgerFilter,
-  actorScope: string,
-  enabled: boolean,
-) {
-  const query = JSON.stringify(filter);
-  return useInfiniteQuery({
-    queryKey: queryKeys.contractLedger(actorScope, query),
-    queryFn: ({ pageParam, signal }) => listContractLedger(filter, pageParam, 25, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-    enabled,
-  });
-}
-
-export function useContractSavedViews(actorScope: string, enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.contractSavedViews(actorScope),
-    queryFn: ({ signal }) => listContractSavedViews(signal),
-    enabled,
-  });
-}
-
-export function useCreateContractSavedView() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      name: string;
-      filter: ContractLedgerFilter;
-      columns: ContractLedgerColumn[];
-    }) => createContractSavedView(input.name, input.filter, input.columns),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.contractSavedViewsPrefix,
-      }),
-  });
-}
-
-export function useReplaceContractSavedView() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      viewId: string;
-      expectedRowVersion: number;
-      name: string;
-      filter: ContractLedgerFilter;
-      columns: ContractLedgerColumn[];
-    }) =>
-      replaceContractSavedView(
-        input.viewId,
-        input.expectedRowVersion,
-        input.name,
-        input.filter,
-        input.columns,
-      ),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.contractSavedViewsPrefix,
-      }),
-  });
-}
-
-export function useDeleteContractSavedView() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { viewId: string; expectedRowVersion: number }) =>
-      deleteContractSavedView(input.viewId, input.expectedRowVersion),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.contractSavedViewsPrefix,
-      }),
   });
 }

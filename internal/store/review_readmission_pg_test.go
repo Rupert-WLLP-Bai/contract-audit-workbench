@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-04
-// Updated: 2026-11-15
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -655,7 +655,7 @@ func TestReviewReceiptReplayAfterNewSessionPostgres(t *testing.T) {
 			if readmit {
 				want = 2
 			}
-			if err != nil || stamp != sessionTokenDigest(f.sessionToken) || version != 1 || runs != want || attempts != want || jobs != want || outbox != want || receipts != 1 {
+			if err != nil || stamp != accounts.SessionTokenDigest(f.sessionToken) || version != 1 || runs != want || attempts != want || jobs != want || outbox != want || receipts != 1 {
 				t.Fatalf("replay changed command stamp or duplicated facts: version=%d runs=%d attempts=%d jobs=%d outbox=%d receipts=%d err=%v", version, runs, attempts, jobs, outbox, receipts, err)
 			}
 		})
@@ -868,7 +868,7 @@ func TestReviewReceiptSessionAndServiceBoundariesPostgres(t *testing.T) {
 	if _, err := f.environment.harness.pool.Exec(ctxB, `UPDATE cases SET member_ids=$2 WHERE id=$1`, f.caseID, fmt.Sprintf(`["%s"]`, actor.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.environment.harness.pool.Exec(ctxB, `UPDATE sessions SET context_version=context_version+1 WHERE token=$1`, sessionTokenDigest(token)); err != nil {
+	if _, err := f.environment.harness.pool.Exec(ctxB, `UPDATE sessions SET context_version=context_version+1 WHERE token=$1`, accounts.SessionTokenDigest(token)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := execution.StartReviewAsync(WithReviewIdempotency(ctxB, "boundary"), actor, f.caseID); err == nil {
@@ -878,7 +878,7 @@ func TestReviewReceiptSessionAndServiceBoundariesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.environment.harness.pool.Exec(ctxB, `UPDATE sessions SET expires_at='2000-01-01T00:00:00Z' WHERE token=$1`, sessionTokenDigest(token)); err != nil {
+	if _, err := f.environment.harness.pool.Exec(ctxB, `UPDATE sessions SET expires_at='2000-01-01T00:00:00Z' WHERE token=$1`, accounts.SessionTokenDigest(token)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := execution.StartReviewAsync(WithReviewIdempotency(ctxB, "boundary"), actor, f.caseID); err == nil {
@@ -1093,7 +1093,7 @@ func TestReviewReceiptLegacyMigrationPreservesPostgres(t *testing.T) {
 			if replay, err := execution.StartReviewAsync(WithReviewIdempotency(ctxA, "pre-upgrade"), f.admin, f.caseID); err != nil || replay != original {
 				t.Fatalf("same original session lost its receipt after readiness changed: %+v %v", replay, err)
 			}
-			if _, err := f.environment.harness.pool.Exec(ctxA, `UPDATE sessions SET context_version=context_version+1 WHERE token=$1`, sessionTokenDigest(f.sessionToken)); err != nil {
+			if _, err := f.environment.harness.pool.Exec(ctxA, `UPDATE sessions SET context_version=context_version+1 WHERE token=$1`, accounts.SessionTokenDigest(f.sessionToken)); err != nil {
 				t.Fatal(err)
 			}
 			rebound, _, err := f.core.AuthenticateSession(context.Background(), f.sessionToken)
@@ -1526,7 +1526,7 @@ func TestReviewReceiptOriginDiffersFromCaseOrganizationPostgres(t *testing.T) {
 	t.Run("origin_is_immutable_after_switch_and_logout", func(t *testing.T) {
 		var caseOrg, originOrg, stamp string
 		var version int64
-		if err := env.harness.pool.QueryRow(base, `SELECT org_id,command_origin_org,command_session,command_version FROM execution_write_receipts WHERE case_id=$1 AND idempotency_key='origin-key'`, caseID).Scan(&caseOrg, &originOrg, &stamp, &version); err != nil || caseOrg != "org-a" || originOrg != "org-b" || stamp != sessionTokenDigest(tokenB) || version != 1 {
+		if err := env.harness.pool.QueryRow(base, `SELECT org_id,command_origin_org,command_session,command_version FROM execution_write_receipts WHERE case_id=$1 AND idempotency_key='origin-key'`, caseID).Scan(&caseOrg, &originOrg, &stamp, &version); err != nil || caseOrg != "org-a" || originOrg != "org-b" || stamp != accounts.SessionTokenDigest(tokenB) || version != 1 {
 			t.Fatalf("incorrect frozen origin or session: case_org=%q origin=%q version=%d err=%v", caseOrg, originOrg, version, err)
 		}
 		// A caller-supplied origin is overwritten from the validated DB session.
@@ -1567,7 +1567,7 @@ func TestReviewReceiptOriginDiffersFromCaseOrganizationPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		var sessionExists bool
-		if err := env.harness.pool.QueryRow(base, `SELECT EXISTS(SELECT 1 FROM sessions WHERE token=$1)`, sessionTokenDigest(tokenB)).Scan(&sessionExists); err != nil || sessionExists {
+		if err := env.harness.pool.QueryRow(base, `SELECT EXISTS(SELECT 1 FROM sessions WHERE token=$1)`, accounts.SessionTokenDigest(tokenB)).Scan(&sessionExists); err != nil || sessionExists {
 			t.Fatalf("original session was not deleted: exists=%t err=%v", sessionExists, err)
 		}
 		if replay, err := execution.StartReviewAsync(WithReviewIdempotency(freshCtx, "origin-key"), fresh, caseID); err != nil || replay != original {
@@ -1642,9 +1642,9 @@ func TestReviewReceiptOriginDiffersFromCaseOrganizationPostgres(t *testing.T) {
 		if err := env.harness.pool.QueryRow(base, `SELECT command_session FROM execution_write_receipts WHERE case_id=$1 AND idempotency_key='subtree-origin'`, caseID).Scan(&winningStamp); err != nil {
 			t.Fatal(err)
 		}
-		if winningStamp == sessionTokenDigest(initialToken) {
+		if winningStamp == accounts.SessionTokenDigest(initialToken) {
 			token = initialToken
-		} else if winningStamp != sessionTokenDigest(token) {
+		} else if winningStamp != accounts.SessionTokenDigest(token) {
 			t.Fatal("receipt was not stamped with an admitting session")
 		}
 		freshCtx, fresh, _ := login(memberB)
@@ -1686,7 +1686,7 @@ func TestReviewReceiptOriginDiffersFromCaseOrganizationPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		var sessionExists bool
-		if err := env.harness.pool.QueryRow(base, `SELECT EXISTS(SELECT 1 FROM sessions WHERE token=$1)`, sessionTokenDigest(token)).Scan(&sessionExists); err != nil || sessionExists {
+		if err := env.harness.pool.QueryRow(base, `SELECT EXISTS(SELECT 1 FROM sessions WHERE token=$1)`, accounts.SessionTokenDigest(token)).Scan(&sessionExists); err != nil || sessionExists {
 			t.Fatalf("original readmission session was not deleted: exists=%t err=%v", sessionExists, err)
 		}
 		if replay, err := execution.StartReviewAsync(readmissionContext(freshCtx, "subtree-origin", first), fresh, caseID); err != nil || replay != accepted {

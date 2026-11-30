@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-12
-// Updated: 2026-11-14
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -22,6 +22,7 @@ import (
 	"contractaudit/internal/execution/steps"
 	"contractaudit/internal/model"
 	platformpostgres "contractaudit/internal/platform/postgres"
+	"contractaudit/internal/toolcontract"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -188,7 +189,7 @@ func TestAgentStepCheckpointTakeoverReuseAndFences(t *testing.T) {
 		PlannerID: "planner-test", PlannerConfigurationID: "planner-config-test", ToolCatalogVersion: "catalog-test",
 		ToolCatalogSHA256: strings.Repeat("a", 64), ToolID: "test.read", ToolVersion: "v1",
 		ToolConfigurationSHA256: strings.Repeat("b", 64), InputSHA256: strings.Repeat("d", 64),
-	}); !errors.Is(err, errAttemptTerminal) && !errors.Is(err, ErrToolScopeUnavailable) {
+	}); !errors.Is(err, errAttemptTerminal) && !errors.Is(err, toolcontract.ErrScopeUnavailable) {
 		t.Fatalf("terminal attempt accepted a new Agent step: %v", err)
 	}
 	var terminalSteps int

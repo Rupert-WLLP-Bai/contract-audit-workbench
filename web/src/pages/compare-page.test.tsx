@@ -3,20 +3,22 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { chooseOption, renderWithAntd as render } from "../test/antd";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProfessionalModeProvider, useProfessionalMode } from "../components/app-shell-preferences";
 import { setSessionIdentity } from "../api/http";
 import { queryKeys } from "../api/queries";
+import { workbenchSnapshotKey } from "../api/workbench-queries";
+import { actorReadContextKey } from "../domain/actor-read-context";
 import type {
   Actor,
   EvidenceAnchor,
@@ -52,6 +54,7 @@ const actor: Actor = {
   context_switch_enabled: false,
 };
 const clients: QueryClient[] = [];
+const snapshotKey = workbenchSnapshotKey("week", actorReadContextKey(actor));
 
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
@@ -542,7 +545,12 @@ function TestProfessionalMode() {
   );
 }
 
-function open(service = new CompareService(), entry = "/compare?case_id=case-main", gcTime = 0) {
+function open(
+  service = new CompareService(),
+  entry = "/compare?case_id=case-main",
+  gcTime = 0,
+  warmSnapshot?: WorkbenchSnapshot,
+) {
   vi.stubGlobal("fetch", vi.fn(service.fetch));
   const client = new QueryClient({
     defaultOptions: {
@@ -551,6 +559,8 @@ function open(service = new CompareService(), entry = "/compare?case_id=case-mai
     },
   });
   clients.push(client);
+  client.setQueryData(queryKeys.session, actor);
+  if (warmSnapshot) client.setQueryData(snapshotKey, warmSnapshot);
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
@@ -633,6 +643,50 @@ afterEach(() => {
 });
 
 describe("ComparePage frozen run selection", () => {
+  it.each(["online", "paused"])(
+    "rechecks a warm snapshot before choosing cases (%s)",
+    async (mode) => {
+      const service = new CompareService();
+      const gate = Promise.withResolvers<void>();
+      service.snapshotGate = gate;
+      service.snapshotFailures.push(403);
+      if (mode === "paused") onlineManager.setOnline(false);
+      try {
+        const { client } = open(service, "/compare", 0, service.data);
+        expect(await screen.findByText("正在读取可比较的真实审查记录")).toBeVisible();
+        if (mode === "paused")
+          expect(client.getQueryState(snapshotKey)?.fetchStatus).toBe("paused");
+        expect(screen.getByLabelText("路由查询")).toHaveTextContent(/^$/);
+        expect(screen.queryByLabelText("当前版本材料解析正文")).not.toBeInTheDocument();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+        gate.resolve();
+      }
+      expect(await screen.findByText("版本对照数据没有加载")).toBeVisible();
+      expect(screen.getByLabelText("路由查询")).toHaveTextContent(/^$/);
+    },
+  );
+
+  it("waits for a fresh snapshot when the authorization context changes", async () => {
+    const { client, service } = open();
+    expect(await screen.findByLabelText("当前版本材料解析正文")).toBeVisible();
+    const gate = Promise.withResolvers<void>();
+    service.snapshotGate = gate;
+    service.data = { ...service.data, cases: [], runs: [] };
+    const nextActor = {
+      ...actor,
+      active_context: { ...actor.active_context!, context_version: "2" },
+    } satisfies Actor;
+    try {
+      act(() => client.setQueryData(queryKeys.session, nextActor));
+      expect(await screen.findByText("正在读取可比较的真实审查记录")).toBeVisible();
+      expect(screen.queryByLabelText("当前版本材料解析正文")).not.toBeInTheDocument();
+    } finally {
+      gate.resolve();
+    }
+    expect(await screen.findByText("审查身份未确认，无法读取发现。")).toBeInTheDocument();
+  });
+
   it("pins both initial sides across a new run, reorder, retry and browser history", async () => {
     const { service, client, user } = open();
     await user.click(screen.getByRole("button", { name: "专业模式" }));
@@ -648,7 +702,7 @@ describe("ComparePage frozen run selection", () => {
         .reverse(),
     ];
     service.data = { ...service.data, runs: nextRuns };
-    act(() => client.setQueryData(queryKeys.workbench("week"), service.data));
+    act(() => client.setQueryData(snapshotKey, service.data));
     const params = new URLSearchParams(screen.getByLabelText("路由查询").textContent ?? "");
     expect(params.get("case_id")).toBe("case-main");
     expect(params.get("left_run_id")).toBe("run-a");
@@ -1802,7 +1856,7 @@ describe("ComparePage unavailable data", () => {
       expect(screen.getByLabelText("路由查询")).toHaveTextContent("left_run_only=1"),
     );
     act(() =>
-      client.setQueryData(queryKeys.workbench("week"), {
+      client.setQueryData(snapshotKey, {
         ...service.data,
         cases: originalCases.filter((item) => item.id !== "case-main"),
       }),
@@ -1811,9 +1865,7 @@ describe("ComparePage unavailable data", () => {
       expect(screen.queryByLabelText("当前版本材料解析正文")).not.toBeInTheDocument(),
     );
     service.reviewFailures.set("run-a", 403);
-    act(() =>
-      client.setQueryData(queryKeys.workbench("week"), { ...service.data, cases: originalCases }),
-    );
+    act(() => client.setQueryData(snapshotKey, { ...service.data, cases: originalCases }));
     await waitFor(() =>
       expect(
         service.requests.filter((request) => request.includes("/reviews/run-a")).length,
@@ -1833,7 +1885,7 @@ describe("ComparePage unavailable data", () => {
     );
     expect(await screen.findByText("质保期为24个月。")).toBeVisible();
     act(() =>
-      client.setQueryData(queryKeys.workbench("week"), {
+      client.setQueryData(snapshotKey, {
         ...service.data,
         cases: originalCases.filter((item) => item.id !== "case-main"),
       }),
@@ -1842,9 +1894,7 @@ describe("ComparePage unavailable data", () => {
     const gate = Promise.withResolvers<void>();
     service.reviewGates.set("run-z", gate);
     service.reviewFailures.set("run-z", 403);
-    act(() =>
-      client.setQueryData(queryKeys.workbench("week"), { ...service.data, cases: originalCases }),
-    );
+    act(() => client.setQueryData(snapshotKey, { ...service.data, cases: originalCases }));
     await waitFor(() =>
       expect(
         service.requests.filter((request) => request.includes("/reviews/run-z")).length,

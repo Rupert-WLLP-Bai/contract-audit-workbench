@@ -3,17 +3,19 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-14
-// Updated: 2026-11-14
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
 package httpapi
 
 import (
+	"net/http"
+
+	"contractaudit/internal/accounts"
 	contract "contractaudit/internal/contract/model"
 	"contractaudit/internal/store"
-	"net/http"
 )
 
 func registerClauseProposalRoutes(mux *http.ServeMux, h *handler) {
@@ -32,28 +34,11 @@ func (h *handler) listClauseProposals(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 func (h *handler) createClauseProposal(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.actor(w, r)
-	if !ok {
-		return
-	}
-	var input contract.ClauseProposalCreate
-	if err := readJSON(w, r, &input); err != nil {
-		writeErr(w, err)
-		return
-	}
-	key, err := requiredIdempotencyKey(r)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	input.CaseID = r.PathValue("caseID")
-	input.IdempotencyKey = key
-	item, err := h.store.CreateClauseProposal(r.Context(), user, input)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, item)
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, input contract.ClauseProposalCreate, key string) (any, error) {
+		input.CaseID = req.PathValue("caseID")
+		input.IdempotencyKey = key
+		return h.store.CreateClauseProposal(req.Context(), user, input)
+	})
 }
 func (h *handler) deriveClauseText(w http.ResponseWriter, r *http.Request) {
 	user, ok := h.actor(w, r)
@@ -76,26 +61,9 @@ func (h *handler) deriveClauseText(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"text": text, "format": "derived_plain_text"})
 }
 func (h *handler) decideClauseProposal(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.actor(w, r)
-	if !ok {
-		return
-	}
-	var input contract.ClauseProposalDecision
-	if err := readJSON(w, r, &input); err != nil {
-		writeErr(w, err)
-		return
-	}
-	key, err := requiredIdempotencyKey(r)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	input.IdempotencyKey = key
-	ctx := store.WithClauseDocumentSession(r.Context(), audienceCookieValue(r, "client"))
-	item, err := h.store.DecideClauseProposal(ctx, user, r.PathValue("caseID"), r.PathValue("proposalID"), input)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, item)
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusOK, func(user accounts.User, req *http.Request, input contract.ClauseProposalDecision, key string) (any, error) {
+		input.IdempotencyKey = key
+		ctx := store.WithClauseDocumentSession(req.Context(), audienceCookieValue(req, "client"))
+		return h.store.DecideClauseProposal(ctx, user, req.PathValue("caseID"), req.PathValue("proposalID"), input)
+	})
 }

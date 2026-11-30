@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-20
-// Revision: r7
+// Updated: 2026-11-28
+// Revision: r8
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -30,14 +30,14 @@ import { PageStatus } from "../components/page-status";
 import { ListPage, ObjectDetailPage } from "../components/page-patterns";
 import { StatusText } from "../components/status-text";
 import { errorMessage } from "../api/http";
+import { useSession } from "../api/queries";
 import {
   useCreateSubject,
   useSubject,
   useSubjectCaseLinks,
   useSubjectHistory,
   useSubjects,
-  useSession,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type { SubjectSummary } from "../api/types";
 import { businessStatusLabel, businessStatusTone, formatDateTime } from "../domain/review";
 import {

@@ -3,17 +3,21 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-12
-// Updated: 2026-11-14
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient } from "@tanstack/react-query";
 import * as client from "react-dom/client";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import * as sessionIdentity from "./api/http";
+import * as decisionDrafts from "./hooks/decision-drafts";
+import * as evidenceDrafts from "./features/review/evidence-request-drafts";
 import { mountApplication } from "./bootstrap";
 
 // Keep real React, the renderer, router and bootstrap; theme setup is outside
@@ -84,4 +88,32 @@ it("recovers a render failure after browser Back with a reload of the same evide
   expect(window.location.pathname + window.location.search + window.location.hash).toBe(
     evidenceAddress,
   );
+});
+
+it("clears session state in order when another tab changes context", () => {
+  const clearDecision = vi.spyOn(decisionDrafts, "clearAllDecisionDrafts");
+  const invalidate = vi.spyOn(sessionIdentity, "invalidateSessionIdentity");
+  const clearEvidence = vi.spyOn(evidenceDrafts, "clearAllEvidenceDrafts");
+  const cancel = vi.spyOn(QueryClient.prototype, "cancelQueries");
+  const remove = vi.spyOn(QueryClient.prototype, "removeQueries");
+  const reset = vi.spyOn(QueryClient.prototype, "resetQueries");
+  const signal = "caw:session-context-invalidated";
+
+  window.dispatchEvent(new StorageEvent("storage", { key: "unrelated", newValue: "signal" }));
+  expect(reset).not.toHaveBeenCalled();
+
+  window.dispatchEvent(new StorageEvent("storage", { key: signal, newValue: "signal" }));
+  window.dispatchEvent(new StorageEvent("storage", { key: signal, oldValue: "signal" }));
+
+  expect(clearDecision).toHaveBeenCalledOnce();
+  expect(invalidate).toHaveBeenCalledOnce();
+  expect(clearEvidence).toHaveBeenCalledOnce();
+  expect(cancel).toHaveBeenCalled();
+  expect(remove).toHaveBeenCalled();
+  expect(reset).toHaveBeenCalledExactlyOnceWith({ queryKey: ["session"] });
+  expect(clearDecision).toHaveBeenCalledBefore(invalidate);
+  expect(invalidate).toHaveBeenCalledBefore(clearEvidence);
+  expect(clearEvidence).toHaveBeenCalledBefore(cancel);
+  expect(cancel).toHaveBeenCalledBefore(remove);
+  expect(remove).toHaveBeenCalledBefore(reset);
 });

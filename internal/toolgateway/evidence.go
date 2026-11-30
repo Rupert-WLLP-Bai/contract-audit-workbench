@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -27,72 +27,23 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/rulepack"
-	"contractaudit/internal/store"
 	"contractaudit/internal/telecom"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 type toolArguments struct {
-	caseID       string
-	runID        string
-	attemptID    string
-	capabilityID string
-	deadline     time.Time
-}
-
-type evidencePayload struct {
-	SchemaVersion string         `json:"schema_version"`
-	ToolVersion   string         `json:"tool_version"`
-	CaseID        string         `json:"case_id"`
-	RunID         string         `json:"run_id"`
-	AttemptID     string         `json:"attempt_id"`
-	CapabilityID  string         `json:"capability_id"`
-	Status        string         `json:"status"`
-	Facts         []evidenceFact `json:"facts"`
-}
-
-type evidenceFact struct {
-	RuleID            string             `json:"rule_id"`
-	ObjectRef         string             `json:"object_ref"`
-	Value             string             `json:"value"`
-	Unit              string             `json:"unit"`
-	MeasurementWindow string             `json:"measurement_window,omitempty"`
-	TimeZone          string             `json:"time_zone,omitempty"`
-	Calendar          string             `json:"calendar,omitempty"`
-	OutageDefinition  string             `json:"outage_definition,omitempty"`
-	Exclusions        []string           `json:"exclusions,omitempty"`
-	Basis             string             `json:"basis,omitempty"`
-	Citations         []evidenceCitation `json:"citations"`
-}
-
-type evidenceCitation struct {
-	DocumentID           string `json:"document_id"`
-	Filename             string `json:"filename"`
-	DocumentRole         string `json:"document_role"`
-	OriginalDigest       string `json:"original_digest"`
-	ParsedDocumentID     string `json:"parsed_document_id"`
-	ParserID             string `json:"parser_id"`
-	ParserVersion        string `json:"parser_version"`
-	ConfigHash           string `json:"config_hash"`
-	NormalizationVersion string `json:"normalization_version"`
-	NormalizedDigest     string `json:"normalized_digest"`
-	ArtifactDigest       string `json:"artifact_digest"`
-	SourceVersion        string `json:"source_version"`
-	SourceDigest         string `json:"source_digest"`
-	Start                int    `json:"start"`
-	End                  int    `json:"end"`
-	Quote                string `json:"quote"`
+	caseID     string
+	runID      string
+	attemptID  string
+	capability toolcontract.EvidenceCapability
+	deadline   time.Time
 }
 
 type frozenSource struct {
-	document store.Document
-	parsed   *store.ParsedDocument
+	document toolcontract.OriginalDocument
+	parsed   *toolcontract.ParsedDocument
 	text     string
-}
-
-var capabilityRuleIDs = map[string]string{
-	"dedicated_line.minimum_bandwidth":    "ENT-TECH-BW-001",
-	"dedicated_line.monthly_availability": "ENT-TECH-SLA-001",
-	"payment.advance_ratio.ceiling":       "ENT-COM-ADV-001",
 }
 
 func parseToolArguments(raw json.RawMessage) (toolArguments, *rpcFailure) {
@@ -142,14 +93,15 @@ func parseToolSelection(fields map[string]json.RawMessage) (toolArguments, *rpcF
 	if !ok {
 		return toolArguments{}, invalidParams("All evidence selection fields are required strings.")
 	}
-	args.capabilityID, ok = requiredToolArgument(fields, "capability_id")
+	capabilityID, ok := requiredToolArgument(fields, "capability_id")
 	if !ok {
 		return toolArguments{}, invalidParams("All evidence selection fields are required strings.")
 	}
-	if !validIdentifier(args.caseID) || !validIdentifier(args.runID) || !validIdentifier(args.attemptID) {
+	if !toolwire.ValidEvidenceIdentifier(args.caseID) || !toolwire.ValidEvidenceIdentifier(args.runID) || !toolwire.ValidEvidenceIdentifier(args.attemptID) {
 		return toolArguments{}, invalidParams("Case, run, and attempt identities must be bounded identifiers.")
 	}
-	if _, ok := capabilityRuleIDs[args.capabilityID]; !ok {
+	args.capability, ok = toolcontract.LookupEvidenceCapability(capabilityID)
+	if !ok {
 		return toolArguments{}, invalidParams("Capability is not supported by this tool version.")
 	}
 	return args, nil
@@ -167,33 +119,10 @@ func parseToolDeadline(fields map[string]json.RawMessage) (time.Time, *rpcFailur
 	}
 	deadline, err := time.Parse(time.RFC3339Nano, deadlineText)
 	now := time.Now()
-	if err != nil || !deadline.After(now) || deadline.After(now.Add(time.Duration(maxCallDeadline)*time.Second)) {
+	if err != nil || !deadline.After(now) || deadline.After(now.Add(toolwire.EvidenceMaxDeadline)) {
 		return time.Time{}, &rpcFailure{status: http.StatusBadRequest, code: codeInvalidParams, message: "Deadline must be in the future and no more than 60 seconds away.", data: map[string]string{"code": "invalid_deadline"}}
 	}
 	return deadline, nil
-}
-
-func validIdentifier(value string) bool {
-	if value == "" || len(value) > 128 || strings.TrimSpace(value) != value {
-		return false
-	}
-	for i := range value {
-		if !validIdentifierCharacter(value[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func validIdentifierCharacter(c byte) bool {
-	if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
-		return true
-	}
-	return validIdentifierPunctuation(c)
-}
-
-func validIdentifierPunctuation(c byte) bool {
-	return strings.ContainsRune("-_.:", rune(c))
 }
 
 // logStoreFailure keeps the raw storage error in the server log and never in the
@@ -232,35 +161,31 @@ func nonNilContext(parent context.Context) context.Context {
 	return parent
 }
 
-func (h *handler) loadFrozenWorkspace(ctx context.Context, user accounts.User, args toolArguments) (store.Workspace, *rpcFailure) {
+func (h *handler) loadFrozenWorkspace(ctx context.Context, user accounts.User, args toolArguments) (toolcontract.FrozenWorkspace, *rpcFailure) {
 	if err := ctx.Err(); err != nil {
-		return store.Workspace{}, storeFailure(ctx, err)
+		return toolcontract.FrozenWorkspace{}, storeFailure(ctx, err)
 	}
-	workspace, err := h.store.WorkspaceAttempt(user, args.caseID, args.runID, args.attemptID)
+	workspace, err := h.store.ReadToolEvidence(user, args.caseID, args.runID, args.attemptID)
 	if err != nil {
 		logStoreFailure("workspace_attempt", err)
-		return store.Workspace{}, storeFailure(ctx, err)
+		return toolcontract.FrozenWorkspace{}, storeFailure(ctx, err)
 	}
 	if failure := validateWorkspaceBinding(user, args, workspace); failure != nil {
-		return store.Workspace{}, failure
+		return toolcontract.FrozenWorkspace{}, failure
 	}
-	if !supportsDedicatedLineService(workspace.Case) {
-		return store.Workspace{}, &rpcFailure{status: http.StatusUnprocessableEntity, code: codeInvalidParams, message: "This capability is only available for enterprise dedicated-line service cases.", data: map[string]string{"code": "unsupported_case_scope"}}
+	if !toolcontract.SupportsDedicatedLineService(workspace.Case.BusinessLine, workspace.Case.Scenario, workspace.Case.ContractType) {
+		return toolcontract.FrozenWorkspace{}, &rpcFailure{status: http.StatusUnprocessableEntity, code: codeInvalidParams, message: "This capability is only available for enterprise dedicated-line service cases.", data: map[string]string{"code": "unsupported_case_scope"}}
 	}
 	if err := ctx.Err(); err != nil {
-		return store.Workspace{}, storeFailure(ctx, err)
+		return toolcontract.FrozenWorkspace{}, storeFailure(ctx, err)
 	}
 	return workspace, nil
 }
 
-func supportsDedicatedLineService(caseData store.Case) bool {
-	return caseData.BusinessLine == "ENT" && caseData.Scenario == "telecom_dedicated_line" && caseData.ContractType == "service"
-}
-
 func (h *handler) reserveFrozenEvidenceCall(parent, ctx context.Context, user accounts.User, args toolArguments) (string, *rpcFailure) {
-	callID, err := h.store.ReserveToolCall(ctx, user, store.ToolCallRequest{
+	callID, err := h.store.ReserveToolCall(ctx, user, toolcontract.CallRequest{
 		CaseID: args.caseID, RunID: args.runID, AttemptID: args.attemptID,
-		CapabilityID: args.capabilityID, ToolVersion: ToolVersion, Deadline: args.deadline,
+		CapabilityID: args.capability.CapabilityID, ToolVersion: toolwire.EvidenceToolVersion, Deadline: args.deadline,
 	})
 	if err != nil {
 		logStoreFailure("reserve_tool_call", err)
@@ -285,7 +210,7 @@ func invalidReservationFailure() *rpcFailure {
 	return &rpcFailure{status: http.StatusInternalServerError, code: codeInternalError, message: "Gateway storage returned an invalid reservation."}
 }
 
-func (h *handler) completeFrozenEvidenceCall(parent, ctx context.Context, user accounts.User, args toolArguments, workspace store.Workspace, callID string) ([]byte, *rpcFailure) {
+func (h *handler) completeFrozenEvidenceCall(parent, ctx context.Context, user accounts.User, args toolArguments, workspace toolcontract.FrozenWorkspace, callID string) ([]byte, *rpcFailure) {
 	status := "failed"
 	var outputBytes int64
 	finish := func() *rpcFailure {
@@ -321,37 +246,37 @@ func (h *handler) completeFrozenEvidenceCall(parent, ctx context.Context, user a
 	return encoded, nil
 }
 
-func (h *handler) readStableEvidencePayload(ctx context.Context, user accounts.User, args toolArguments, workspace store.Workspace) (evidencePayload, *rpcFailure) {
+func (h *handler) readStableEvidencePayload(ctx context.Context, user accounts.User, args toolArguments, workspace toolcontract.FrozenWorkspace) (toolwire.Evidence, *rpcFailure) {
 	payload, err := buildEvidencePayload(ctx, user, args, workspace)
 	if err != nil {
-		return evidencePayload{}, evidenceFailure(ctx, err)
+		return toolwire.Evidence{}, evidenceFailure(ctx, err)
 	}
 	if err := ctx.Err(); err != nil {
-		return evidencePayload{}, storeFailure(ctx, err)
+		return toolwire.Evidence{}, storeFailure(ctx, err)
 	}
-	current, err := h.store.WorkspaceAttempt(user, args.caseID, args.runID, args.attemptID)
+	current, err := h.store.ReadToolEvidence(user, args.caseID, args.runID, args.attemptID)
 	if err != nil {
 		logStoreFailure("workspace_recheck", err)
-		return evidencePayload{}, storeFailure(ctx, err)
+		return toolwire.Evidence{}, storeFailure(ctx, err)
 	}
 	if failure := validateWorkspaceBinding(user, args, current); failure != nil {
-		return evidencePayload{}, failure
+		return toolwire.Evidence{}, failure
 	}
 	if workspaceSignature(workspace) != workspaceSignature(current) {
-		return evidencePayload{}, &rpcFailure{status: http.StatusConflict, code: codeInternalError, message: "Frozen attempt evidence changed during the read.", data: map[string]string{"code": "frozen_attempt_changed"}}
+		return toolwire.Evidence{}, &rpcFailure{status: http.StatusConflict, code: codeInternalError, message: "Frozen attempt evidence changed during the read.", data: map[string]string{"code": "frozen_attempt_changed"}}
 	}
 	if err := ctx.Err(); err != nil {
-		return evidencePayload{}, storeFailure(ctx, err)
+		return toolwire.Evidence{}, storeFailure(ctx, err)
 	}
 	return payload, nil
 }
 
-func encodeEvidenceResult(payload evidencePayload) ([]byte, *rpcFailure) {
+func encodeEvidenceResult(payload toolwire.Evidence) ([]byte, *rpcFailure) {
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, &rpcFailure{status: http.StatusInternalServerError, code: codeInternalError, message: "Evidence result could not be serialized."}
 	}
-	if len(encoded) > maxToolResult {
+	if len(encoded) > toolwire.EvidenceMaxPayloadBytes {
 		return nil, &rpcFailure{status: http.StatusRequestEntityTooLarge, code: codeInternalError, message: "Evidence result exceeds the configured output limit.", data: map[string]string{"code": "tool_output_too_large"}}
 	}
 	return encoded, nil
@@ -367,7 +292,7 @@ func completionStatus(parent, callCtx context.Context) string {
 	return "failed"
 }
 
-func validateWorkspaceBinding(user accounts.User, args toolArguments, workspace store.Workspace) *rpcFailure {
+func validateWorkspaceBinding(user accounts.User, args toolArguments, workspace toolcontract.FrozenWorkspace) *rpcFailure {
 	tenantID := accounts.Tenant(user)
 	if !workspaceCaseMatches(tenantID, args, workspace) || !workspaceAttemptMatches(args, workspace) {
 		return &rpcFailure{status: http.StatusNotFound, code: codeInternalError, message: "No matching frozen attempt is available."}
@@ -375,15 +300,15 @@ func validateWorkspaceBinding(user accounts.User, args toolArguments, workspace 
 	return nil
 }
 
-func workspaceCaseMatches(tenantID string, args toolArguments, workspace store.Workspace) bool {
-	return workspace.Case.ID == args.caseID && workspace.Case.TenantID == tenantID && workspace.Snapshot.RunID == args.runID
+func workspaceCaseMatches(tenantID string, args toolArguments, workspace toolcontract.FrozenWorkspace) bool {
+	return workspace.Case.ID == args.caseID && workspace.Case.TenantID == tenantID && workspace.SnapshotRunID == args.runID
 }
 
-func workspaceAttemptMatches(args toolArguments, workspace store.Workspace) bool {
-	if workspace.Execution == nil || workspace.Execution.Attempt == nil {
+func workspaceAttemptMatches(args toolArguments, workspace toolcontract.FrozenWorkspace) bool {
+	if workspace.Attempt == nil {
 		return false
 	}
-	attempt := workspace.Execution.Attempt
+	attempt := workspace.Attempt
 	return attempt.ID == args.attemptID && attempt.RunID == args.runID && attempt.HistoryKind == "frozen" && attempt.InputHash != nil && *attempt.InputHash != ""
 }
 
@@ -409,39 +334,39 @@ var (
 	errEvidenceLimit  = errors.New("evidence processing limit exceeded")
 )
 
-func buildEvidencePayload(ctx context.Context, user accounts.User, args toolArguments, workspace store.Workspace) (evidencePayload, error) {
+func buildEvidencePayload(ctx context.Context, user accounts.User, args toolArguments, workspace toolcontract.FrozenWorkspace) (toolwire.Evidence, error) {
 	if err := ctx.Err(); err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
-	pinned, err := pinnedDocumentIDs(workspace.Execution.Attempt.ParsedDocumentIDs)
+	pinned, err := pinnedDocumentIDs(workspace.Attempt.ParsedDocumentIDs)
 	if err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
 	sources, ruleSources, err := selectFrozenSources(ctx, user, args, workspace, pinned)
 	if err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
 	facts, err := telecom.Extract(rulepack.Request{
 		BusinessLine: workspace.Case.BusinessLine, Scenario: workspace.Case.Scenario,
 		ContractType: workspace.Case.ContractType, Sources: ruleSources,
 	})
 	if err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
-	selected, err := selectCapabilityFacts(ctx, facts, args.capabilityID)
+	selected, err := selectCapabilityFacts(ctx, facts, args.capability.RuleID)
 	if err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
 	evidence, err := assembleEvidence(ctx, user, args, sources, selected)
 	if err != nil {
-		return evidencePayload{}, err
+		return toolwire.Evidence{}, err
 	}
 	encoded, err := json.Marshal(evidence)
 	if err != nil {
-		return evidencePayload{}, fmt.Errorf("encode evidence payload: %w", err)
+		return toolwire.Evidence{}, fmt.Errorf("encode evidence payload: %w", err)
 	}
-	if len(encoded) > maxToolResult {
-		return evidencePayload{}, errEvidenceLimit
+	if len(encoded) > toolwire.EvidenceMaxPayloadBytes {
+		return toolwire.Evidence{}, errEvidenceLimit
 	}
 	return evidence, nil
 }
@@ -463,7 +388,7 @@ func pinnedDocumentIDs(ids []string) (map[string]struct{}, error) {
 	return pinned, nil
 }
 
-func selectFrozenSources(ctx context.Context, user accounts.User, args toolArguments, workspace store.Workspace, pinned map[string]struct{}) ([]frozenSource, []rulepack.Source, error) {
+func selectFrozenSources(ctx context.Context, user accounts.User, args toolArguments, workspace toolcontract.FrozenWorkspace, pinned map[string]struct{}) ([]frozenSource, []rulepack.Source, error) {
 	sources := make([]frozenSource, 0, len(pinned))
 	ruleSources := make([]rulepack.Source, 0, len(pinned))
 	seenPinned := make(map[string]struct{}, len(pinned))
@@ -489,7 +414,7 @@ func selectFrozenSources(ctx context.Context, user accounts.User, args toolArgum
 	return sources, ruleSources, nil
 }
 
-func collectFrozenSource(ctx context.Context, item store.Interpreted, user accounts.User, args toolArguments, pinned, seen map[string]struct{}) (frozenSource, rulepack.Source, bool, int, error) {
+func collectFrozenSource(ctx context.Context, item toolcontract.EvidenceDocument, user accounts.User, args toolArguments, pinned, seen map[string]struct{}) (frozenSource, rulepack.Source, bool, int, error) {
 	if err := ctx.Err(); err != nil {
 		return frozenSource{}, rulepack.Source{}, false, 0, err
 	}
@@ -520,7 +445,7 @@ func finalizeFrozenSources(sources []frozenSource, ruleSources []rulepack.Source
 	return nil
 }
 
-func selectedFrozenSource(item store.Interpreted, user accounts.User, args toolArguments) (frozenSource, rulepack.Source, bool, error) {
+func selectedFrozenSource(item toolcontract.EvidenceDocument, user accounts.User, args toolArguments) (frozenSource, rulepack.Source, bool, error) {
 	if err := validateFrozenDocumentIdentity(item, user, args); err != nil {
 		return frozenSource{}, rulepack.Source{}, false, err
 	}
@@ -537,7 +462,7 @@ func selectedFrozenSource(item store.Interpreted, user accounts.User, args toolA
 	return source, ruleSource, true, nil
 }
 
-func validateFrozenDocumentIdentity(item store.Interpreted, user accounts.User, args toolArguments) error {
+func validateFrozenDocumentIdentity(item toolcontract.EvidenceDocument, user accounts.User, args toolArguments) error {
 	parsed := item.ParsedDocument
 	if item.Document.CaseID != args.caseID || item.Document.TenantID != accounts.Tenant(user) || item.Document.Digest == "" || parsed.DocumentID != item.Document.ID || parsed.OriginalDigest != item.Document.Digest || parsed.ArtifactDigest == "" {
 		return errFrozenIdentity
@@ -545,7 +470,7 @@ func validateFrozenDocumentIdentity(item store.Interpreted, user accounts.User, 
 	return nil
 }
 
-func validateFrozenParsedDocument(item store.Interpreted) (string, error) {
+func validateFrozenParsedDocument(item toolcontract.EvidenceDocument) (string, error) {
 	parsed := item.ParsedDocument
 	if !validFrozenParsedText(item) {
 		return "", errFrozenIdentity
@@ -558,47 +483,46 @@ func validateFrozenParsedDocument(item store.Interpreted) (string, error) {
 	return normalizedDigest, nil
 }
 
-func validFrozenParsedText(item store.Interpreted) bool {
+func validFrozenParsedText(item toolcontract.EvidenceDocument) bool {
 	parsed := item.ParsedDocument
 	return parsed.ParserID != "" && parsed.ParserVersion != "" && parsed.ConfigHash != "" &&
 		parsed.NormalizationVersion != "" && parsed.NormalizedDigest != "" && parsed.Text != "" &&
 		item.Text == parsed.Text && utf8.ValidString(parsed.Text)
 }
 
-func selectCapabilityFacts(ctx context.Context, facts []rulepack.Fact, capabilityID string) ([]rulepack.Fact, error) {
-	wantedRule := capabilityRuleIDs[capabilityID]
+func selectCapabilityFacts(ctx context.Context, facts []rulepack.Fact, ruleID string) ([]rulepack.Fact, error) {
 	selected := make([]rulepack.Fact, 0, len(facts))
 	for _, fact := range facts {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if fact.RuleID == wantedRule {
+		if fact.RuleID == ruleID {
 			selected = append(selected, fact)
 		}
 	}
-	if len(selected) > maxFacts {
+	if len(selected) > toolwire.EvidenceMaxFacts {
 		return nil, errEvidenceLimit
 	}
 	return selected, nil
 }
 
-func assembleEvidence(ctx context.Context, user accounts.User, args toolArguments, sources []frozenSource, selected []rulepack.Fact) (evidencePayload, error) {
+func assembleEvidence(ctx context.Context, user accounts.User, args toolArguments, sources []frozenSource, selected []rulepack.Fact) (toolwire.Evidence, error) {
 	sourceByID := make(map[string]frozenSource, len(sources))
 	for _, source := range sources {
 		sourceByID[source.document.ID] = source
 	}
-	evidence := evidencePayload{
-		SchemaVersion: "frozen-evidence/v1", ToolVersion: ToolVersion,
-		CaseID: args.caseID, RunID: args.runID, AttemptID: args.attemptID, CapabilityID: args.capabilityID,
-		Status: "no_supported_statement", Facts: make([]evidenceFact, 0, len(selected)),
+	evidence := toolwire.Evidence{
+		SchemaVersion: toolwire.EvidenceSchemaVersion, ToolVersion: toolwire.EvidenceToolVersion,
+		CaseID: args.caseID, RunID: args.runID, AttemptID: args.attemptID, CapabilityID: args.capability.CapabilityID,
+		Status: toolwire.EvidenceNoStatement, Facts: make([]toolwire.EvidenceFact, 0, len(selected)),
 	}
 	for _, fact := range selected {
 		if err := ctx.Err(); err != nil {
-			return evidencePayload{}, err
+			return toolwire.Evidence{}, err
 		}
 		item, err := evidenceFactFromRuleFact(fact, sourceByID, user, args)
 		if err != nil {
-			return evidencePayload{}, err
+			return toolwire.Evidence{}, err
 		}
 		evidence.Facts = append(evidence.Facts, item)
 	}
@@ -613,35 +537,35 @@ func assembleEvidence(ctx context.Context, user accounts.User, args toolArgument
 		return left.Citations[0].Start < right.Citations[0].Start
 	})
 	if len(evidence.Facts) > 0 {
-		evidence.Status = "found"
+		evidence.Status = toolwire.EvidenceFound
 	}
 	return evidence, nil
 }
 
-func evidenceFactFromRuleFact(fact rulepack.Fact, sourceByID map[string]frozenSource, user accounts.User, args toolArguments) (evidenceFact, error) {
-	item := evidenceFact{RuleID: fact.RuleID, ObjectRef: fact.ObjectRef, Value: fact.Value, Unit: fact.Unit, MeasurementWindow: fact.MeasurementWindow, TimeZone: fact.TimeZone, Calendar: fact.Calendar, OutageDefinition: fact.OutageDefinition, Exclusions: fact.Exclusions, Basis: fact.Basis, Citations: make([]evidenceCitation, 0, len(fact.Citations))}
+func evidenceFactFromRuleFact(fact rulepack.Fact, sourceByID map[string]frozenSource, user accounts.User, args toolArguments) (toolwire.EvidenceFact, error) {
+	item := toolwire.EvidenceFact{RuleID: fact.RuleID, ObjectRef: fact.ObjectRef, Value: fact.Value, Unit: fact.Unit, MeasurementWindow: fact.MeasurementWindow, TimeZone: fact.TimeZone, Calendar: fact.Calendar, OutageDefinition: fact.OutageDefinition, Exclusions: fact.Exclusions, Basis: fact.Basis, Citations: make([]toolwire.EvidenceCitation, 0, len(fact.Citations))}
 	for _, cite := range fact.Citations {
 		citation, err := frozenCitation(cite, sourceByID, user, args)
 		if err != nil {
-			return evidenceFact{}, err
+			return toolwire.EvidenceFact{}, err
 		}
 		item.Citations = append(item.Citations, citation)
 	}
 	if len(item.Citations) == 0 {
-		return evidenceFact{}, errFrozenIdentity
+		return toolwire.EvidenceFact{}, errFrozenIdentity
 	}
 	return item, nil
 }
 
-func frozenCitation(cite rulepack.Citation, sources map[string]frozenSource, user accounts.User, args toolArguments) (evidenceCitation, error) {
+func frozenCitation(cite rulepack.Citation, sources map[string]frozenSource, user accounts.User, args toolArguments) (toolwire.EvidenceCitation, error) {
 	source, ok := sources[cite.SourceID]
 	if !validCitationBinding(cite, source, ok, user, args) {
-		return evidenceCitation{}, errFrozenIdentity
+		return toolwire.EvidenceCitation{}, errFrozenIdentity
 	}
 	if !validCitationQuote(cite, source.text) {
-		return evidenceCitation{}, errFrozenIdentity
+		return toolwire.EvidenceCitation{}, errFrozenIdentity
 	}
-	return evidenceCitation{DocumentID: source.document.ID, Filename: source.document.Filename, DocumentRole: source.document.Role, OriginalDigest: source.document.Digest, ParsedDocumentID: source.parsed.ID, ParserID: source.parsed.ParserID, ParserVersion: source.parsed.ParserVersion, ConfigHash: source.parsed.ConfigHash, NormalizationVersion: source.parsed.NormalizationVersion, NormalizedDigest: source.parsed.NormalizedDigest, ArtifactDigest: source.parsed.ArtifactDigest, SourceVersion: cite.SourceVersion, SourceDigest: cite.SourceDigest, Start: cite.Start, End: cite.End, Quote: cite.Quote}, nil
+	return toolwire.EvidenceCitation{DocumentID: source.document.ID, Filename: source.document.Filename, DocumentRole: source.document.Role, OriginalDigest: source.document.Digest, ParsedDocumentID: source.parsed.ID, ParserID: source.parsed.ParserID, ParserVersion: source.parsed.ParserVersion, ConfigHash: source.parsed.ConfigHash, NormalizationVersion: source.parsed.NormalizationVersion, NormalizedDigest: source.parsed.NormalizedDigest, ArtifactDigest: source.parsed.ArtifactDigest, SourceVersion: cite.SourceVersion, SourceDigest: cite.SourceDigest, Start: cite.Start, End: cite.End, Quote: cite.Quote}, nil
 }
 
 func validCitationBinding(cite rulepack.Citation, source frozenSource, exists bool, user accounts.User, args toolArguments) bool {
@@ -650,16 +574,16 @@ func validCitationBinding(cite rulepack.Citation, source frozenSource, exists bo
 
 func validCitationQuote(cite rulepack.Citation, text string) bool {
 	runes := []rune(text)
-	return cite.Start >= 0 && cite.End >= cite.Start && cite.End <= len(runes) && cite.End-cite.Start <= maxQuoteRunes && string(runes[cite.Start:cite.End]) == cite.Quote
+	return cite.Start >= 0 && cite.End >= cite.Start && cite.End <= len(runes) && cite.End-cite.Start <= toolwire.EvidenceMaxQuoteRunes && string(runes[cite.Start:cite.End]) == cite.Quote
 }
 
-func workspaceSignature(workspace store.Workspace) string {
-	attempt := workspace.Execution.Attempt
+func workspaceSignature(workspace toolcontract.FrozenWorkspace) string {
+	attempt := workspace.Attempt
 	pinned := make(map[string]struct{}, len(attempt.ParsedDocumentIDs))
 	for _, id := range attempt.ParsedDocumentIDs {
 		pinned[id] = struct{}{}
 	}
-	items := make([]store.Interpreted, 0, len(pinned))
+	items := make([]toolcontract.EvidenceDocument, 0, len(pinned))
 	for _, item := range workspace.Documents {
 		if item.ParsedDocument == nil {
 			continue
@@ -675,7 +599,7 @@ func workspaceSignature(workspace store.Workspace) string {
 	if attempt.InputHash != nil {
 		inputHash = *attempt.InputHash
 	}
-	fmt.Fprintf(&builder, "%s\x00%s\x00%s\x00%s\x00%s\x00", workspace.Case.ID, workspace.Case.TenantID, workspace.Snapshot.RunID, attempt.ID, inputHash)
+	fmt.Fprintf(&builder, "%s\x00%s\x00%s\x00%s\x00%s\x00", workspace.Case.ID, workspace.Case.TenantID, workspace.SnapshotRunID, attempt.ID, inputHash)
 	for _, item := range items {
 		parsed := item.ParsedDocument
 		fmt.Fprintf(&builder, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00", item.Document.ID, item.Document.Digest, parsed.ID, parsed.OriginalDigest, parsed.ParserID, parsed.ParserVersion, parsed.ConfigHash, parsed.NormalizationVersion, parsed.NormalizedDigest+":"+parsed.ArtifactDigest)

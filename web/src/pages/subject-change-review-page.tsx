@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -17,12 +17,12 @@ import {
   idempotencyActorScope,
   pendingMutationKey,
 } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useCaseSubjectChange,
   useCaseSubjectChangeImpact,
   useDecideSubjectChange,
-  useSession,
-} from "../api/queries";
+} from "../api/subject-queries";
 import type {
   Actor,
   CaseRoleBindingProjection,
@@ -36,6 +36,7 @@ import {
   subjectVerificationLabel,
 } from "../domain/subjects";
 import { PageStatus } from "../components/page-status";
+import { PageHeading } from "../components/page-patterns";
 import { StatusText } from "../components/status-text";
 
 function isSubjectVersion(
@@ -236,29 +237,29 @@ function SubjectChangeReviewPageContents({
       <nav className="page-back" aria-label="更正导航">
         <Link to={`/cases/${encodeURIComponent(caseId)}`}>返回案件</Link>
       </nav>
-      <header className="page-head">
-        <div>
-          <h1>主体更正复核</h1>
-          <p>请按可见的更正前后内容、材料依据和影响范围作出决定。</p>
-        </div>
-        <StatusText
-          tone={
-            proposal.summary.state === "pending_decision"
-              ? "attention"
+      <PageHeading
+        title="主体更正复核"
+        description="请按可见的更正前后内容、材料依据和影响范围作出决定。"
+        status={
+          <StatusText
+            tone={
+              proposal.summary.state === "pending_decision"
+                ? "attention"
+                : proposal.summary.state === "applied"
+                  ? "good"
+                  : "neutral"
+            }
+          >
+            {proposal.summary.state === "pending_decision"
+              ? "待复核"
               : proposal.summary.state === "applied"
-                ? "good"
-                : "neutral"
-          }
-        >
-          {proposal.summary.state === "pending_decision"
-            ? "待复核"
-            : proposal.summary.state === "applied"
-              ? "已生效"
-              : proposal.summary.state === "approved"
-                ? "已批准"
-                : "已驳回"}
-        </StatusText>
-      </header>
+                ? "已生效"
+                : proposal.summary.state === "approved"
+                  ? "已批准"
+                  : "已驳回"}
+          </StatusText>
+        }
+      />
 
       <Card title="更正前后" className="subject-change-diff-card">
         <div className="subject-change-projections">

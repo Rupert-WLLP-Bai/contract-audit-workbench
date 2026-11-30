@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-04
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -51,6 +51,9 @@ vi.mock("../api/queries", () => ({
     fetchStatus: "idle",
     data: { id: "actor", role: source.role, display_name: "审查员" },
   }),
+  useCreateCase: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("../api/workbench-queries", () => ({
   useWorkbench: () => ({
     isSuccess: true,
     data: {
@@ -63,7 +66,6 @@ vi.mock("../api/queries", () => ({
       remediations: [],
     },
   }),
-  useCreateCase: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 it("filters the authorized loaded set before paging and keeps links on case ID after a number edit", async () => {

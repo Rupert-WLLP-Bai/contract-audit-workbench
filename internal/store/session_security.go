@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-10-31
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,9 +12,7 @@ package store
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 )
 
 // sessionLegacyCleanupSQL removes only tokens produced by the old newID("s")
@@ -36,11 +34,4 @@ func newSessionToken() (string, error) {
 		return "", err
 	}
 	return "s_" + base64.RawURLEncoding.EncodeToString(entropy[:]), nil
-}
-
-// sessionTokenDigest is also applied to presented digest strings, so a value
-// read from the database cannot itself be used as a bearer credential.
-func sessionTokenDigest(token string) string {
-	digest := sha256.Sum256([]byte(token))
-	return "sha256:" + hex.EncodeToString(digest[:])
 }

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-04
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -22,6 +22,7 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
 
 	"github.com/jackc/pgx/v5"
@@ -38,27 +39,8 @@ const (
 	caseIntakeUploadUnavailable = "document_upload_unavailable"
 )
 
-// CaseIntakeUploader performs the one initial primary-contract upload for an
-// intake operation. The Document service owns this mutation; Core never writes
-// document rows itself in a distributed deployment.
-type CaseIntakeUploader interface {
-	UploadPrimaryContract(context.Context, string, PrimaryContractUploadRequest) (DocumentUploadResult, error)
-}
-
-// PrimaryContractUploadRequest is the fixed add/draft_contract/primary_contract
-// upload Core requests from Document. Identity comes from the current trusted
-// session and is revalidated by Document before it commits.
-type PrimaryContractUploadRequest struct {
-	ActorID         string
-	TenantID        string
-	OrgID           string
-	AuthorityTicket string
-	User            accounts.User
-	Filename        string
-	MediaType       string
-	Body            []byte
-	IdempotencyKey  string
-}
+type CaseIntakeUploader = documentcontract.CaseIntakeUploader
+type PrimaryContractUploadRequest = documentcontract.PrimaryContractUploadRequest
 
 // CaseIntakeInput is one idempotent home-page intake request.
 type CaseIntakeInput struct {

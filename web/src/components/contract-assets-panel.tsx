@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -374,10 +374,10 @@ export function ContractAssetsPanel({
         入账回执是不同事实；本页面不会调用或写回 ERP。
       </p>
       {!revisionId ? (
-        <Alert type="warning" showIcon message="合同尚未定稿，暂不能使用资产计划。" />
+        <Alert type="warning" showIcon title="合同尚未定稿，暂不能使用资产计划。" />
       ) : null}
       {!actor ? (
-        <Alert type="warning" showIcon message="访问身份不可用，资产与履约事实未读取。" />
+        <Alert type="warning" showIcon title="访问身份不可用，资产与履约事实未读取。" />
       ) : null}
       {assetStatus ? (
         <p>
@@ -385,22 +385,22 @@ export function ContractAssetsPanel({
         </p>
       ) : null}
       {assets?.fixed_asset_status === "not_applicable" ? (
-        <Alert type="info" showIcon message="合同定稿标明为非固定资产，无需办理移交。" />
+        <Alert type="info" showIcon title="合同定稿标明为非固定资产，无需办理移交。" />
       ) : null}
       {assets?.fixed_asset_status === "unknown" ? (
         <Alert
           type="warning"
           showIcon
-          message="固定资产属性未知；不能按非固定资产处理，也不能登记移交。"
+          title="固定资产属性未知；不能按非固定资产处理，也不能登记移交。"
         />
       ) : null}
-      {error ? <Alert type="error" showIcon message={error} /> : null}
-      {message ? <Alert type="info" showIcon message={message} /> : null}
+      {error ? <Alert type="error" showIcon title={error} /> : null}
+      {message ? <Alert type="info" showIcon title={message} /> : null}
       {!versionAligned && assets && !loading ? (
         <Alert
           type="warning"
           showIcon
-          message="资产或履约事实版本与合同详情不同步，暂不允许提交。请刷新合同。"
+          title="资产或履约事实版本与合同详情不同步，暂不允许提交。请刷新合同。"
         />
       ) : null}
       {loading ? <p role="status">正在读取资产计划和履约记录。</p> : null}

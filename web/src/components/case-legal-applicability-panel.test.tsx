@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-20
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -44,9 +44,11 @@ vi.mock("../api/legal-applicability", async (importOriginal) => {
 vi.mock("../api/queries", () => ({
   useSession: mocks.useSession,
   useCaseDetail: mocks.useCaseDetail,
-  useCaseSubjects: mocks.useCaseSubjects,
   useMaterialParsedDocuments: mocks.useMaterialParsedDocuments,
   useMaterialParsedTextPage: mocks.useMaterialParsedTextPage,
+}));
+vi.mock("../api/subject-queries", () => ({
+  useCaseSubjects: mocks.useCaseSubjects,
 }));
 vi.mock("../api/idempotency", () => ({
   idempotencyActorScope: () => ({

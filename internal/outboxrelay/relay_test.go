@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-28
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,16 +12,15 @@ package outboxrelay
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/platform/outbox"
 )
 
 type fakeStore struct {
-	claims    []store.OutboxClaim
+	claims    []outbox.Claim
 	claimErr  error
 	acked     []string
 	claimArgs []string
@@ -35,7 +34,7 @@ type fakeStore struct {
 	releaseErr error
 }
 
-func (f *fakeStore) ClaimOutbox(_ context.Context, owner string, limit int, lease time.Duration) ([]store.OutboxClaim, error) {
+func (f *fakeStore) ClaimOutbox(_ context.Context, owner string, limit int, lease time.Duration) ([]outbox.Claim, error) {
 	f.claimArgs = append(f.claimArgs, owner)
 	if f.claimErr != nil {
 		return nil, f.claimErr
@@ -46,7 +45,7 @@ func (f *fakeStore) ClaimOutbox(_ context.Context, owner string, limit int, leas
 	return f.claims[:limit], nil
 }
 
-func (f *fakeStore) AckOutbox(_ context.Context, claim store.OutboxClaim) error {
+func (f *fakeStore) AckOutbox(_ context.Context, claim outbox.Claim) error {
 	if f.ackErr != nil {
 		return f.ackErr
 	}
@@ -58,7 +57,7 @@ func (f *fakeStore) AckOutbox(_ context.Context, claim store.OutboxClaim) error 
 	return nil
 }
 
-func (f *fakeStore) ReleaseOutbox(_ context.Context, claim store.OutboxClaim, reasonCode string, retryAfter time.Duration) error {
+func (f *fakeStore) ReleaseOutbox(_ context.Context, claim outbox.Claim, reasonCode string, retryAfter time.Duration) error {
 	if f.releaseErr != nil {
 		return f.releaseErr
 	}
@@ -104,12 +103,18 @@ func testConfig() Config {
 		Subject: Subject, Stream: Stream, Replicas: 1}
 }
 
-func claim(id string, lease time.Duration) store.OutboxClaim {
-	return store.OutboxClaim{Event: store.OutboxRecord{ID: id}, LeaseUntil: time.Now().Add(lease)}
+func claim(id string, lease time.Duration) outbox.Claim {
+	return outbox.Claim{Event: outbox.Record{ID: id}, LeaseUntil: time.Now().Add(lease)}
 }
 
 func TestStepPublishesWithStableIDThenAcknowledges(t *testing.T) {
-	st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_1", time.Minute), claim("outbox_2", time.Minute)}}
+	first := claim("outbox_1", time.Minute)
+	first.Event = outbox.Record{
+		ID: "outbox_1", JobID: "job_1", TenantID: "tenant_1", OrgID: "org_1", CaseID: "case_1",
+		EventType: "review.accepted", Payload: `{"id":"run_1","attempt_id":"attempt_1","job_id":"job_1"}`, State: "pending",
+		CreatedAt: "2026-11-28T03:00:00Z",
+	}
+	st := &fakeStore{claims: []outbox.Claim{first, claim("outbox_2", time.Minute)}}
 	broker := &fakeBroker{}
 	relay, err := New(st, broker, testConfig())
 	if err != nil {
@@ -125,9 +130,9 @@ func TestStepPublishesWithStableIDThenAcknowledges(t *testing.T) {
 	if broker.published[0].subject != Subject {
 		t.Fatalf("subject %q", broker.published[0].subject)
 	}
-	var payload map[string]any
-	if err := json.Unmarshal(broker.published[0].payload, &payload); err != nil {
-		t.Fatalf("payload is not the row notification: %v", err)
+	const wantPayload = `{"id":"outbox_1","job_id":"job_1","tenant_id":"tenant_1","org_id":"org_1","case_id":"case_1","event_type":"review.accepted","payload":"{\"id\":\"run_1\",\"attempt_id\":\"attempt_1\",\"job_id\":\"job_1\"}","state":"pending","created_at":"2026-11-28T03:00:00Z"}`
+	if got := string(broker.published[0].payload); got != wantPayload {
+		t.Fatalf("notification=%s, want %s", got, wantPayload)
 	}
 	if len(st.acked) != 2 || len(st.released) != 0 {
 		t.Fatalf("acked=%v released=%v", st.acked, st.released)
@@ -141,7 +146,7 @@ func TestStepPublishesWithStableIDThenAcknowledges(t *testing.T) {
 // claim's own remaining lease, and a claim without enough lease left is skipped
 // instead of racing the takeover owner.
 func TestStepClampsThePublishDeadlineToTheClaimLease(t *testing.T) {
-	st := &fakeStore{claims: []store.OutboxClaim{
+	st := &fakeStore{claims: []outbox.Claim{
 		claim("outbox_far", time.Minute),
 		claim("outbox_near", 900*time.Millisecond),
 		claim("outbox_expired", -time.Second),
@@ -178,7 +183,7 @@ func TestStepClampsThePublishDeadlineToTheClaimLease(t *testing.T) {
 }
 
 func TestStepReleasesWhenTheBrokerDoesNotAccept(t *testing.T) {
-	st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_9", time.Minute)}}
+	st := &fakeStore{claims: []outbox.Claim{claim("outbox_9", time.Minute)}}
 	broker := &fakeBroker{err: errors.New("broker down")}
 	relay, err := New(st, broker, testConfig())
 	if err != nil {
@@ -209,7 +214,7 @@ func TestStepReleasesWhenTheBrokerDoesNotAccept(t *testing.T) {
 // broker may hold the message, so the row stays pending and the stable id keeps
 // the retry safe.
 func TestAcknowledgeFailureIsReportedNotCounted(t *testing.T) {
-	st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_5", time.Minute)}, ackErr: errors.New("database unavailable")}
+	st := &fakeStore{claims: []outbox.Claim{claim("outbox_5", time.Minute)}, ackErr: errors.New("database unavailable")}
 	relay, err := New(st, &fakeBroker{}, testConfig())
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +229,7 @@ func TestAcknowledgeFailureIsReportedNotCounted(t *testing.T) {
 }
 
 func TestLostClaimIsDroppedSilently(t *testing.T) {
-	st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_3", time.Minute)}, ackErr: store.ErrOutboxClaimLost}
+	st := &fakeStore{claims: []outbox.Claim{claim("outbox_3", time.Minute)}, ackErr: outbox.ErrClaimLost}
 	relay, err := New(st, &fakeBroker{}, testConfig())
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +242,7 @@ func TestLostClaimIsDroppedSilently(t *testing.T) {
 		t.Fatalf("a lost claim must not be released again: %+v", st.released)
 	}
 
-	st2 := &fakeStore{claims: []store.OutboxClaim{claim("outbox_4", time.Minute)}, releaseErr: store.ErrOutboxClaimLost}
+	st2 := &fakeStore{claims: []outbox.Claim{claim("outbox_4", time.Minute)}, releaseErr: outbox.ErrClaimLost}
 	relay2, err := New(st2, &fakeBroker{err: errors.New("broker down")}, testConfig())
 	if err != nil {
 		t.Fatal(err)
@@ -261,7 +266,7 @@ func TestClaimFailureIsReported(t *testing.T) {
 // Serve keeps retrying a broker that is not up yet, and stops with the context.
 func TestServeRetriesUntilTheBrokerAppearsAndStopsWithTheContext(t *testing.T) {
 	ackReady := make(chan struct{}, 1)
-	st := &fakeStore{claims: []store.OutboxClaim{claim("outbox_after_recovery", time.Minute)}, ackReady: ackReady}
+	st := &fakeStore{claims: []outbox.Claim{claim("outbox_after_recovery", time.Minute)}, ackReady: ackReady}
 	broker := &fakeBroker{}
 	attempts := 0
 	dial := func(context.Context, Config) (Broker, error) {

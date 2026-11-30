@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-28
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -27,7 +27,8 @@ import {
   type KnowledgeTemplateFieldType,
 } from "../api/governed-knowledge";
 import { listTemplates } from "../api/endpoints";
-import { useRulePack, useRulePacks, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useRulePack, useRulePacks } from "../api/rulepack-queries";
 import type { RulePackSummary } from "../api/rulepacks";
 import { actorReadContextKey } from "../domain/actor-read-context";
 import {

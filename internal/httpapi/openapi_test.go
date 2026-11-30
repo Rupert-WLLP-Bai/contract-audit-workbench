@@ -3,19 +3,23 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
 package httpapi_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"maps"
 	"math"
 	"net/http"
@@ -24,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +37,7 @@ import (
 	"unicode/utf8"
 
 	"contractaudit/internal/apidocs"
+	"contractaudit/internal/clmsource"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/store"
 )
@@ -212,158 +218,74 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 			return true
 		})
 	}
-	// Declared internal endpoints are separately mounted on the service mux. Their mux
-	// patterns have no method, so derive POST only after checking the actual
-	// factory and its method guard. Other service RPCs are outside this check.
-	serviceFile, err := parser.ParseFile(token.NewFileSet(), "services.go", nil, 0)
+	// Signed source routes are mounted on the Core service mux. Verify the
+	// mounted behavior so the shared method guard can change implementation.
+	const tenantID = "tenant-a"
+	payment := httpapi.PaymentReceiptSourceCredential{
+		TenantID: tenantID, SourceID: "finance-a", KeyID: "payment-key", Secret: strings.Repeat("p", 32),
+	}
+	asset := httpapi.AssetReceiptSourceCredential{
+		TenantID: tenantID, SourceID: "erp-a", KeyID: "asset-key", Secret: strings.Repeat("a", 32),
+	}
+	observation := httpapi.ContractSourceCredential{
+		TenantID: tenantID, SourceID: "contract-a", KeyID: "contract-key", Secret: strings.Repeat("c", 32),
+		Kind: clmsource.SourceReal, ReadOnly: true, VersionOrdering: clmsource.VersionOpaque,
+		AllowedCases: []store.ContractSourceCaseScope{{OrgID: "org-a", CaseID: "case-a"}},
+	}
+	core, err := httpapi.ServiceHandler(&store.Store{}, httpapi.Options{
+		Durable: true, PaymentReceiptSources: []httpapi.PaymentReceiptSourceCredential{payment},
+		AssetReceiptSources:       []httpapi.AssetReceiptSourceCredential{asset},
+		ContractSourceCredentials: []httpapi.ContractSourceCredential{observation},
+	}, "core", strings.Repeat("g", 32))
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipts := map[string]struct{ factory, option string }{
-		"/internal/v1/payment-receipts":             {"paymentReceiptHandler", "PaymentReceiptSources"},
-		"/internal/v1/asset-receipts":               {"assetReceiptHandler", "AssetReceiptSources"},
-		"/internal/v1/contract-source-observations": {"contractSourceObservationHandler", "ContractSourceCredentials"},
-	}
-	seenReceipts := map[string]bool{}
-	for path, expected := range receipts {
-		guarded := false
-		for _, source := range extraRoutes {
-			for _, decl := range source.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok || fn.Name.Name != expected.factory || fn.Body == nil {
-					continue
-				}
-				for _, stmt := range fn.Body.List {
-					ret, ok := stmt.(*ast.ReturnStmt)
-					if !ok || len(ret.Results) != 1 {
-						continue
-					}
-					wrap, ok := ret.Results[0].(*ast.CallExpr)
-					if !ok || len(wrap.Args) != 1 {
-						continue
-					}
-					selector, ok := wrap.Fun.(*ast.SelectorExpr)
-					if !ok || selector.Sel.Name != "HandlerFunc" {
-						continue
-					}
-					pkg, ok := selector.X.(*ast.Ident)
-					if !ok || pkg.Name != "http" {
-						continue
-					}
-					callback, ok := wrap.Args[0].(*ast.FuncLit)
-					if !ok {
-						continue
-					}
-					for _, statement := range callback.Body.List {
-						condition, ok := statement.(*ast.IfStmt)
-						if !ok || condition.Else != nil {
-							continue
-						}
-						comparison, ok := condition.Cond.(*ast.BinaryExpr)
-						if !ok || comparison.Op != token.NEQ {
-							continue
-						}
-						left, lok := comparison.X.(*ast.SelectorExpr)
-						right, rok := comparison.Y.(*ast.SelectorExpr)
-						if !lok || !rok {
-							continue
-						}
-						lx, lok := left.X.(*ast.Ident)
-						rx, rok := right.X.(*ast.Ident)
-						if !lok || !rok || lx.Name != "r" || left.Sel.Name != "Method" || rx.Name != "http" || right.Sel.Name != "MethodPost" {
-							continue
-						}
-						if len(condition.Body.List) < 2 {
-							continue
-						}
-						last := condition.Body.List[len(condition.Body.List)-1]
-						if ret, ok := last.(*ast.ReturnStmt); !ok || len(ret.Results) != 0 {
-							continue
-						}
-						for _, inner := range condition.Body.List[:len(condition.Body.List)-1] {
-							expr, ok := inner.(*ast.ExprStmt)
-							if !ok {
-								continue
-							}
-							call, ok := expr.X.(*ast.CallExpr)
-							if !ok || len(call.Args) != 1 {
-								continue
-							}
-							method, ok := call.Fun.(*ast.SelectorExpr)
-							if !ok || method.Sel.Name != "WriteHeader" {
-								continue
-							}
-							w, ok := method.X.(*ast.Ident)
-							status, sok := call.Args[0].(*ast.SelectorExpr)
-							if !ok || w.Name != "w" || !sok {
-								continue
-							}
-							statusPkg, ok := status.X.(*ast.Ident)
-							if ok && statusPkg.Name == "http" && status.Sel.Name == "StatusMethodNotAllowed" {
-								guarded = true
-							}
-						}
-					}
-				}
+	for _, source := range []struct {
+		path, headerPrefix, preamble, authCode, invalidBody string
+		sourceID, keyID, secret                             string
+	}{
+		{"/internal/v1/payment-receipts", "X-Payment-Source-", "", "payment_source_unauthenticated", "invalid receipt payload", payment.SourceID, payment.KeyID, payment.Secret},
+		{"/internal/v1/asset-receipts", "X-Asset-Source-", "asset_receipt\n/internal/v1/asset-receipts\n", "asset_source_unauthenticated", "invalid asset receipt payload", asset.SourceID, asset.KeyID, asset.Secret},
+		{"/internal/v1/contract-source-observations", "X-CLM-Source-", "clm_contract_source_observation/v1\nPOST\n/internal/v1/contract-source-observations\n", "contract_source_unauthenticated", "invalid contract source payload", observation.SourceID, observation.KeyID, observation.Secret},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions, http.MethodTrace, http.MethodConnect} {
+			wrongMethod := httptest.NewRecorder()
+			core.ServeHTTP(wrongMethod, httptest.NewRequest(method, source.path, nil))
+			if wrongMethod.Code != http.StatusMethodNotAllowed || wrongMethod.Header().Get("Allow") != http.MethodPost {
+				t.Fatalf("%s %s must return 405 and Allow POST, got %d %v", method, source.path, wrongMethod.Code, wrongMethod.Header())
 			}
 		}
-		if !guarded {
-			t.Fatalf("%s lacks its POST method guard", expected.factory)
+		unsigned := httptest.NewRecorder()
+		core.ServeHTTP(unsigned, httptest.NewRequest(http.MethodPost, source.path, nil))
+		var failure map[string]string
+		if err := json.Unmarshal(unsigned.Body.Bytes(), &failure); err != nil || unsigned.Code != http.StatusUnauthorized || failure["code"] != source.authCode {
+			t.Fatalf("%s unsigned POST must reach its own source check, got %d %s", source.path, unsigned.Code, unsigned.Body)
 		}
-		ast.Inspect(serviceFile, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok || len(call.Args) != 2 {
-				return true
-			}
-			method, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || method.Sel.Name != "Handle" {
-				return true
-			}
-			mux, ok := method.X.(*ast.Ident)
-			if !ok || mux.Name != "mux" {
-				return true
-			}
-			literal, literalOK := call.Args[0].(*ast.BasicLit)
-			actualPath := ""
-			if literalOK && literal.Kind == token.STRING {
-				actualPath = routeLiteral(literal)
-			}
-			factory, factoryOK := call.Args[1].(*ast.CallExpr)
-			name := ""
-			if factoryOK {
-				if id, ok := factory.Fun.(*ast.Ident); ok {
-					name = id.Name
-				}
-			}
-			if actualPath != path && name != expected.factory {
-				return true
-			}
-			if actualPath != path || name != expected.factory || len(factory.Args) != 2 {
-				t.Fatalf("invalid %s registration", path)
-			}
-			storeArg, ok := factory.Args[0].(*ast.Ident)
-			option, optionOK := factory.Args[1].(*ast.SelectorExpr)
-			if !ok || storeArg.Name != "st" || !optionOK || option.Sel.Name != expected.option {
-				t.Fatalf("invalid %s factory arguments", path)
-			}
-			opt, ok := option.X.(*ast.Ident)
-			if !ok || opt.Name != "opt" || seenReceipts[path] {
-				t.Fatalf("invalid or duplicate %s registration", path)
-			}
-			seenReceipts[path] = true
-			key := http.MethodPost + " " + actualPath
-			if _, exists := routes[key]; exists {
-				t.Fatalf("duplicate registered route: %s", key)
-			}
-			routes[key] = name
-			return true
-		})
-		if !seenReceipts[path] {
-			t.Fatalf("missing %s registration", path)
+		// An authenticated but unknown field exercises the mounted credential
+		// mapping and strict decoder without reaching the database.
+		const body = `{"unknown_field":true}`
+		stamp := strconv.FormatInt(time.Now().Unix(), 10)
+		mac := hmac.New(sha256.New, []byte(source.secret))
+		_, _ = io.WriteString(mac, source.preamble+tenantID+"\n"+source.sourceID+"\n"+source.keyID+"\n"+stamp+"\n"+body)
+		request := httptest.NewRequest(http.MethodPost, source.path, strings.NewReader(body))
+		request.Header.Set(source.headerPrefix+"Key-ID", source.keyID)
+		request.Header.Set(source.headerPrefix+"Timestamp", stamp)
+		request.Header.Set(source.headerPrefix+"Signature", hex.EncodeToString(mac.Sum(nil)))
+		invalid := httptest.NewRecorder()
+		core.ServeHTTP(invalid, request)
+		failure = nil
+		if err := json.Unmarshal(invalid.Body.Bytes(), &failure); err != nil || invalid.Code != http.StatusBadRequest || failure["code"] != "invalid_request" || failure["error"] != source.invalidBody {
+			t.Fatalf("%s signed POST must reach strict decoding, got %d %s", source.path, invalid.Code, invalid.Body)
 		}
+		key := http.MethodPost + " " + source.path
+		if _, exists := routes[key]; exists {
+			t.Fatalf("duplicate registered route: %s", key)
+		}
+		routes[key] = source.authCode
 	}
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
 	jsonFields := map[string][]string{}
+	idempotentHandlers := map[string]bool{}
 	types := map[string]*ast.StructType{}
 	type storeAlias struct {
 		expr ast.Expr
@@ -414,9 +336,8 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 			}
 		}
 	}
-	// Store request DTOs may be aliases into domain model packages. Resolve each
-	// alias against the imports of the file that declares it, because different
-	// store files reuse the same local package name for different domains.
+	// Resolve domain DTOs using the imports of the file that references them.
+	// Different files reuse the same local package name for different domains.
 	modulePath := ""
 	if raw, readErr := os.ReadFile("../../go.mod"); readErr == nil {
 		for _, line := range strings.Split(string(raw), "\n") {
@@ -426,46 +347,21 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 			}
 		}
 	}
-	externalTypes := map[string]*ast.StructType{}
-	for _, alias := range storeAliases {
-		selector, ok := alias.expr.(*ast.SelectorExpr)
-		if !ok {
-			continue
-		}
-		pkg, ok := selector.X.(*ast.Ident)
-		if !ok {
-			continue
-		}
-		importPath := ""
-		for _, imp := range alias.file.Imports {
-			path, unquoteErr := strconv.Unquote(imp.Path.Value)
-			if unquoteErr != nil {
-				continue
-			}
-			name := path
-			if slash := strings.LastIndex(name, "/"); slash >= 0 {
-				name = name[slash+1:]
-			}
-			if imp.Name != nil {
-				name = imp.Name.Name
-			}
-			if name == pkg.Name {
-				importPath = path
-				break
-			}
-		}
-		if importPath == "" || modulePath == "" || !strings.HasPrefix(importPath, modulePath+"/") {
-			continue
+	externalTypes := map[string]map[string]*ast.StructType{}
+	loadExternalTypes := func(importPath string) map[string]*ast.StructType {
+		if parsed, ok := externalTypes[importPath]; ok {
+			return parsed
 		}
 		dir := filepath.Join("..", "..", filepath.FromSlash(strings.TrimPrefix(importPath, modulePath+"/")))
-		targetPackages, parseErr := parser.ParseDir(token.NewFileSet(), dir, func(info os.FileInfo) bool {
+		packages, err := parser.ParseDir(token.NewFileSet(), dir, func(info os.FileInfo) bool {
 			return !strings.HasSuffix(info.Name(), "_test.go")
 		}, 0)
-		if parseErr != nil {
-			continue
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, parsedPackage := range targetPackages {
-			for _, source := range parsedPackage.Files {
+		parsed := map[string]*ast.StructType{}
+		for _, pkg := range packages {
+			for _, source := range pkg.Files {
 				for _, decl := range source.Decls {
 					gen, ok := decl.(*ast.GenDecl)
 					if !ok {
@@ -477,16 +373,20 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 							continue
 						}
 						if body, ok := typ.Type.(*ast.StructType); ok {
-							externalTypes[pkg.Name+"."+typ.Name.Name] = body
+							parsed[typ.Name.Name] = body
 						}
 					}
 				}
 			}
 		}
+		externalTypes[importPath] = parsed
+		return parsed
 	}
-	var requestStruct func(ast.Expr) *ast.StructType
-	requestStruct = func(expr ast.Expr) *ast.StructType {
+	var requestStruct func(*ast.File, ast.Expr) *ast.StructType
+	requestStruct = func(source *ast.File, expr ast.Expr) *ast.StructType {
 		switch typ := expr.(type) {
+		case *ast.StructType:
+			return typ
 		case *ast.Ident:
 			return localTypes[typ.Name]
 		case *ast.SelectorExpr:
@@ -499,11 +399,23 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 					return body
 				}
 				if alias, ok := storeAliases[typ.Sel.Name]; ok {
-					return requestStruct(alias.expr)
+					return requestStruct(alias.file, alias.expr)
 				}
 				return nil
 			}
-			return externalTypes[pkg.Name+"."+typ.Sel.Name]
+			for _, imp := range source.Imports {
+				importPath, err := strconv.Unquote(imp.Path.Value)
+				if err != nil || modulePath == "" || !strings.HasPrefix(importPath, modulePath+"/") {
+					continue
+				}
+				name := importPath[strings.LastIndex(importPath, "/")+1:]
+				if imp.Name != nil {
+					name = imp.Name.Name
+				}
+				if name == pkg.Name {
+					return loadExternalTypes(importPath)[typ.Sel.Name]
+				}
+			}
 		}
 		return nil
 	}
@@ -529,7 +441,8 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 		sort.Strings(fields)
 		return fields
 	}
-	for _, parsed := range append([]*ast.File{file, governance, evidence, workbench, business, manualFindings, ruleShadow}, extraRoutes...) {
+	contractApproval := localPackages["httpapi"].Files["contract_approval.go"]
+	for _, parsed := range append([]*ast.File{file, governance, evidence, workbench, business, manualFindings, ruleShadow, contractDraft, contractVersion, contractAudit, contractApproval}, extraRoutes...) {
 		for _, decl := range parsed.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
@@ -548,37 +461,35 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 					case *ast.IndexListExpr:
 						name, _ = fun.X.(*ast.Ident)
 					}
-					if name != nil && (name.Name == "serveClientJSONCommand" || name.Name == "serveGovernanceJSONCommand") {
-						// Generic inference takes the request type from the callback's body
-						// parameter. Fail closed if neither form is explicit.
+					if name != nil && (name.Name == "serveClientJSONCommand" || name.Name == "serveGovernanceJSONCommand" || name.Name == "serveClientIdempotentJSONCommand") {
+						// The callback's third parameter is the decoded request body.
 						if requestType == nil && len(call.Args) > 0 {
-							if callback, ok := call.Args[len(call.Args)-1].(*ast.FuncLit); ok {
-								for _, field := range callback.Type.Params.List {
-									for _, param := range field.Names {
-										if param.Name == "body" {
-											requestType = field.Type
-										}
-									}
-								}
+							if callback, ok := call.Args[len(call.Args)-1].(*ast.FuncLit); ok && len(callback.Type.Params.List) >= 3 {
+								requestType = callback.Type.Params.List[2].Type
 							}
 						}
-						body := requestStruct(requestType)
+						body := requestStruct(parsed, requestType)
 						if body == nil {
-							t.Fatalf("command request type must be an explicit known local or store struct: %s", fn.Name.Name)
+							t.Fatalf("command request type must be a known struct: %s", fn.Name.Name)
 						}
-						jsonFields[fn.Name.Name] = fieldsFor(body)
+						fields := fieldsFor(body)
+						if fn.Name.Name == "createClauseProposal" {
+							// The handler accepts the legacy body case_id and overwrites it from the path.
+							fields = slices.DeleteFunc(fields, func(name string) bool { return name == "case_id" })
+						}
+						jsonFields[fn.Name.Name] = fields
+						if name.Name == "serveClientIdempotentJSONCommand" {
+							idempotentHandlers[fn.Name.Name] = true
+						}
 					}
 				}
 				value, ok := node.(*ast.ValueSpec)
 				if !ok || len(value.Names) != 1 || value.Names[0].Name != "body" {
 					return true
 				}
-				body, ok := value.Type.(*ast.StructType)
-				if !ok {
-					body = requestStruct(value.Type)
-					if body == nil {
-						t.Fatalf("body declaration must use an inline or known local or store struct: %s %T", fn.Name.Name, value.Type)
-					}
+				body := requestStruct(parsed, value.Type)
+				if body == nil {
+					t.Fatalf("body declaration must use a known struct: %s %T", fn.Name.Name, value.Type)
 				}
 				jsonFields[fn.Name.Name] = fieldsFor(body)
 				return true
@@ -607,6 +518,15 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 				t.Fatalf("missing or duplicate operationId for %s", key)
 			}
 			seenIDs[id] = true
+			if idempotentHandlers[handler] {
+				parameters, _ := op["parameters"].([]any)
+				if !slices.ContainsFunc(parameters, func(raw any) bool {
+					parameter, ok := raw.(map[string]any)
+					return ok && parameter["in"] == "header" && parameter["name"] == "Idempotency-Key" && parameter["required"] == true
+				}) {
+					t.Fatalf("%s must document its required Idempotency-Key header", key)
+				}
+			}
 			if expected, ok := jsonFields[handler]; ok {
 				request := op["requestBody"].(map[string]any)
 				content := request["content"].(map[string]any)["application/json"].(map[string]any)
@@ -618,8 +538,12 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 					actual = append(actual, prop)
 				}
 				sort.Strings(actual)
-				if !reflect.DeepEqual(actual, expected) || schema["additionalProperties"] != false || request["required"] != true {
-					t.Fatalf("%s request shape drift: spec %v, Go %v", key, actual, expected)
+				additional, hasAdditional := schema["additionalProperties"]
+				// These two published Clause schemas omit the flag. Runtime JSON decoding is strict.
+				legacyClauseSchema := handler == "createClauseProposal" || handler == "decideClauseProposal"
+				closed := additional == false || (legacyClauseSchema && !hasAdditional)
+				if !reflect.DeepEqual(actual, expected) || !closed || request["required"] != true {
+					t.Fatalf("%s request shape drift: spec %v, Go %v, required=%v additionalProperties=%v", key, actual, expected, request["required"], additional)
 				}
 			}
 		}

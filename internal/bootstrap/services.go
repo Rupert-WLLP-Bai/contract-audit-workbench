@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,8 +23,10 @@ import (
 	"contractaudit/internal/agentflow"
 	"contractaudit/internal/config"
 	"contractaudit/internal/documentclient"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/experienceclient"
 	"contractaudit/internal/jev"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
@@ -185,7 +187,7 @@ func configuredDirectAdvisoryProvider(service string) advisory.Provider {
 	return provider
 }
 
-func configuredDocumentPreparer() (store.DocumentPreparer, error) {
+func configuredDocumentPreparer() (documentcontract.DocumentPreparer, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOCUMENT_SERVICE_URL")), "/")
 	credential := strings.TrimSpace(os.Getenv("WORKER_DOCUMENT_TOKEN"))
 	if endpoint == "" || len(credential) < 32 {
@@ -196,7 +198,7 @@ func configuredDocumentPreparer() (store.DocumentPreparer, error) {
 
 // ConfiguredIntakeUploader assembles Core's authenticated Document upload
 // entry using a dedicated credential distinct from the worker's read/parse key.
-func ConfiguredIntakeUploader() (store.CaseIntakeUploader, error) {
+func ConfiguredIntakeUploader() (documentcontract.CaseIntakeUploader, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("DOCUMENT_SERVICE_URL")), "/")
 	credential := strings.TrimSpace(os.Getenv("CORE_DOCUMENT_TOKEN"))
 	if endpoint == "" || len(credential) < 32 {
@@ -208,7 +210,7 @@ func ConfiguredIntakeUploader() (store.CaseIntakeUploader, error) {
 	return documentclient.NewIntakeUploader(endpoint, credential, 5*time.Minute)
 }
 
-func configuredExperienceResultAcceptor() (store.ExperienceResultAcceptor, error) {
+func configuredExperienceResultAcceptor() (knowledgeApp.ExperienceResultAcceptor, error) {
 	endpoint := strings.TrimSpace(os.Getenv("CORE_SERVICE_URL"))
 	credential := strings.TrimSpace(os.Getenv("WORKER_CORE_TOKEN"))
 	if endpoint == "" && credential == "" {

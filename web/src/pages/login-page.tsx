@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -13,7 +13,8 @@ import { Button, Input } from "antd";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { errorMessage, isUnauthenticated } from "../api/http";
 import { paths } from "../api/paths";
-import { useLogin, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useLogin } from "../features/session/session-mutations";
 import type { SessionAudience } from "../api/types";
 import { PageStatus } from "../components/page-status";
 import { CircuitMark } from "../components/circuit-mark";

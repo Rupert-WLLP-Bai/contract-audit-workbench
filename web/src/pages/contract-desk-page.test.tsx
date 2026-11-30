@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-19
-// Updated: 2026-11-20
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -47,6 +47,8 @@ vi.mock("../api/endpoints", async (original) => ({
 vi.mock("../api/queries", async (original) => ({
   ...(await original<typeof import("../api/queries")>()),
   useSession: () => ({ data: actor, isSuccess: true, isFetching: false }),
+}));
+vi.mock("../api/workbench-queries", () => ({
   useWorkbench: (_period: string, scope: string) => ({
     data: scope ? api.snapshot : null,
     isSuccess: Boolean(scope),

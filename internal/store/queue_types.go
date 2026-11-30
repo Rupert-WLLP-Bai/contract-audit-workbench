@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -33,20 +33,6 @@ type Job struct {
 	Heartbeat        *time.Time `json:"heartbeat_at,omitempty"`
 	CreatedAt        string     `json:"created_at"`
 	UpdatedAt        string     `json:"updated_at"`
-}
-
-// OutboxRecord is the durable acceptance notice committed with the attempt and job.
-type OutboxRecord struct {
-	ID          string  `json:"id"`
-	JobID       string  `json:"job_id"`
-	TenantID    string  `json:"tenant_id"`
-	OrgID       string  `json:"org_id"`
-	CaseID      string  `json:"case_id"`
-	EventType   string  `json:"event_type"`
-	Payload     string  `json:"payload"`
-	State       string  `json:"state"`
-	CreatedAt   string  `json:"created_at"`
-	DeliveredAt *string `json:"delivered_at,omitempty"`
 }
 
 // JobAcceptance identifies the durable review accepted by the API.

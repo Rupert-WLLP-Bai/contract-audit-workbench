@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -79,10 +79,15 @@ func repositoryRoot() (string, error) {
 	}
 }
 
-// checkRegisteredRoutes ensures every documented operation path has a
-// corresponding literal ServeMux registration in the HTTP implementation.
+// checkRegisteredRoutes reads ServeMux registrations whose patterns are string
+// literals or named constants defined as string literals.
 func checkRegisteredRoutes(root string) error {
-	registered := map[string]bool{}
+	type routePattern struct {
+		expr ast.Expr
+		pkg  string
+	}
+	var patterns []routePattern
+	constants := map[string]map[string]*ast.Object{}
 	err := filepath.WalkDir(filepath.Join(root, "internal/httpapi"), func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -94,37 +99,31 @@ func checkRegisteredRoutes(root string) error {
 		if err != nil {
 			return err
 		}
+		pkg := filepath.Join(filepath.Dir(path), file.Name.Name)
+		if constants[pkg] == nil {
+			constants[pkg] = map[string]*ast.Object{}
+		}
+		for name, object := range file.Scope.Objects {
+			if object.Kind == ast.Con {
+				constants[pkg][name] = object
+			}
+		}
 		ast.Inspect(file, func(node ast.Node) bool {
-			var literal ast.Expr
 			switch value := node.(type) {
 			case *ast.CallExpr:
 				selector, ok := value.Fun.(*ast.SelectorExpr)
 				if ok && (selector.Sel.Name == "HandleFunc" || selector.Sel.Name == "Handle") && len(value.Args) > 0 {
-					literal = value.Args[0]
+					patterns = append(patterns, routePattern{expr: value.Args[0], pkg: pkg})
 				}
 			case *ast.CompositeLit:
 				ident, ok := value.Type.(*ast.Ident)
 				if ok && ident.Name == "routeBinding" && len(value.Elts) > 0 {
 					if kv, ok := value.Elts[0].(*ast.KeyValueExpr); ok {
-						literal = kv.Value
+						patterns = append(patterns, routePattern{expr: kv.Value, pkg: pkg})
 					} else {
-						literal = value.Elts[0]
+						patterns = append(patterns, routePattern{expr: value.Elts[0], pkg: pkg})
 					}
 				}
-			}
-			lit, ok := literal.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
-				return true
-			}
-			value, err := strconv.Unquote(lit.Value)
-			if err != nil {
-				return true
-			}
-			parts := strings.Fields(value)
-			if len(parts) == 2 && strings.HasPrefix(parts[1], "/") && isHTTPMethod(parts[0]) {
-				registered[parts[0]+" "+parts[1]] = true
-			} else if len(parts) == 1 && strings.HasPrefix(parts[0], "/") {
-				registered["* "+parts[0]] = true
 			}
 			return true
 		})
@@ -132,6 +131,38 @@ func checkRegisteredRoutes(root string) error {
 	})
 	if err != nil {
 		return err
+	}
+	registered := map[string]bool{}
+	for _, pattern := range patterns {
+		literal, _ := pattern.expr.(*ast.BasicLit)
+		if name, ok := pattern.expr.(*ast.Ident); ok {
+			object := name.Obj
+			if object == nil {
+				object = constants[pattern.pkg][name.Name]
+			}
+			if object != nil && object.Kind == ast.Con {
+				spec := object.Decl.(*ast.ValueSpec)
+				for i, declared := range spec.Names {
+					if declared.Name == name.Name && i < len(spec.Values) {
+						literal, _ = spec.Values[i].(*ast.BasicLit)
+						break
+					}
+				}
+			}
+		}
+		if literal == nil || literal.Kind != token.STRING {
+			continue
+		}
+		value, err := strconv.Unquote(literal.Value)
+		if err != nil {
+			return err
+		}
+		parts := strings.Fields(value)
+		if len(parts) == 2 && strings.HasPrefix(parts[1], "/") && isHTTPMethod(parts[0]) {
+			registered[parts[0]+" "+parts[1]] = true
+		} else if len(parts) == 1 && strings.HasPrefix(parts[0], "/") {
+			registered["* "+parts[0]] = true
+		}
 	}
 	for path, item := range apidocs.SourceContract().Paths {
 		operations := []struct {

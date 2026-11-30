@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -59,10 +59,21 @@ type ruleDefinition struct {
 	id, comparator, dimension, domain, capability, family, unit string
 }
 
+// The built-in dedicated-line catalog also supplies the IDs used by execution
+// records, evidence tools, and report projections.
+const (
+	DedicatedLineBandwidthRuleID          = "ENT-TECH-BW-001"
+	DedicatedLineAvailabilityRuleID       = "ENT-TECH-SLA-001"
+	AdvancePaymentCeilingRuleID           = "ENT-COM-ADV-001"
+	DedicatedLineBandwidthCapabilityID    = "dedicated_line.minimum_bandwidth"
+	DedicatedLineAvailabilityCapabilityID = "dedicated_line.monthly_availability"
+	AdvancePaymentCeilingCapabilityID     = "payment.advance_ratio.ceiling"
+)
+
 var ruleDefinitions = []ruleDefinition{
-	{"ENT-TECH-BW-001", rulepack.ComparatorMinimumBandwidth, "minimum_bandwidth", "technical", "dedicated_line.minimum_bandwidth", "bandwidth_decimal", "Mbit/s"},
-	{"ENT-TECH-SLA-001", rulepack.ComparatorMonthlySLA, "monthly_availability", "technical", "dedicated_line.monthly_availability", "percentage", "percent"},
-	{"ENT-COM-ADV-001", rulepack.ComparatorAdvancePaymentCeiling, "advance_payment_ratio", "commercial", "payment.advance_ratio.ceiling", "ratio", "ratio"},
+	{DedicatedLineBandwidthRuleID, rulepack.ComparatorMinimumBandwidth, "minimum_bandwidth", "technical", DedicatedLineBandwidthCapabilityID, "bandwidth_decimal", "Mbit/s"},
+	{DedicatedLineAvailabilityRuleID, rulepack.ComparatorMonthlySLA, "monthly_availability", "technical", DedicatedLineAvailabilityCapabilityID, "percentage", "percent"},
+	{AdvancePaymentCeilingRuleID, rulepack.ComparatorAdvancePaymentCeiling, "advance_payment_ratio", "commercial", AdvancePaymentCeilingCapabilityID, "ratio", "ratio"},
 }
 
 var cloudRuleDefinitions = []ruleDefinition{

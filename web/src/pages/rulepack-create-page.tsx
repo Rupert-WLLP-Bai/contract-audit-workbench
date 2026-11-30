@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-12
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,7 +12,8 @@ import { Button } from "antd";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { errorMessage, isConflict, isForbidden, isUnauthenticated } from "../api/http";
-import { useCreateRulePack, useRulePack, useSession } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useCreateRulePack, useRulePack } from "../api/rulepack-queries";
 import type { RulePackManifestInput } from "../api/rulepacks";
 import { PageStatus } from "../components/page-status";
 import { VersionEditorPage } from "../components/page-patterns";

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -21,47 +21,15 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/model"
+	"contractaudit/internal/toolcontract"
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrToolScopeUnavailable reports that the job context a tool call presented is
-// not, or is no longer, backed by the current durable job claim.
-var ErrToolScopeUnavailable = errors.New("current tool job scope is unavailable")
-
-// toolScopeRefusal wraps ErrToolScopeUnavailable with the exact branch that
+// toolScopeRefusal wraps toolcontract.ErrScopeUnavailable with the exact branch that
 // refused, so a caller can log which precondition failed (reason codes are
 // stable and contain no identifiers or payload data).
 func toolScopeRefusal(branch string) error {
-	return fmt.Errorf("%w: %s", ErrToolScopeUnavailable, branch)
-}
-
-// ToolInvocationContext is the job context one worker tool call presents.
-// TenantID and OrgID are routing hints taken from the worker's durable job
-// claim; they are never authority. Everything this resolution reads must match
-// them plus the exact job, worker, generation, case, run and attempt identities.
-type ToolInvocationContext struct {
-	TenantID   string
-	OrgID      string
-	JobID      string
-	WorkerID   string
-	Generation int64
-	CaseID     string
-	RunID      string
-	AttemptID  string
-}
-
-// ToolAuthority is the trusted actor and immutable scope resolved from the
-// database for one job-scoped tool call. User is the actor the read-only tool
-// boundary must pass to its own case and budget checks; it comes from the
-// trusted account directory, never from the request.
-type ToolAuthority struct {
-	User      accounts.User
-	TenantID  string
-	OrgID     string
-	CaseID    string
-	RunID     string
-	AttemptID string
-	JobID     string
+	return fmt.Errorf("%w: %s", toolcontract.ErrScopeUnavailable, branch)
 }
 
 // ToolEvidenceRequest is one post-input evidence read for a frozen attempt.
@@ -112,14 +80,14 @@ func (s *Store) toolEvidenceReader() ToolEvidenceReader {
 // them. Call it both before the tool reads and again before it returns
 // evidence, so a claim that was cancelled, re-claimed, or re-leased in between
 // fails closed instead of returning evidence for a dead attempt.
-func (s *Store) AuthorizeToolResolution(ctx context.Context, request ToolInvocationContext) (ToolAuthority, error) {
+func (s *Store) AuthorizeToolResolution(ctx context.Context, request toolcontract.InvocationContext) (toolcontract.Authority, error) {
 	if ctx == nil || request.TenantID == "" || request.OrgID == "" || request.JobID == "" || request.WorkerID == "" ||
 		request.Generation <= 0 || request.CaseID == "" || request.RunID == "" || request.AttemptID == "" {
-		return ToolAuthority{}, toolScopeRefusal("request_incomplete")
+		return toolcontract.Authority{}, toolScopeRefusal("request_incomplete")
 	}
 	tx, err := s.beginContextTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return ToolAuthority{}, err
+		return toolcontract.Authority{}, err
 	}
 	defer tx.Rollback(ctx)
 	// The lookup runs in the tool scope with the request hints; the tenant policy
@@ -128,7 +96,7 @@ func (s *Store) AuthorizeToolResolution(ctx context.Context, request ToolInvocat
 	// than trusted for visibility.
 	if err := setLocalScope(ctx, tx, dbScope{ActorID: "tool-gateway", Role: "tool", TenantID: request.TenantID, OrgID: request.OrgID,
 		JobID: request.JobID, WorkerID: request.WorkerID, Generation: request.Generation}); err != nil {
-		return ToolAuthority{}, err
+		return toolcontract.Authority{}, err
 	}
 	var actorID, ownerID, memberJSON, jobState, runState, attemptRunID, historyKind, attemptState string
 	var rowTenant, rowOrg string
@@ -155,53 +123,53 @@ func (s *Store) AuthorizeToolResolution(ctx context.Context, request ToolInvocat
 			var txTenant, txOrg, txRole string
 			_ = tx.QueryRow(ctx, `SELECT coalesce(current_setting('app.tenant_id', true),''), coalesce(current_setting('app.org_id', true),''), coalesce(current_setting('app.actor_role', true),'')`).
 				Scan(&txTenant, &txOrg, &txRole)
-			return ToolAuthority{}, toolScopeRefusal(fmt.Sprintf(
+			return toolcontract.Authority{}, toolScopeRefusal(fmt.Sprintf(
 				"claim_unavailable(visible_job=%d,visible_run=%d,tenant=%q,org=%q,actor_role=%q,hint_tenant=%q,hint_org=%q)",
 				visibleJobs, visibleRuns, txTenant, txOrg, txRole, request.TenantID, request.OrgID))
 		}
-		return ToolAuthority{}, err
+		return toolcontract.Authority{}, err
 	}
 	switch {
 	case rowTenant != request.TenantID:
-		return ToolAuthority{}, toolScopeRefusal("claim_tenant_mismatch")
+		return toolcontract.Authority{}, toolScopeRefusal("claim_tenant_mismatch")
 	case rowOrg != request.OrgID:
-		return ToolAuthority{}, toolScopeRefusal("claim_org_mismatch")
+		return toolcontract.Authority{}, toolScopeRefusal("claim_org_mismatch")
 	case jobState != "running":
-		return ToolAuthority{}, toolScopeRefusal("job_not_running")
+		return toolcontract.Authority{}, toolScopeRefusal("job_not_running")
 	case rowGeneration != request.Generation:
-		return ToolAuthority{}, toolScopeRefusal("generation_mismatch")
+		return toolcontract.Authority{}, toolScopeRefusal("generation_mismatch")
 	case actorID == "":
-		return ToolAuthority{}, toolScopeRefusal("actor_missing")
+		return toolcontract.Authority{}, toolScopeRefusal("actor_missing")
 	case runState == "cancelled":
-		return ToolAuthority{}, toolScopeRefusal("run_cancelled")
+		return toolcontract.Authority{}, toolScopeRefusal("run_cancelled")
 	case attemptRunID != request.RunID:
-		return ToolAuthority{}, toolScopeRefusal("attempt_run_mismatch")
+		return toolcontract.Authority{}, toolScopeRefusal("attempt_run_mismatch")
 	case historyKind != "frozen":
-		return ToolAuthority{}, toolScopeRefusal("attempt_not_frozen")
+		return toolcontract.Authority{}, toolScopeRefusal("attempt_not_frozen")
 	case !attemptInputHash.Valid || attemptInputHash.String == "":
-		return ToolAuthority{}, toolScopeRefusal("attempt_input_missing")
+		return toolcontract.Authority{}, toolScopeRefusal("attempt_input_missing")
 	case attemptState == "cancelled":
-		return ToolAuthority{}, toolScopeRefusal("attempt_cancelled")
+		return toolcontract.Authority{}, toolScopeRefusal("attempt_cancelled")
 	}
 	var memberIDs []string
 	if err := json.Unmarshal([]byte(memberJSON), &memberIDs); err != nil {
-		return ToolAuthority{}, toolScopeRefusal("case_members_unreadable")
+		return toolcontract.Authority{}, toolScopeRefusal("case_members_unreadable")
 	}
 	user, err := s.operationUser(ctx, model.DelegatedScope{Kind: "execution", TenantID: request.TenantID, OrgID: request.OrgID, CaseID: request.CaseID, ActorID: actorID, JobID: request.JobID, WorkerID: request.WorkerID, Generation: request.Generation, RunID: request.RunID, AttemptID: request.AttemptID})
 	if err != nil {
-		return ToolAuthority{}, toolScopeRefusal("actor_untrusted")
+		return toolcontract.Authority{}, toolScopeRefusal("actor_untrusted")
 	}
 	if accounts.Tenant(user) != request.TenantID {
-		return ToolAuthority{}, toolScopeRefusal("actor_scope_mismatch")
+		return toolcontract.Authority{}, toolScopeRefusal("actor_scope_mismatch")
 	}
 	caseItem := Case{ID: request.CaseID, TenantID: request.TenantID, OwnerOrgID: request.OrgID, OwnerID: ownerID, MemberIDs: memberIDs}
 	if !authorizeCase(caseItem, user, access.Read) {
-		return ToolAuthority{}, toolScopeRefusal("case_grant_missing")
+		return toolcontract.Authority{}, toolScopeRefusal("case_grant_missing")
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return ToolAuthority{}, err
+		return toolcontract.Authority{}, err
 	}
-	return ToolAuthority{
+	return toolcontract.Authority{
 		User: user, TenantID: rowTenant, OrgID: rowOrg,
 		CaseID: request.CaseID, RunID: request.RunID, AttemptID: request.AttemptID, JobID: request.JobID,
 	}, nil

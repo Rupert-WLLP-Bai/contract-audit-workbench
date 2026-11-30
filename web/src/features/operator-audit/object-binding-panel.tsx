@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-29
-// Updated: 2026-11-15
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,7 +15,7 @@ import { PageStatus } from "../../components/page-status";
 import { StatusText } from "../../components/status-text";
 import { suppliedBusinessName } from "../../domain/business-labels";
 import { defaultOperatorAuditClient, type OperatorAuditClient } from "./api";
-import { OperatorAuditError } from "./error-notice";
+import { ErrorNotice } from "../../components/error-notice";
 import { type OperatorAuditFlags } from "./feature-flags";
 import { ExternalEvidenceGate } from "./external-evidence-gate";
 import { useStableIdempotencyKey } from "./idempotency";
@@ -308,7 +308,7 @@ function ObjectBindingPanelContent({
           我已人工核对上述合同对象与外部对象的对应关系
         </Checkbox>
         <p className="meta">确认人和映射版本由服务端根据当前会话返回，页面不会代替服务端填写。</p>
-        <OperatorAuditError error={error} />
+        <ErrorNotice error={error} />
         {created ? (
           <p role="status">
             映射已确认，版本 {created.version ?? "版本未报告"}，确认人{" "}

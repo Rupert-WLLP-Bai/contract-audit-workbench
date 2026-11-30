@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-14
-// Updated: 2026-11-20
-// Revision: r4
+// Updated: 2026-11-28
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -33,7 +33,6 @@ import {
 } from "../api/http";
 import {
   useCaseClauseProposals,
-  useContractLedger,
   useCreateClauseProposal,
   useDecideClauseProposal,
   useDeriveClauseProposalText,
@@ -57,6 +56,7 @@ import type {
 } from "../api/types";
 import { actorReadContextKey } from "../domain/actor-read-context";
 import { resolveAnchor, sliceByCodePoints } from "../domain/text";
+import { useContractLedger } from "../features/contracts/queries";
 import {
   clearPendingMutationKey,
   fileSha256,

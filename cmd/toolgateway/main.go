@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -30,6 +30,7 @@ import (
 	"contractaudit/internal/bootstrap"
 	"contractaudit/internal/config"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/process"
 	"contractaudit/internal/toolgateway"
 )
@@ -94,12 +95,12 @@ func run() error {
 	return process.Serve(ctx, server, shutdownTimeout)
 }
 
-func sessionResolverFromEnv() (toolgateway.SessionResolver, error) {
+func sessionResolverFromEnv() (*operationauthority.SessionResolver, error) {
 	origin, caFile, allowInsecure, appEnv, err := coreAuthorityEnv()
 	if err != nil {
 		return nil, err
 	}
-	return toolgateway.NewCoreSessionResolver(origin, caFile, allowInsecure, appEnv, 5*time.Second)
+	return operationauthority.NewClientSessionResolver(origin, caFile, appEnv, allowInsecure, 5*time.Second)
 }
 
 func claimResolverFromEnv() (toolgateway.CoreClaimResolver, error) {

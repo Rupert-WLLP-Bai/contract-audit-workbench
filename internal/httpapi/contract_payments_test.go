@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-01
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -56,7 +56,7 @@ func TestPaymentReceiptSourceBindingAndHMACBoundary(t *testing.T) {
 	unauthorized := httptest.NewRequest("POST", "/internal/v1/payment-receipts", strings.NewReader(invalidIdentity))
 	unauthorized.Header.Set("X-Payment-Source-Key-ID", keyID)
 	unauthorized.Header.Set("X-Payment-Source-Timestamp", stamp)
-	unauthorized.Header.Set("X-Payment-Source-Signature", paymentReceiptSignature(strings.Repeat("x", 40), "tenant-a", "finance-a", keyID, stamp, []byte(invalidIdentity)))
+	unauthorized.Header.Set("X-Payment-Source-Signature", signedSourceFixture("", strings.Repeat("x", 40), "tenant-a", "finance-a", keyID, stamp, []byte(invalidIdentity)))
 	unauthorizedResult := httptest.NewRecorder()
 	endpoint.ServeHTTP(unauthorizedResult, unauthorized)
 	if unauthorizedResult.Code != 401 {
@@ -76,7 +76,7 @@ func TestPaymentReceiptSourceBindingAndHMACBoundary(t *testing.T) {
 	request := httptest.NewRequest("POST", "/internal/v1/payment-receipts", strings.NewReader(badFields))
 	request.Header.Set("X-Payment-Source-Key-ID", keyID)
 	request.Header.Set("X-Payment-Source-Timestamp", stamp)
-	request.Header.Set("X-Payment-Source-Signature", paymentReceiptSignature(key, "tenant-a", "finance-a", keyID, stamp, []byte(badFields)))
+	request.Header.Set("X-Payment-Source-Signature", signedSourceFixture("", key, "tenant-a", "finance-a", keyID, stamp, []byte(badFields)))
 	result := httptest.NewRecorder()
 	endpoint.ServeHTTP(result, request)
 	if result.Code != 400 {

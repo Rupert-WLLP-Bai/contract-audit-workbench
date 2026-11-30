@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-01
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -59,11 +59,7 @@ func (h *handler) registerContractSigning(w http.ResponseWriter, r *http.Request
 		writeErr(w, signingDisabledError())
 		return
 	}
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractSigningRegistrationInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractSigningRegistrationInput, key string) (any, error) {
 		body.ContractID = req.PathValue("contractID")
 		body.IdempotencyKey = key
 		return h.store.RegisterContractSigning(req.Context(), user, body)
@@ -85,11 +81,7 @@ func (h *handler) createContractSupplement(w http.ResponseWriter, r *http.Reques
 		writeErr(w, signingDisabledError())
 		return
 	}
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.CreateContractSupplementInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.CreateContractSupplementInput, key string) (any, error) {
 		body.ParentContractID = req.PathValue("contractID")
 		body.IdempotencyKey = key
 		return h.store.CreateContractSupplement(req.Context(), user, body)

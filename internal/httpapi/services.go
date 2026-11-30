@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r8
+// Updated: 2026-11-28
+// Revision: r9
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
 )
 
@@ -143,7 +144,7 @@ func validatePaymentReceiptSources(role, gatewayCredential string, opt *Options)
 	}
 	seenKeyID, seenSecret := map[string]bool{}, map[string]bool{}
 	for _, source := range opt.PaymentReceiptSources {
-		if !validPaymentSourceID(source.TenantID, 200) || !validPaymentSourceID(source.SourceID, 200) || !validPaymentSourceID(source.KeyID, 200) || len(source.Secret) < 32 || strings.TrimSpace(source.Secret) != source.Secret || subtle.ConstantTimeCompare([]byte(source.Secret), []byte(gatewayCredential)) == 1 || source.Secret == opt.ExperienceWorkerCredential {
+		if !validSignedSourceID(source.TenantID) || !validSignedSourceID(source.SourceID) || !validSignedSourceID(source.KeyID) || len(source.Secret) < 32 || strings.TrimSpace(source.Secret) != source.Secret || subtle.ConstantTimeCompare([]byte(source.Secret), []byte(gatewayCredential)) == 1 || source.Secret == opt.ExperienceWorkerCredential {
 			return errors.New("payment receipt source configuration is invalid")
 		}
 		if seenKeyID[source.KeyID] || seenSecret[source.Secret] {
@@ -152,18 +153,6 @@ func validatePaymentReceiptSources(role, gatewayCredential string, opt *Options)
 		seenKeyID[source.KeyID], seenSecret[source.Secret] = true, true
 	}
 	return nil
-}
-
-func validPaymentSourceID(value string, max int) bool {
-	if value == "" || len(value) > max || strings.TrimSpace(value) != value {
-		return false
-	}
-	for _, r := range value {
-		if r < 32 || r == 127 {
-			return false
-		}
-	}
-	return true
 }
 
 func validateServiceHandlerConfig(role, credential string, opt Options) error {
@@ -202,7 +191,7 @@ func buildServiceHandler(st *store.Store, opt Options, role, credential string) 
 		mux.HandleFunc("/internal/v1/document/intake-authority", documentIntakeAuthorityHandler(st, opt.DocumentIntakeCredential))
 	}
 	if role == "core" {
-		mux.HandleFunc("/internal/v1/session-authority", coreSessionAuthorityHandler(st))
+		mux.HandleFunc(operationauthority.SessionAuthorityPath, coreSessionAuthorityHandler(st))
 		mux.HandleFunc("/internal/v1/session-operation-ticket", sessionOperationTicketHandler(st))
 		if opt.DocumentIntakeCredential != "" {
 			mux.HandleFunc("/internal/v1/document/operation-ticket", documentOperationTicketHandler(st, opt.DocumentIntakeCredential))
@@ -223,13 +212,13 @@ func buildServiceHandler(st *store.Store, opt Options, role, credential string) 
 		}
 	}
 	if len(opt.PaymentReceiptSources) > 0 {
-		mux.Handle("/internal/v1/payment-receipts", paymentReceiptHandler(st, opt.PaymentReceiptSources))
+		mux.Handle(paymentReceiptPath, paymentReceiptHandler(st, opt.PaymentReceiptSources))
 	}
 	if len(opt.AssetReceiptSources) > 0 {
-		mux.Handle("/internal/v1/asset-receipts", assetReceiptHandler(st, opt.AssetReceiptSources))
+		mux.Handle(assetReceiptPath, assetReceiptHandler(st, opt.AssetReceiptSources))
 	}
 	if len(opt.ContractSourceCredentials) > 0 {
-		mux.Handle("/internal/v1/contract-source-observations", contractSourceObservationHandler(st, opt.ContractSourceCredentials))
+		mux.Handle(contractSourceObservationPath, contractSourceObservationHandler(st, opt.ContractSourceCredentials))
 	}
 	mux.Handle("/", serviceRequestHandler(api, role, credential, opt.ClauseOriginalCredential))
 	return mux

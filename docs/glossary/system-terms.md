@@ -796,7 +796,8 @@ Core 领域事件和投递表已有锚点；本轮不证明全部扫描、通知
 源码锚点：
 - `clm_business_events` — [`internal/store/migrations/0018_contract_aggregate.sql`](../../internal/store/migrations/0018_contract_aggregate.sql)
 - `clm_outbox_delivery` — [`internal/store/migrations/0018_contract_aggregate.sql`](../../internal/store/migrations/0018_contract_aggregate.sql)
-- `store.OutboxRecord` — [`internal/store/queue_types.go`](../../internal/store/queue_types.go)
+- `outbox.CLMClaim` — [`internal/platform/outbox/contract.go`](../../internal/platform/outbox/contract.go)
+- `outbox.Record` — [`internal/platform/outbox/contract.go`](../../internal/platform/outbox/contract.go)
 
 相关概念：`T02`, `T27`
 

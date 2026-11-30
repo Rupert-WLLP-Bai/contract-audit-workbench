@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,6 +19,8 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/fault"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
 func newFrozenToolBudgetFixture(t *testing.T) (durableFixture, bool) {
@@ -43,10 +45,10 @@ func toolBudgetScopeFor(fixture durableFixture) toolBudgetScope {
 	return toolBudgetScope{caseID: fixture.caseID, runID: fixture.runID, attemptID: fixture.attemptID}
 }
 
-func toolBudgetRequest(scope toolBudgetScope) ToolCallRequest {
-	return ToolCallRequest{
+func toolBudgetRequest(scope toolBudgetScope) toolcontract.CallRequest {
+	return toolcontract.CallRequest{
 		CaseID: scope.caseID, RunID: scope.runID, AttemptID: scope.attemptID,
-		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolCallVersion,
+		CapabilityID: "dedicated_line.minimum_bandwidth", ToolVersion: toolwire.EvidenceToolVersion,
 		Deadline: time.Now().UTC().Add(50 * time.Second),
 	}
 }
@@ -290,7 +292,7 @@ func TestToolCallSettlementIsTerminalAndRechecksScope(t *testing.T) {
 	if err != nil || tooLargeID == "" {
 		t.Fatalf("reserve bounded-output call: id=%q err=%v", tooLargeID, err)
 	}
-	if err := tool.FinishToolCall(ctx, fixture.admin, tooLargeID, "completed", toolCallOutputLimit+1); err == nil {
+	if err := tool.FinishToolCall(ctx, fixture.admin, tooLargeID, "completed", toolwire.EvidenceMaxPayloadBytes+1); err == nil {
 		t.Fatal("settlement above the output limit was accepted")
 	} else {
 		requireToolBudgetFault(t, err, 413, "tool_output_too_large")

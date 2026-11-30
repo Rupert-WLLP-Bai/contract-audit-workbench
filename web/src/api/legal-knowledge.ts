@@ -3,14 +3,13 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
 import { jsonInit, requestJson } from "./http";
 import { responseReader } from "./respond";
-import { parseKnowledgeVersion, type KnowledgeVersion } from "./governed-knowledge";
 
 export interface LegalRef {
   knowledge_id: string;
@@ -295,18 +294,6 @@ export function parseLegalMetadata(value: unknown, path = "legal_metadata"): Leg
     reviewer,
   };
 }
-export function parseLegalKnowledgeVersion(value: unknown): KnowledgeVersion {
-  const version = parseKnowledgeVersion(value);
-  if (version.content.kind !== "legal" || !version.content.legal_metadata)
-    throw new Error("服务返回的版本不是完整法律规范版本");
-  if (
-    version.ref.knowledge_id !== version.content.knowledge_id ||
-    version.ref.content_sha256 !== version.content.legal_metadata.norm_text_sha256
-  ) {
-    throw new Error("法律版本引用与正文摘要不一致");
-  }
-  return version;
-}
 function hit(value: unknown, path: string): LegalHit {
   const v = object(value, path);
   return {
@@ -496,18 +483,6 @@ export function searchLegalKnowledgeForCase(
     legalSearchPath(`/api/cases/${encodeURIComponent(caseId)}/legal-knowledge`, query),
     { method: "GET", signal },
     parseLegalSearchPage,
-  );
-}
-export function getLegalKnowledgeForCase(
-  caseId: string,
-  knowledgeId: string,
-  versionId: string,
-  signal?: AbortSignal,
-) {
-  return requestJson(
-    `/api/cases/${encodeURIComponent(caseId)}/legal-knowledge/${encodeURIComponent(knowledgeId)}/versions/${encodeURIComponent(versionId)}`,
-    { method: "GET", signal },
-    parseLegalKnowledgeVersion,
   );
 }
 export function getLegalSourceCaptureForCase(

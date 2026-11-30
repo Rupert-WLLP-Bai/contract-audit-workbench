@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"contractaudit/internal/store"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 )
 
 type Client struct {
@@ -50,7 +50,7 @@ func isHTTPOrHTTPS(scheme string) bool {
 	return scheme == "http" || scheme == "https"
 }
 
-func (c *Client) AcceptExperienceResult(ctx context.Context, delivery store.ExperienceResultDelivery) error {
+func (c *Client) AcceptExperienceResult(ctx context.Context, delivery knowledgeApp.ExperienceResultDelivery) error {
 	if ctx == nil {
 		return errors.New("result delivery context is required")
 	}
@@ -76,4 +76,4 @@ func (c *Client) AcceptExperienceResult(ctx context.Context, delivery store.Expe
 	return nil
 }
 
-var _ store.ExperienceResultAcceptor = (*Client)(nil)
+var _ knowledgeApp.ExperienceResultAcceptor = (*Client)(nil)

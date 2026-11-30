@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r12
+// Updated: 2026-11-28
+// Revision: r13
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,7 +15,8 @@ import { Link } from "react-router";
 import { useApprovalInbox } from "../api/approval-queries";
 import { evidenceRequestsKey, listEvidenceRequests } from "../api/evidence-workflow";
 import { errorMessage } from "../api/http";
-import { useSession, useWorkbench } from "../api/queries";
+import { useSession } from "../api/queries";
+import { useWorkbench } from "../api/workbench-queries";
 import type { Actor } from "../api/types";
 import { IntakePendingList } from "../components/intake-pending-list";
 import { IntakePrimaryContract } from "../components/intake-primary-contract";

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-03
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -86,45 +86,19 @@ func (h *handler) deleteCaseRelation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) createKnowledge(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.actor(w, r)
-	if !ok {
-		return
-	}
-	var body store.KnowledgeInput
-	if err := readJSON(w, r, &body); err != nil {
-		writeErr(w, err)
-		return
-	}
-	item, err := h.store.CreateKnowledge(user, body)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, item)
+	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, _ *http.Request, body store.KnowledgeInput) (any, error) {
+		return h.store.CreateKnowledge(user, body)
+	})
 }
 
 func (h *handler) getKnowledge(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.actor(w, r)
-	if !ok {
-		return
-	}
-	item, err := h.store.GetKnowledge(user, r.PathValue("knowledgeID"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, item)
+	serveClientJSONLookup(h, w, r, func(user accounts.User, req *http.Request) (any, error) {
+		return h.store.GetKnowledge(user, req.PathValue("knowledgeID"))
+	})
 }
 
 func (h *handler) getKnowledgeVersion(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.actor(w, r)
-	if !ok {
-		return
-	}
-	item, err := h.store.GetKnowledgeVersion(user, r.PathValue("knowledgeID"), r.PathValue("versionID"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, item)
+	serveClientJSONLookup(h, w, r, func(user accounts.User, req *http.Request) (any, error) {
+		return h.store.GetKnowledgeVersion(user, req.PathValue("knowledgeID"), req.PathValue("versionID"))
+	})
 }

@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-12
-# Revision: r5
+# Updated: 2026-11-28
+# Revision: r6
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -58,7 +58,9 @@ jobs:
           --github-output "$GITHUB_OUTPUT"
 
       - name: Set up Go
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true' || steps.plan.outputs.workflow == 'true'
+        if: >-
+          steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true' ||
+          steps.plan.outputs.workflow == 'true' || steps.plan.outputs.openapi_schema != 'false'
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
@@ -68,18 +70,14 @@ jobs:
         if: steps.plan.outputs.workflow == 'true'
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
-      - name: Download Go modules
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
-        run: go mod download
-
       - name: Set up Bun
-        if: steps.plan.outputs.web == 'true' || steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
+        if: steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.web_dependencies != 'false'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.3'
 
       - name: Set up Node
-        if: steps.plan.outputs.web == 'true' || steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
+        if: steps.plan.outputs.docs_build == 'true' || steps.plan.outputs.web_dependencies != 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '24'
@@ -95,12 +93,13 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check --requirement requirements-dev.txt
 
       - name: Install web dependencies
-        if: steps.plan.outputs.web == 'true' || steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
+        if: steps.plan.outputs.web_dependencies != 'false'
         working-directory: web
         run: bun install --frozen-lockfile
 
-      - name: Check OpenAPI and frontend wire generation
-        if: steps.plan.outputs.go == 'true' || steps.plan.outputs.architecture == 'true'
+      # A fixed target older than the shared plan cannot run either check.
+      - name: Check OpenAPI for target bases with the old plan
+        if: steps.plan.outputs.openapi_schema == ''
         run: make check-openapi-generated
 
       - name: Install scoped system packages
@@ -179,6 +178,7 @@ jobs:
         env:
           CAW_DOCS_PREVIEW_DIR: ${{ runner.temp }}/caw-docs-preview
           CAW_METADATA_EXTERNAL_GUARD: "1"
+          CAW_ARCHITECTURE_EXTERNAL_GUARD: "1"
         run: python3 "$RUNNER_TEMP/trusted-gate-runner.py" fast --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --subject "$SUBJECT_SHA" --
 
       - name: Verify architecture with the fixed target controller
@@ -188,56 +188,36 @@ jobs:
       - name: Verify file metadata from fixed target branch tools
         if: always()
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SUBJECT_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess, sys, tempfile
+          import os, pathlib, runpy, subprocess, sys, textwrap
           base, subject = os.environ['BASE_SHA'], os.environ['SUBJECT_SHA']
-          def git(*args):
-              return subprocess.check_output(['git', *args])
-          if git('rev-parse', 'HEAD').decode().strip() != subject:
-              raise SystemExit('checkout does not match the fixed PR head')
-          names = ['metadata_core', 'git_inventory', 'manifest_tool', 'legacy_bootstrap', 'gate_adapter']
-          paths = ['scripts/file_metadata/'+name+'.py' for name in names]
-          entries = {}
-          for row in git('ls-tree', '-z', base, '--', *paths).split(b'\0'):
-              if row:
-                  fields, path = row.split(b'\t', 1)
-                  entries[path.decode()] = fields.decode().split()
-          if not entries:
-              policy = json.loads(git('show', base+':scripts/file_metadata/policy.json'))
-              manifest = json.loads(git('show', base+':scripts/file_metadata/manifest.json'))
-              if policy.get('manifest_status') != 'populated-from-issue-115-baseline' or not manifest.get('files'):
-                  raise SystemExit('BASE lacks a trusted metadata verifier and a recognized legacy registry')
-              result = {'status':'NOT_RUN', 'mode':'fixed-base-foundation', 'base':base, 'subject':subject,
-                        'reason':'Target BASE has no verifier yet; candidate code cannot attest initialization.'}
-              accepted = True
-          else:
-              if set(entries) != set(paths):
-                  raise SystemExit('BASE metadata verifier is incomplete')
-              directory = pathlib.Path(tempfile.mkdtemp(prefix='caw-metadata-base-', dir=os.environ['RUNNER_TEMP']))
-              for path, (mode, kind, oid) in entries.items():
-                  if mode not in ('100644','100755') or kind != 'blob':
-                      raise SystemExit('BASE metadata verifier has an unsupported file mode')
-                  raw = git('cat-file', 'blob', oid)
-                  if not raw:
-                      raise SystemExit('BASE metadata verifier contains an empty module')
-                  (directory / pathlib.PurePosixPath(path).name).write_bytes(raw)
-              run = subprocess.run([sys.executable, str(directory/'gate_adapter.py'), 'check',
-                                    '--repo', os.getcwd(), '--base', base, '--subject', subject],
-                                   text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
-              try:
-                  result = json.loads(run.stdout)
-              except json.JSONDecodeError:
-                  result = {'status':'FAIL', 'mode':'trusted-base', 'error':run.stderr.strip() or 'metadata guard emitted no JSON'}
-              accepted = (run.returncode == 0 and result.get('status') == 'PASS' or
-                          run.returncode == 3 and result.get('status') == 'NOT_RUN')
-          target = pathlib.Path(os.environ['RUNNER_TEMP'])/'caw-fast'/'file-metadata-base-guard.json'
-          target.parent.mkdir(parents=True, exist_ok=True)
-          target.write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
-          print(json.dumps({key:result[key] for key in ('status','mode','base','subject','reason') if key in result}, ensure_ascii=False))
-          if not accepted:
-              raise SystemExit('fixed-BASE metadata verification failed')
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          runner = temp / 'trusted-metadata-runner.py'
+          runner_path = 'scripts/trusted_gate_runner.py'
+          entry = subprocess.check_output(['git', 'ls-tree', '-z', base, '--', runner_path])
+          if entry:
+              runner.write_bytes(subprocess.check_output(['git', 'show', f'{base}:{runner_path}']))
+              if 'metadata' in runpy.run_path(str(runner))['CONTROLLERS']:
+                  raise SystemExit(subprocess.call([
+                      sys.executable, str(runner), 'metadata', '--repo', os.environ['GITHUB_WORKSPACE'],
+                      '--base', base, '--subject', subject, '--', '--out', str(temp / 'caw-fast'),
+                  ]))
+
+          # During rollout only, execute the historical step from the fixed BASE workflow.
+          legacy_path = f'{base}:.github/workflows/pr-fast.yml'
+          workflow = subprocess.check_output(['git', 'show', legacy_path], text=True)
+          marker = '\n      - name: Verify file metadata from fixed target branch tools\n'
+          if workflow.count(marker) != 1:
+              raise SystemExit('missing or ambiguous fixed BASE metadata step')
+          step = workflow.split(marker, 1)[1].split('\n      - name: ', 1)[0]
+          _, opening, step = step.partition("\n          python3 - <<'PY'\n")
+          source, closing, _ = step.partition('\n          PY\n')
+          if not opening or not closing or not source.strip():
+              raise SystemExit('unrecognized fixed BASE metadata step')
+          exec(compile(textwrap.dedent(source), legacy_path, 'exec'), {'__name__': '__main__'})
           PY
 
       - name: Upload documentation preview

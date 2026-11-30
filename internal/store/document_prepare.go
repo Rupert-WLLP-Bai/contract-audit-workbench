@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,32 +19,15 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/docir"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/model"
 	"contractaudit/internal/objectstore"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// PrepareDocumentRequest binds preparation to the exact durable job claim and immutable parse selection.
-type PrepareDocumentRequest struct {
-	// TenantID and OrgID are the job claim's trusted tenant and organization.
-	// They scope the row-level-security read; every authority row read below
-	// must still match them plus the job, worker, generation and selection.
-	TenantID   string                `json:"tenant_id"`
-	OrgID      string                `json:"org_id"`
-	JobID      string                `json:"job_id"`
-	WorkerID   string                `json:"worker_id"`
-	Generation int64                 `json:"generation"`
-	RunID      string                `json:"run_id"`
-	AttemptID  string                `json:"attempt_id"`
-	DocumentID string                `json:"document_id"`
-	Selection  AttemptParseSelection `json:"selection"`
-}
-
-// DocumentPreparer delegates worker-side parsing to the document owner.
-type DocumentPreparer interface {
-	PrepareAttemptDocument(context.Context, PrepareDocumentRequest) (FrozenDocument, error)
-}
+type PrepareDocumentRequest = documentcontract.PrepareDocumentRequest
+type DocumentPreparer = documentcontract.DocumentPreparer
 
 var ErrRemoteDocumentPreparationRequired = errors.New("remote document preparation is required")
 

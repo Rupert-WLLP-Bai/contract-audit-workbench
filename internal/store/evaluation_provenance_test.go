@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -252,7 +252,7 @@ func TestConflictEvidenceRetainsExistingFindingAnchors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, evaluation := range output.evaluations {
-		if evaluation.RuleID != telecomBandwidthRule {
+		if evaluation.RuleID != telecom.DedicatedLineBandwidthRuleID {
 			continue
 		}
 		if evaluation.Relation != "conflict" || evaluation.FindingID == "" || len(evaluation.Evidence) < 2 {
@@ -412,7 +412,7 @@ func TestDurableEvaluationEvidenceSurvivesReloadAndScopedHash(t *testing.T) {
 	}
 	var compatible ConstraintEval
 	for _, evaluation := range workspace.Evaluations {
-		if evaluation.RuleID == telecomBandwidthRule {
+		if evaluation.RuleID == telecom.DedicatedLineBandwidthRuleID {
 			compatible = evaluation
 		}
 	}

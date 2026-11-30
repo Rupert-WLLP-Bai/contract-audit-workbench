@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r9
+// Updated: 2026-11-28
+// Revision: r10
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -13,7 +13,8 @@ import { useQueries } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { errorMessage, isForbidden } from "../api/http";
-import { useCases, useCreateCase, useSession, useWorkbench } from "../api/queries";
+import { useCases, useCreateCase, useSession } from "../api/queries";
+import { useWorkbench } from "../api/workbench-queries";
 import { evidenceRequestsKey, listEvidenceRequests } from "../api/evidence-workflow";
 import { withEvidenceReadSlot } from "../features/review/evidence-read-slot";
 import "./cases-page.css";

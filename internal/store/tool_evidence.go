@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-25
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,80 +18,13 @@ import (
 	"time"
 
 	"contractaudit/internal/rulepack"
+	"contractaudit/internal/toolcontract"
+	toolwire "contractaudit/internal/toolcontract/wire"
 )
 
-// These mirror the frozen-evidence transport contract. The tool gateway keeps
-// its payload types private, so the worker decodes the same documented JSON into
-// its own types; any drift fails the identity guard instead of being accepted.
-const (
-	toolEvidenceSchemaVersion = "frozen-evidence/v1"
-	toolEvidenceToolVersion   = "frozen-evidence/v1"
-	toolEvidenceStatusFound   = "found"
-	toolEvidenceStatusEmpty   = "no_supported_statement"
-	maxToolEvidenceFacts      = 32
-	maxToolEvidenceQuoteRunes = 4096
-	toolEvidenceCallTimeout   = 30 * time.Second
-)
+const toolEvidenceCallTimeout = 30 * time.Second
 
 var errToolEvidenceContract = errors.New("tool evidence payload does not match the frozen attempt")
-
-type toolEvidencePayload struct {
-	SchemaVersion string             `json:"schema_version"`
-	ToolVersion   string             `json:"tool_version"`
-	CaseID        string             `json:"case_id"`
-	RunID         string             `json:"run_id"`
-	AttemptID     string             `json:"attempt_id"`
-	CapabilityID  string             `json:"capability_id"`
-	Status        string             `json:"status"`
-	Facts         []toolEvidenceFact `json:"facts"`
-}
-
-type toolEvidenceFact struct {
-	RuleID            string                 `json:"rule_id"`
-	ObjectRef         string                 `json:"object_ref"`
-	Value             string                 `json:"value"`
-	Unit              string                 `json:"unit"`
-	MeasurementWindow string                 `json:"measurement_window"`
-	TimeZone          string                 `json:"time_zone"`
-	Calendar          string                 `json:"calendar"`
-	OutageDefinition  string                 `json:"outage_definition"`
-	Exclusions        []string               `json:"exclusions"`
-	Basis             string                 `json:"basis"`
-	Citations         []toolEvidenceCitation `json:"citations"`
-}
-
-type toolEvidenceCitation struct {
-	DocumentID           string `json:"document_id"`
-	Filename             string `json:"filename"`
-	DocumentRole         string `json:"document_role"`
-	OriginalDigest       string `json:"original_digest"`
-	ParsedDocumentID     string `json:"parsed_document_id"`
-	ParserID             string `json:"parser_id"`
-	ParserVersion        string `json:"parser_version"`
-	ConfigHash           string `json:"config_hash"`
-	NormalizationVersion string `json:"normalization_version"`
-	NormalizedDigest     string `json:"normalized_digest"`
-	ArtifactDigest       string `json:"artifact_digest"`
-	SourceVersion        string `json:"source_version"`
-	SourceDigest         string `json:"source_digest"`
-	Start                int    `json:"start"`
-	End                  int    `json:"end"`
-	Quote                string `json:"quote"`
-}
-
-// mandatoryToolCapability is one frozen-evidence capability and the rule whose
-// draft-side evidence it may contribute. The slice is ordered so the calls,
-// events and budget accounting are deterministic.
-type mandatoryToolCapability struct {
-	CapabilityID string
-	RuleID       string
-}
-
-var mandatoryToolCapabilities = []mandatoryToolCapability{
-	{CapabilityID: "dedicated_line.minimum_bandwidth", RuleID: "ENT-TECH-BW-001"},
-	{CapabilityID: "dedicated_line.monthly_availability", RuleID: "ENT-TECH-SLA-001"},
-	{CapabilityID: "payment.advance_ratio.ceiling", RuleID: "ENT-COM-ADV-001"},
-}
 
 // Tool evidence statuses. Every mandatory capability is reported separately so a
 // mixed run can never be summarized as a blanket success.
@@ -156,7 +89,7 @@ func (s *Store) consumeToolEvidence(ctx context.Context, runID, attemptID string
 	}
 	frozen := frozenDraftSources(docs, request)
 	canonical := indexToolEvidenceFacts(request.Facts)
-	for _, capability := range mandatoryToolCapabilities {
+	for _, capability := range toolcontract.EvidenceCapabilities() {
 		if err := ctx.Err(); err != nil {
 			return outcome, err
 		}
@@ -248,19 +181,19 @@ func indexToolEvidenceFacts(facts []rulepack.Fact) map[string][]rulepack.Fact {
 // validateToolEvidencePayload enforces the transport contract (versions and the
 // exact case/run/attempt/capability binding) and admits only facts whose
 // citation matches a canonical fact of this attempt at the same position.
-func validateToolEvidencePayload(raw json.RawMessage, claim JobClaim, runID, attemptID string, capability mandatoryToolCapability, frozen map[string]frozenDraftSource, canonical map[string][]rulepack.Fact) ([]rulepack.Fact, string, string, int, error) {
-	var payload toolEvidencePayload
+func validateToolEvidencePayload(raw json.RawMessage, claim JobClaim, runID, attemptID string, capability toolcontract.EvidenceCapability, frozen map[string]frozenDraftSource, canonical map[string][]rulepack.Fact) ([]rulepack.Fact, string, string, int, error) {
+	var payload toolwire.Evidence
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return nil, toolEvidenceRejected, "tool_evidence_payload_invalid", 0, errToolEvidenceContract
 	}
-	if payload.SchemaVersion != toolEvidenceSchemaVersion || payload.ToolVersion != toolEvidenceToolVersion ||
+	if payload.SchemaVersion != toolwire.EvidenceSchemaVersion || payload.ToolVersion != toolwire.EvidenceToolVersion ||
 		payload.CaseID != claim.CaseID || payload.RunID != runID || payload.AttemptID != attemptID ||
 		payload.CapabilityID != capability.CapabilityID {
 		return nil, toolEvidenceRejected, "tool_evidence_binding_mismatch", 0, errToolEvidenceContract
 	}
 	canonicalFacts := canonical[capability.RuleID]
 	switch payload.Status {
-	case toolEvidenceStatusEmpty:
+	case toolwire.EvidenceNoStatement:
 		if len(payload.Facts) != 0 {
 			return nil, toolEvidenceRejected, "tool_evidence_status_mismatch", 0, errToolEvidenceContract
 		}
@@ -270,11 +203,11 @@ func validateToolEvidencePayload(raw json.RawMessage, claim JobClaim, runID, att
 			return nil, toolEvidenceNoStatement, "tool_evidence_no_statement", 0, nil
 		}
 		return nil, toolEvidenceRejected, "tool_evidence_missing_canonical_set", 0, errToolEvidenceContract
-	case toolEvidenceStatusFound:
+	case toolwire.EvidenceFound:
 	default:
 		return nil, toolEvidenceRejected, "tool_evidence_status_unknown", 0, errToolEvidenceContract
 	}
-	if len(payload.Facts) > maxToolEvidenceFacts {
+	if len(payload.Facts) > toolwire.EvidenceMaxFacts {
 		return nil, toolEvidenceRejected, "tool_evidence_too_many_facts", 0, errToolEvidenceContract
 	}
 	accepted := make([]rulepack.Fact, 0, len(payload.Facts))
@@ -315,7 +248,7 @@ func validateToolEvidencePayload(raw json.RawMessage, claim JobClaim, runID, att
 // frozen draft document at valid Unicode codepoint offsets and the attempt's own
 // extraction produced the same rule at the same position with the same
 // semantics. The admitted fact is that canonical fact, never a rebuilt one.
-func admitToolEvidenceFact(fact toolEvidenceFact, ruleID string, frozen map[string]frozenDraftSource, canonical map[string][]rulepack.Fact) (rulepack.Fact, bool) {
+func admitToolEvidenceFact(fact toolwire.EvidenceFact, ruleID string, frozen map[string]frozenDraftSource, canonical map[string][]rulepack.Fact) (rulepack.Fact, bool) {
 	if fact.RuleID != ruleID || fact.Value == "" || len(fact.Citations) == 0 {
 		return rulepack.Fact{}, false
 	}
@@ -337,7 +270,7 @@ func admitToolEvidenceFact(fact toolEvidenceFact, ruleID string, frozen map[stri
 		}
 		runes := []rune(source.text)
 		if strings.TrimSpace(cite.Quote) == "" || cite.Start < 0 || cite.End <= cite.Start ||
-			cite.End > len(runes) || cite.End-cite.Start > maxToolEvidenceQuoteRunes ||
+			cite.End > len(runes) || cite.End-cite.Start > toolwire.EvidenceMaxQuoteRunes ||
 			string(runes[cite.Start:cite.End]) != cite.Quote {
 			return rulepack.Fact{}, false
 		}
@@ -353,7 +286,7 @@ func admitToolEvidenceFact(fact toolEvidenceFact, ruleID string, frozen map[stri
 
 // sameToolEvidenceCitations requires the same sources, the same codepoint
 // positions and the same quotes, in the same order.
-func sameToolEvidenceCitations(transport []toolEvidenceCitation, local []rulepack.Citation) bool {
+func sameToolEvidenceCitations(transport []toolwire.EvidenceCitation, local []rulepack.Citation) bool {
 	if len(transport) != len(local) {
 		return false
 	}
@@ -366,7 +299,7 @@ func sameToolEvidenceCitations(transport []toolEvidenceCitation, local []rulepac
 	return true
 }
 
-func sameToolEvidenceSemantics(left toolEvidenceFact, right rulepack.Fact) bool {
+func sameToolEvidenceSemantics(left toolwire.EvidenceFact, right rulepack.Fact) bool {
 	if left.RuleID != right.RuleID || left.ObjectRef != right.ObjectRef || left.Value != right.Value || left.Unit != right.Unit ||
 		left.MeasurementWindow != right.MeasurementWindow || left.TimeZone != right.TimeZone || left.Calendar != right.Calendar ||
 		left.OutageDefinition != right.OutageDefinition || left.Basis != right.Basis {

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-10-31
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,6 +12,7 @@ package store
 
 import (
 	"context"
+	"contractaudit/internal/platform/outbox"
 	"reflect"
 	"strconv"
 	"time"
@@ -104,7 +105,7 @@ func (s *Store) patchStateProjectionLocked(previous, removed, changed state) {
 	s.st.Snapshots = mergeProjection(s.st.Snapshots, previous.Snapshots, removed.Snapshots, changed.Snapshots, func(v RunSnapshot) string { return v.RunID })
 	s.st.Audits = mergeProjection(s.st.Audits, previous.Audits, removed.Audits, changed.Audits, func(v AuditRecord) string { return v.EventID })
 	s.st.Jobs = mergeProjection(s.st.Jobs, previous.Jobs, removed.Jobs, changed.Jobs, func(v Job) string { return v.ID })
-	s.st.Outbox = mergeProjection(s.st.Outbox, previous.Outbox, removed.Outbox, changed.Outbox, func(v OutboxRecord) string { return v.ID })
+	s.st.Outbox = mergeProjection(s.st.Outbox, previous.Outbox, removed.Outbox, changed.Outbox, func(v outbox.Record) string { return v.ID })
 	s.st.Generations = mergeProjection(s.st.Generations, previous.Generations, removed.Generations, changed.Generations, func(v generationRecord) string { return v.Record.ID })
 	s.st.Remediations = mergeProjection(s.st.Remediations, previous.Remediations, removed.Remediations, changed.Remediations, func(v remediationRecord) string { return v.Record.ID })
 	s.st.Reports = mergeProjection(s.st.Reports, previous.Reports, removed.Reports, changed.Reports, func(v frozenReport) string { return v.Record.ID })

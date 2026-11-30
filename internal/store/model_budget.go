@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-21
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -26,49 +26,13 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/config"
 	"contractaudit/internal/model"
+	"contractaudit/internal/platform/modelbudget"
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrModelBudgetExceeded = errors.New("model call budget is exhausted")
-var ErrModelScopeUnavailable = errors.New("current model execution scope is unavailable")
-var ErrModelConfigurationChanged = errors.New("frozen model configuration no longer matches the provider")
-var ErrModelCallSettlementConflict = errors.New("model call settlement conflicts with its first result")
-
-type ModelBudgetLimits struct {
-	GlobalMaxInFlight         int
-	TenantMaxInFlight         int
-	GlobalCallsPerMinute      int
-	TenantCallsPerMinute      int
-	GlobalTokensPerMinute     int64
-	TenantTokensPerMinute     int64
-	MaxInputTokenReservation  int64
-	MaxOutputTokenReservation int64
-	LeaseDuration             time.Duration
-}
-
-type ModelCallLease struct {
-	ID             string
-	TenantID       string
-	ActorID        string
-	CaseID         string
-	RunID          string
-	AttemptID      string
-	CallerIdentity string
-	ModelRef       string
-	AttemptNumber  int
-	Purpose        string
-	JobID          string
-	Generation     int64
-	InputSHA256    string
-}
-
-type ModelCallResult struct {
-	Status             string
-	ErrorCode          string
-	Usage              *model.TokenUsage
-	PreDispatchFailure bool
-	OccurredAt         time.Time
-}
+type ModelBudgetLimits = modelbudget.Limits
+type ModelCallLease = modelbudget.Lease
+type ModelCallResult = modelbudget.Result
 
 // ReserveModelCall validates the delegated identity and reserves one physical
 // call, its conservative token upper bound, and global and tenant quotas in one
@@ -93,11 +57,11 @@ func (s *Store) reserveModelCall(ctx context.Context, caller string, scope model
 		return ModelCallLease{}, errors.New("model budget configuration or token reservation is invalid")
 	}
 	if scope.Action == "embedded_prepare_parse" && providerIdentity == nil {
-		return ModelCallLease{}, ErrModelScopeUnavailable
+		return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 	}
 	current, err := s.operationUser(ctx, scope)
 	if err != nil {
-		return ModelCallLease{}, ErrModelScopeUnavailable
+		return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 	}
 	ctx = commandContext(ctx, current)
 	var tx pgx.Tx
@@ -119,7 +83,7 @@ func (s *Store) reserveModelCall(ctx context.Context, caller string, scope model
 	if scope.Kind == "experience_distill" {
 		if caller != "worker" || scope.TenantID == "" || scope.OrgID == "" || scope.CaseID == "" || scope.ActorID == "" ||
 			scope.JobID == "" || scope.WorkerID == "" || scope.Generation <= 0 || scope.RunID != "" || scope.AttemptID != "" || len(scope.InputSHA256) != 64 {
-			return ModelCallLease{}, ErrModelScopeUnavailable
+			return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 		}
 		// The job row is the outer lock: reclamation and recovery must see this
 		// reservation before they can advance or inspect the next generation.
@@ -128,12 +92,12 @@ func (s *Store) reserveModelCall(ctx context.Context, caller string, scope model
 		if err := tx.QueryRow(ctx, query, scope.TenantID, scope.OrgID, scope.CaseID, scope.ActorID,
 			scope.JobID, scope.WorkerID, scope.Generation, scope.InputSHA256).Scan(&locked); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return ModelCallLease{}, ErrModelScopeUnavailable
+				return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 			}
 			return ModelCallLease{}, err
 		}
 		if !locked {
-			return ModelCallLease{}, ErrModelScopeUnavailable
+			return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 		}
 	}
 	if err := authorizeModelScope(ctx, tx, caller, scope, s.sel.Mode != config.ModeProduction, current); err != nil {
@@ -172,10 +136,10 @@ func (s *Store) reserveModelCall(ctx context.Context, caller string, scope model
 		var state interface{ SQLState() string }
 		if errors.As(err, &state) && state.SQLState() == "P7M03" {
 			s.Telemetry().RecordQuotaRejection("model_money_budget")
-			return ModelCallLease{}, ErrModelBudgetExceeded
+			return ModelCallLease{}, modelbudget.ErrExceeded
 		}
 		if scope.Kind == "experience_distill" && errors.As(err, &state) && state.SQLState() == "P7M01" {
-			return ModelCallLease{}, ErrModelScopeUnavailable
+			return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 		}
 		return ModelCallLease{}, err
 	}
@@ -184,14 +148,14 @@ func (s *Store) reserveModelCall(ctx context.Context, caller string, scope model
 			return ModelCallLease{}, err
 		}
 		s.Telemetry().RecordQuotaRejection("model_budget")
-		return ModelCallLease{}, ErrModelBudgetExceeded
+		return ModelCallLease{}, modelbudget.ErrExceeded
 	}
 	if err := authorizeModelScope(ctx, tx, caller, scope, s.sel.Mode != config.ModeProduction, current); err != nil {
 		return ModelCallLease{}, err
 	}
 	if scope.Action == "embedded_prepare_parse" {
 		if _, err := s.operationUser(ctx, scope); err != nil {
-			return ModelCallLease{}, ErrModelScopeUnavailable
+			return ModelCallLease{}, modelbudget.ErrScopeUnavailable
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -272,7 +236,7 @@ func (s *Store) FinishModelCall(ctx context.Context, lease ModelCallLease, resul
 		return err
 	}
 	if !finished {
-		return ErrModelCallSettlementConflict
+		return modelbudget.ErrSettlementConflict
 	}
 	return tx.Commit(ctx)
 }
@@ -288,7 +252,7 @@ func authorizeFrozenModelConfiguration(ctx context.Context, tx pgx.Tx, scope mod
 			WHERE s.run_id=$1 AND r.case_id=$2 AND r.tenant_id=$3 AND r.org_id=$4`,
 			scope.RunID, scope.CaseID, scope.TenantID, scope.OrgID).Scan(&frozen)
 		if err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	case "experience_distill":
 		var raw []byte
@@ -297,23 +261,23 @@ func authorizeFrozenModelConfiguration(ctx context.Context, tx pgx.Tx, scope mod
 			WHERE job_id=$1 AND tenant_id=$2 AND org_id=$3 AND case_id=$4 AND actor_id=$5`,
 			scope.JobID, scope.TenantID, scope.OrgID, scope.CaseID, scope.ActorID).Scan(&raw, &digest)
 		if err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		sum := sha256.Sum256(raw)
 		if hex.EncodeToString(sum[:]) != digest || digest != scope.InputSHA256 {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		var input ExperienceDistillInput
 		if decodeExperienceJSON(raw, &input) != nil || input.SchemaVersion != "experience-distill-input/v1" ||
 			input.TenantID != scope.TenantID || input.OrgID != scope.OrgID || input.CaseID != scope.CaseID || input.ApplicantID != scope.ActorID {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		frozen = input.ModelConfigurationID
 	default:
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	if frozen == "" || providerIdentity == "" || frozen != providerIdentity {
-		return ErrModelConfigurationChanged
+		return modelbudget.ErrConfigurationChanged
 	}
 	return nil
 }
@@ -321,25 +285,25 @@ func authorizeFrozenModelConfiguration(ctx context.Context, tx pgx.Tx, scope mod
 func authorizeModelScope(ctx context.Context, tx pgx.Tx, caller string, scope model.DelegatedScope, allowLocalDemo bool, resolved ...accounts.User) error {
 	if (caller == "worker" && scope.Kind != "execution" && scope.Kind != "experience_distill") || (caller == "document" && scope.Kind != "document") ||
 		(caller != "worker" && caller != "document") || scope.TenantID == "" || scope.OrgID == "" || scope.CaseID == "" || scope.ActorID == "" {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	var sendAllowed bool
 	var expectedEpoch any
 	if scope.JobID != "" {
 		var epoch *int64
 		if err := tx.QueryRow(ctx, `SELECT tenant_live_epoch FROM worker_jobs WHERE id=$1 AND tenant_id=$2 AND org_id=$3 AND case_id=$4 AND actor_id=$5 AND worker_id=$6 AND generation=$7 AND state='running' AND lease_until>clock_timestamp()`, scope.JobID, scope.TenantID, scope.OrgID, scope.CaseID, scope.ActorID, scope.WorkerID, scope.Generation).Scan(&epoch); err != nil || epoch == nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		expectedEpoch = *epoch
 	} else if scope.AttemptID != "" {
 		epoch, ok := canonicalEpoch(scope.TenantLiveEpoch)
 		if !ok {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		expectedEpoch = epoch
 		var match bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM review_attempts a JOIN review_runs r ON r.id=a.run_id AND r.tenant_id=a.tenant_id AND r.org_id=a.org_id WHERE a.tenant_id=$1 AND a.org_id=$2 AND r.case_id=$3 AND a.run_id=$4 AND a.id=$5 AND a.actor_id=$6 AND a.tenant_live_epoch=$7)`, scope.TenantID, scope.OrgID, scope.CaseID, scope.RunID, scope.AttemptID, scope.ActorID, epoch).Scan(&match); err != nil || !match {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	} else {
 		if scope.OperationTicket == "" && allowLocalDemo && (scope.TenantID == "local-demo" || scope.TenantID == "local-demo-2") {
@@ -347,24 +311,24 @@ func authorizeModelScope(ctx context.Context, tx pgx.Tx, caller string, scope mo
 		} else {
 			encoded, err := json.Marshal(scope)
 			if err != nil {
-				return ErrModelScopeUnavailable
+				return modelbudget.ErrScopeUnavailable
 			}
 			var epoch *int64
 			if err := tx.QueryRow(ctx, `SELECT tenant_ticket_epoch($1,$2::jsonb,$3)`, identityTokenDigest(scope.OperationTicket), encoded, allowLocalDemo).Scan(&epoch); err != nil || epoch == nil {
-				return ErrModelScopeUnavailable
+				return modelbudget.ErrScopeUnavailable
 			}
 			expectedEpoch = *epoch
 		}
 	}
 	if err := tx.QueryRow(ctx, `SELECT tenant_model_send_fence($1,$2,$3)`, scope.TenantID, expectedEpoch, allowLocalDemo).Scan(&sendAllowed); err != nil || !sendAllowed {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	var caseItem Case
 	var memberJSON string
 	if scope.Kind == "experience_distill" {
 		if caller != "worker" || scope.JobID == "" || scope.WorkerID == "" || scope.Generation <= 0 ||
 			scope.RunID != "" || scope.AttemptID != "" || len(scope.InputSHA256) != 64 {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		err := tx.QueryRow(ctx, `SELECT c.id,c.tenant_id,c.org_id,c.owner_id,c.member_ids
 			FROM worker_jobs j JOIN experience_distill_inputs i ON i.job_id=j.id
@@ -377,12 +341,12 @@ func authorizeModelScope(ctx context.Context, tx pgx.Tx, caller string, scope mo
 			scope.JobID, scope.WorkerID, scope.Generation, scope.TenantID, scope.OrgID, scope.CaseID, scope.ActorID, scope.InputSHA256, allowLocalDemo).
 			Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON)
 		if err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	} else if scope.JobID != "" {
 		if scope.RunID == "" || scope.AttemptID == "" || scope.WorkerID == "" || scope.Generation <= 0 ||
 			(caller == "document" && (scope.DocumentID == "" || scope.ParseSelectionID == "")) {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		query := `SELECT c.id,c.tenant_id,c.org_id,c.owner_id,c.member_ids
 			FROM worker_jobs j
@@ -401,30 +365,30 @@ func authorizeModelScope(ctx context.Context, tx pgx.Tx, caller string, scope mo
 			args = append(args, scope.DocumentID, scope.ParseSelectionID)
 		}
 		if err := tx.QueryRow(ctx, query, args...).Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON); err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	} else if scope.Action == "embedded_review" && scope.Kind == "execution" && caller == "worker" && scope.AdmissionRevision != "" {
 		if !validPreparationHash(scope.InputSHA256) || scope.OperationTicket == "" || scope.RunID == "" || scope.AttemptID == "" || scope.DocumentID != "" {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		if err := tx.QueryRow(ctx, `SELECT c.id,c.tenant_id,c.org_id,c.owner_id,c.member_ids FROM cases c JOIN review_runs r ON r.case_id=c.id AND r.tenant_id=c.tenant_id AND r.org_id=c.org_id JOIN review_attempts a ON a.run_id=r.id AND a.tenant_id=r.tenant_id AND a.org_id=r.org_id JOIN review_attempt_inputs i ON i.attempt_id=a.id AND i.run_id=r.id WHERE c.id=$1 AND c.tenant_id=$2 AND c.org_id=$3 AND r.id=$4 AND a.id=$5 AND a.actor_id=$6 AND a.history_kind='frozen' AND a.input_hash=$7 AND i.input_hash=$7 AND a.state IN ('accepted','running') AND r.state IN ('accepted','running')`, scope.CaseID, scope.TenantID, scope.OrgID, scope.RunID, scope.AttemptID, scope.ActorID, scope.InputSHA256).Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON); err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	} else if scope.Action == "embedded_prepare_parse" && scope.Kind == "document" && caller == "document" && scope.AdmissionRevision != "" {
 		if scope.OperationTicket == "" || scope.ParentTicketDigest == "" || scope.DocumentID == "" || scope.ParseSelectionID == "" || !validPreparationHash(scope.InputSHA256) {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 		if err := tx.QueryRow(ctx, `SELECT c.id,c.tenant_id,c.org_id,c.owner_id,c.member_ids FROM cases c JOIN review_runs r ON r.case_id=c.id AND r.tenant_id=c.tenant_id AND r.org_id=c.org_id JOIN review_attempts a ON a.run_id=r.id AND a.tenant_id=r.tenant_id AND a.org_id=r.org_id JOIN review_attempt_parse_selections p ON p.attempt_id=a.id AND p.run_id=r.id JOIN documents d ON d.id=p.document_id AND d.case_id=c.id AND d.tenant_id=c.tenant_id AND d.org_id=c.org_id AND d.digest=p.original_digest WHERE c.id=$1 AND c.tenant_id=$2 AND c.org_id=$3 AND r.id=$4 AND a.id=$5 AND a.actor_id=$6 AND a.history_kind='preparing' AND a.state IN ('accepted','running') AND r.state IN ('accepted','running') AND p.document_id=$7 AND p.parsed_document_id=$8 AND p.original_digest=$9 AND p.config_hash=$10`, scope.CaseID, scope.TenantID, scope.OrgID, scope.RunID, scope.AttemptID, scope.ActorID, scope.DocumentID, scope.ParseSelectionID, scope.InputSHA256, scope.ParseConfigSHA256).Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON); err != nil {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 	} else {
 		if caller != "document" || scope.DocumentID == "" || scope.RunID != "" || scope.AttemptID != "" {
-			return ErrModelScopeUnavailable
+			return modelbudget.ErrScopeUnavailable
 		}
 
 		if len(resolved) == 1 && (scope.Action == "intake_parse" || scope.Action == "upload_parse") {
 			if err := tx.QueryRow(ctx, `SELECT id,tenant_id,org_id,owner_id,member_ids FROM cases WHERE id=$1 AND tenant_id=$2 AND org_id=$3`, scope.CaseID, scope.TenantID, scope.OrgID).Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON); err != nil {
-				return ErrModelScopeUnavailable
+				return modelbudget.ErrScopeUnavailable
 			}
 		} else {
 			if err := tx.QueryRow(ctx, `SELECT c.id,c.tenant_id,c.org_id,c.owner_id,c.member_ids
@@ -432,33 +396,33 @@ func authorizeModelScope(ctx context.Context, tx pgx.Tx, caller string, scope mo
 			WHERE c.id=$1 AND c.tenant_id=$2 AND c.org_id=$3 AND d.id=$4 AND d.tenant_id=c.tenant_id AND d.org_id=c.org_id`,
 				scope.CaseID, scope.TenantID, scope.OrgID, scope.DocumentID).
 				Scan(&caseItem.ID, &caseItem.TenantID, &caseItem.OwnerOrgID, &caseItem.OwnerID, &memberJSON); err != nil {
-				return ErrModelScopeUnavailable
+				return modelbudget.ErrScopeUnavailable
 			}
 		}
 	}
 	if caseItem.TenantID != scope.TenantID || caseItem.OwnerOrgID != scope.OrgID || caseItem.ID != scope.CaseID {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	if err := json.Unmarshal([]byte(memberJSON), &caseItem.MemberIDs); err != nil {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	user, err := trustedUser(accounts.User{ID: scope.ActorID})
 	if len(resolved) == 1 {
 		user = resolved[0]
 		err = nil
 		if user.ID != scope.ActorID {
-			err = ErrModelScopeUnavailable
+			err = modelbudget.ErrScopeUnavailable
 		}
 	}
 	if err != nil || accounts.Tenant(user) != scope.TenantID {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	action := access.Review
 	if scope.JobID == "" && scope.Action != "embedded_review" && scope.Action != "embedded_prepare_parse" {
 		action = access.Manage
 	}
 	if !authorizeCase(caseItem, user, action) {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	return nil
 }
@@ -475,7 +439,7 @@ func setModelLedgerIdentity(ctx context.Context, tx pgx.Tx, purpose, jobID strin
 func (s *Store) ReauthorizeModelScope(ctx context.Context, caller string, scope model.DelegatedScope) error {
 	current, err := s.operationUser(ctx, scope)
 	if err != nil {
-		return ErrModelScopeUnavailable
+		return modelbudget.ErrScopeUnavailable
 	}
 	ctx = commandContext(ctx, current)
 	var tx pgx.Tx
@@ -501,15 +465,15 @@ func (s *Store) ReauthorizeModelScope(ctx context.Context, caller string, scope 
 // for a write transaction; generic domain writers reject it.
 func (s *Store) beginEmbeddedOCRBudgetTx(ctx context.Context, scope model.DelegatedScope) (pgx.Tx, error) {
 	if scope.Kind != "document" || scope.Action != "embedded_prepare_parse" || scope.OperationTicket == "" {
-		return nil, ErrModelScopeUnavailable
+		return nil, modelbudget.ErrScopeUnavailable
 	}
 	proof, ok := contextProof(ctx)
 	if !ok || len(proof.operation) == 0 {
-		return nil, ErrModelScopeUnavailable
+		return nil, modelbudget.ErrScopeUnavailable
 	}
 	var proven model.DelegatedScope
 	if json.Unmarshal(proof.operation, &proven) != nil || !reflect.DeepEqual(proven, scope) {
-		return nil, ErrModelScopeUnavailable
+		return nil, modelbudget.ErrScopeUnavailable
 	}
 	return s.beginFencedContextTx(ctx, pgx.TxOptions{})
 }

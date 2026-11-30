@@ -1,14 +1,14 @@
 // File metadata (manifest mirror):
-// Purpose: 注册并处理 `CoreSessionResolver`, `coreSessionResolver`, `sessionAuthorityProjection`, `NewCoreSessionResolver` 等 Core HTTP 路由或会话命令，完成请求解析、服务端授权与响应映射。
+// Purpose: Authenticates Core session projections and restores the command proof for client and admin service callers.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
-package httpapi
+package operationauthority
 
 import (
 	"bytes"
@@ -25,34 +25,47 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/coreauthority"
 	"contractaudit/internal/fault"
-	"contractaudit/internal/operationauthority"
-	"contractaudit/internal/store"
 )
 
-type CoreSessionResolver interface {
-	AuthenticateSession(context.Context, string) (accounts.User, string, error)
+const SessionAuthorityPath = "/internal/v1/session-authority"
+
+// SessionResolver authenticates opaque browser sessions through the Core authority.
+type SessionResolver struct {
+	endpoint   string
+	client     *http.Client
+	clientOnly bool
 }
 
-type coreSessionResolver struct {
-	endpoint string
-	client   *http.Client
+// NewSessionResolver accepts the Core client and admin audiences.
+func NewSessionResolver(origin, caFile, appEnv string, allowInsecureDev bool, timeout time.Duration) (*SessionResolver, error) {
+	return newSessionResolver(origin, caFile, appEnv, allowInsecureDev, timeout, false)
 }
 
-type sessionAuthorityProjection = operationauthority.SessionProjection
+// NewClientSessionResolver accepts only the client audience for the read-only tool service.
+func NewClientSessionResolver(origin, caFile, appEnv string, allowInsecureDev bool, timeout time.Duration) (*SessionResolver, error) {
+	return newSessionResolver(origin, caFile, appEnv, allowInsecureDev, timeout, true)
+}
 
-func NewCoreSessionResolver(origin, caFile, appEnv string, allowInsecureDev bool, timeout time.Duration) (CoreSessionResolver, error) {
-	endpoint, client, err := coreauthority.NewTransport(origin, "/internal/v1/session-authority", caFile, appEnv, allowInsecureDev, timeout)
+func newSessionResolver(origin, caFile, appEnv string, allowInsecureDev bool, timeout time.Duration, clientOnly bool) (*SessionResolver, error) {
+	endpoint, client, err := coreauthority.NewTransport(origin, SessionAuthorityPath, caFile, appEnv, allowInsecureDev, timeout)
 	if err != nil {
 		return nil, err
 	}
-	return &coreSessionResolver{endpoint: endpoint, client: client}, nil
+	return &SessionResolver{endpoint: endpoint, client: client, clientOnly: clientOnly}, nil
 }
 
-func (resolver *coreSessionResolver) AuthenticateSession(ctx context.Context, token string) (accounts.User, string, error) {
+func (resolver *SessionResolver) AuthenticateSession(ctx context.Context, token string) (accounts.User, string, error) {
 	if resolver == nil || ctx == nil {
+		if resolver != nil && resolver.clientOnly {
+			return accounts.User{}, "", errors.New("session token is unavailable")
+		}
 		return accounts.User{}, "", errors.New("Core session resolver or context is unavailable")
 	}
-	if token == "" || len(token) > 4096 || strings.IndexFunc(token, unicode.IsSpace) >= 0 {
+	if resolver.clientOnly {
+		if token == "" || len(token) > 4096 || strings.ContainsAny(token, " \t\r\n") {
+			return accounts.User{}, "", errors.New("session token is unavailable")
+		}
+	} else if token == "" || len(token) > 4096 || strings.IndexFunc(token, unicode.IsSpace) >= 0 {
 		return accounts.User{}, "", fault.New(http.StatusUnauthorized, "session_invalid", "会话已失效")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, resolver.endpoint, nil)
@@ -76,7 +89,7 @@ func (resolver *coreSessionResolver) AuthenticateSession(ctx context.Context, to
 	if err != nil || len(body) > 64<<10 {
 		return accounts.User{}, "", errors.New("Core session authority response is unavailable")
 	}
-	var projection sessionAuthorityProjection
+	var projection SessionProjection
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&projection); err != nil {
@@ -85,7 +98,11 @@ func (resolver *coreSessionResolver) AuthenticateSession(ctx context.Context, to
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return accounts.User{}, "", errors.New("Core session authority response contains trailing data")
 	}
-	if projection.Audience != "client" && projection.Audience != "admin" || !projection.Enabled || projection.ActorID == "" || projection.TenantID == "" || projection.OrgID == "" || projection.Role == "" {
+	audienceAllowed := projection.Audience == "client" || !resolver.clientOnly && projection.Audience == "admin"
+	if !audienceAllowed || !projection.Enabled || projection.ActorID == "" || projection.TenantID == "" || projection.OrgID == "" || projection.Role == "" {
+		if resolver.clientOnly {
+			return accounts.User{}, "", errors.New("Core session authority response lacks a valid client membership")
+		}
 		return accounts.User{}, "", errors.New("Core session authority response lacks a valid membership")
 	}
 	var user accounts.User
@@ -102,15 +119,17 @@ func (resolver *coreSessionResolver) AuthenticateSession(ctx context.Context, to
 		user = accounts.User{ID: projection.ActorID, DisplayName: projection.DisplayName, Role: projection.Role, TenantID: projection.TenantID, OrgID: projection.OrgID, Enabled: true, Grants: projection.Grants}
 	}
 	if projection.ContextVersion != "" {
-		if !store.ValidContextVersion(projection.ContextVersion) || projection.CSRFToken == "" || projection.AuthorityRevision == "" {
+		if !accounts.ValidContextVersion(projection.ContextVersion) || projection.CSRFToken == "" || projection.AuthorityRevision == "" {
 			return accounts.User{}, "", errors.New("Core session context metadata unavailable")
 		}
-		user = store.BindCommandUser(user, token, projection.ContextVersion, projection.AuthorityRevision)
-		proof, _ := user.CommandAuthority()
-		proof.CSRFToken = projection.CSRFToken
-		proof.TenantName = projection.TenantName
-		proof.OrgName = projection.OrgName
-		user = accounts.WithCommandAuthority(user, proof)
+		user = accounts.WithCommandAuthority(user, accounts.CommandAuthority{
+			SessionDigest:  accounts.SessionTokenDigest(token),
+			ContextVersion: projection.ContextVersion,
+			Revision:       projection.AuthorityRevision,
+			CSRFToken:      projection.CSRFToken,
+			TenantName:     projection.TenantName,
+			OrgName:        projection.OrgName,
+		})
 	}
 	return user, projection.Audience, nil
 }

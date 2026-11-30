@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -30,6 +30,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/model"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/store"
 	"github.com/jackc/pgx/v5"
 )
@@ -78,7 +79,7 @@ func TestDistributedMembershipAdmissionAndModelSettlement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := httpapi.NewCoreSessionResolver(env.coreAuthorityURL, "", "test", true, 5*time.Second)
+	resolver, err := operationauthority.NewSessionResolver(env.coreAuthorityURL, "", "test", true, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

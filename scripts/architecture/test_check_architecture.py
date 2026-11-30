@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-01
-# Updated: 2026-11-15
-# Revision: r4
+# Updated: 2026-11-28
+# Revision: r5
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -42,9 +42,10 @@ class NamedPolicyTests(unittest.TestCase):
                 "Imports": gateway_imports
                 or [
                     "contractaudit/internal/advisorycontract",
-                    "contractaudit/internal/store",
+                    "contractaudit/internal/platform/modelbudget",
                     "net/http",
                 ],
+                "TestImports": ["contractaudit/internal/store"],
             },
             {
                 "ImportPath": "contractaudit/internal/coreauthority",
@@ -88,7 +89,7 @@ class NamedPolicyTests(unittest.TestCase):
         guard.inspect_policies(self.with_ratchet(records, config), config or self.config, report)
         return report
 
-    def test_all_policies_pass_and_store_direct_import_is_allowed(self):
+    def test_all_policies_pass_and_store_test_import_does_not_count(self):
         report = self.inspect(self.records())
         self.assertEqual(
             [row["id"] for row in report["policy_results"]],
@@ -102,8 +103,69 @@ class NamedPolicyTests(unittest.TestCase):
             [row["status"] for row in report["policy_results"]], ["PASS", "PASS", "PASS"]
         )
         gateway = report["policy_results"][1]["checks"][0]
-        self.assertIn("contractaudit/internal/store", gateway["direct_production_imports"])
+        self.assertNotIn("contractaudit/internal/store", gateway["direct_production_imports"])
         self.assertEqual(report["violations"], [])
+
+    def test_gateway_cannot_import_store_in_production(self):
+        report = self.inspect(self.records(gateway_imports=["contractaudit/internal/store"]))
+        self.assertEqual(
+            [(item["check_id"], item["from"], item["to"]) for item in report["violations"]],
+            [
+                (
+                    "store-no-new-business-import",
+                    "contractaudit/internal/modelgateway",
+                    "contractaudit/internal/store",
+                )
+            ],
+        )
+
+    def test_gateway_cannot_reach_orchestration_through_health(self):
+        gateway = "contractaudit/internal/modelgateway"
+        health = "contractaudit/internal/systemhealth"
+        orchestration = "contractaudit/internal/agentflow"
+        records = self.records(gateway_imports=[health])
+        records.append({"ImportPath": health, "GoFiles": ["health.go"], "Imports": [orchestration]})
+        self.assertEqual(
+            [item["path"] for item in self.inspect(records)["violations"]],
+            [[gateway, health, orchestration]],
+        )
+        legacy = copy.deepcopy(self.config)
+        legacy["ratchet"]["legacy_store_importers"].append("internal/modelgateway")
+        self.assertEqual(self.inspect(records, legacy)["violations"], [])
+
+    def test_tool_gateway_cannot_reach_store_through_authority(self):
+        gateway = "contractaudit/internal/toolgateway"
+        authority = "contractaudit/internal/operationauthority"
+        store = "contractaudit/internal/store"
+        records = self.records() + [
+            {"ImportPath": gateway, "GoFiles": ["profile.go"], "Imports": [authority]},
+            {"ImportPath": authority, "GoFiles": ["session.go"], "Imports": [store]},
+        ]
+        matches = [
+            item["path"]
+            for item in self.inspect(records)["violations"]
+            if item["rule"] == "toolgateway-no-transitive-store"
+        ]
+        self.assertEqual(matches, [[gateway, authority, store]])
+
+    def test_tool_client_uses_the_standard_library_wire_package(self):
+        client = "contractaudit/internal/toolclient"
+        wire = "contractaudit/internal/toolcontract/wire"
+        contract = "contractaudit/internal/toolcontract"
+        records = self.records() + [
+            {"ImportPath": client, "GoFiles": ["client.go"], "Imports": [wire, contract]},
+            {"ImportPath": wire, "GoFiles": ["evidence.go"], "Imports": ["time", contract]},
+        ]
+        self.assertEqual(
+            [
+                (item["rule"], item["from"], item["to"])
+                for item in self.inspect(records)["violations"]
+            ],
+            [
+                ("tool-client-wire-only", client, contract),
+                ("tool-wire-stdlib-only", wire, contract),
+            ],
+        )
 
     def test_gateway_forbids_both_direct_orchestration_edges(self):
         report = self.inspect(
@@ -111,7 +173,7 @@ class NamedPolicyTests(unittest.TestCase):
                 gateway_imports=[
                     "contractaudit/internal/agentflow/advisory",
                     "contractaudit/internal/advisory/provider",
-                    "contractaudit/internal/store",
+                    "contractaudit/internal/platform/modelbudget",
                 ]
             )
         )
@@ -348,13 +410,22 @@ class NamedPolicyTests(unittest.TestCase):
     def test_legacy_exemptions_can_shrink_to_empty(self):
         base = copy.deepcopy(self.config)
         candidate = copy.deepcopy(base)
+        records = [
+            *self.records(),
+            {
+                "ImportPath": "contractaudit/internal/bootstrap",
+                "GoFiles": ["fixture.go"],
+                "Imports": ["contractaudit/internal/store"],
+            },
+        ]
+        self.assertEqual(self.inspect(records, base)["violations"], [])
         candidate["ratchet"]["legacy_store_importers"] = []
         guard.validate_config(candidate)
         guard.validate_base_ratchet(base, candidate)
-        report = self.inspect(self.records(), candidate)
+        report = self.inspect(records, candidate)
         self.assertTrue(
             any(
-                v["from"] == "contractaudit/internal/modelgateway"
+                v["from"] == "contractaudit/internal/bootstrap"
                 and v["check_id"] == "store-no-new-business-import"
                 for v in report["violations"]
             )
@@ -362,8 +433,8 @@ class NamedPolicyTests(unittest.TestCase):
 
     def test_removed_legacy_exemption_cannot_be_reintroduced(self):
         base = copy.deepcopy(self.config)
-        base["ratchet"]["legacy_store_importers"].remove("internal/modelgateway")
         candidate = copy.deepcopy(self.config)
+        candidate["ratchet"]["legacy_store_importers"].append("internal/modelgateway")
         with self.assertRaisesRegex(guard.Blocked, "cannot be reintroduced"):
             guard.validate_base_ratchet(base, candidate)
 

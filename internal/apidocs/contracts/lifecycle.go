@@ -1,34 +1,17 @@
 // File metadata (manifest mirror):
-// Purpose: 实现 `TenantProvisionOperation`, `TenantProvisionStepView`, `TenantProvisionOperationsView`, `TenantProvisionInput` 等具体接口与边界逻辑，供 internal/apidocs/contracts 的调用方使用。
+// Purpose: Preserves OpenAPI schema names for the shared Platform tenant-provisioning and operations DTOs.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
-// Lifecycle and jurisdiction contracts alias the DTOs used by Core handlers.
 package contracts
 
-import "contractaudit/internal/store"
-
-type TenantProvisionOperation = store.TenantProvisionOperation
-type TenantProvisionStepView = store.TenantProvisionStepView
-type TenantProvisionOperationsView = store.TenantProvisionOperationsView
-type TenantProvisionInput = store.TenantProvisionInput
-type TenantProvisionOperationResult = store.TenantProvisionOperationResult
-type TenantProvisionStepInput = store.TenantProvisionStepInput
-type JurisdictionOperationsView = store.JurisdictionOperationsView
-type JurisdictionOperationsSummary = store.JurisdictionOperationsSummary
-type TenantOperationsSummary = store.TenantOperationsSummary
-type OperationsMetricSummary = store.OperationsMetricSummary
-type OperationsCostView = store.OperationsCostView
-type OperationsQuotaView = store.OperationsQuotaView
-type OperationsPoolView = store.OperationsPoolView
-
 // Pointer fields in these DTOs serialize as explicit JSON nulls. These tags
-// supplement existing Store DTOs without changing their public JSON shape.
+// declare nullability for the shared platform projections and inputs.
 var NullableFields = map[string]bool{
 	"TenantMoneyWindow.LimitMinor":                    true,
 	"TenantMoneyPolicy.DayLimit":                      true,

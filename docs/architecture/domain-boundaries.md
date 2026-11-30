@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-11-02 -->
-<!-- Updated: 2026-11-14 -->
-<!-- Revision: r8 -->
+<!-- Updated: 2026-11-28 -->
+<!-- Revision: r9 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -51,9 +51,18 @@
 | `internal/audit` | 审计事件链与快照不可改规则；不等同所有审查和审计表的持久化包。 |
 | `internal/auditext` | 外部观察、证据及评估契约；横跨 Operator、Fulfillment、Evidence，非单一领域存储。 |
 | `internal/decision` | 决策建议输入、结果和校验契约；不替代人工决定历史。 |
+| `internal/platform/administration` | 定义租户开通、运营投影和模型金额预算的请求与响应，供 Store、HTTP 和 OpenAPI 共用。授权、事务与金额计算继续由原服务流程执行。 |
+| `internal/platform/modelbudget` | 定义模型 Gateway 与预算账本共用的预留、租约、结算和错误。Gateway 与健康检查共用容量响应，OpenAPI 复用容量值并保留已发布的常量字段写法。模型 Gateway 通过窄后端接口进行派发前授权、预留和结算，事务与服务角色继续由 PostgreSQL 适配实现。 |
+| `internal/llmendpoint` | 拥有运行时模型端点设置、有效性判断和凭据解封机制。模型 Gateway 通过后端接口读取已选端点。 |
+| `internal/modelgateway` | 负责调用外部模型。架构守卫检查其生产依赖是否能到达 Store 或 `agentflow`；两条边都被禁止。 |
+| `internal/platform/outbox` | 拥有审查通知和 CLM 中继的投递租约契约。两类消息仍分别演进。PostgreSQL 执行领取、释放和确认，中继通过窄契约交付通知。 |
 | `internal/clmoutbox` | CLM 事件中继及消费接口；Outbox 仍依赖 PG，非独立业务真相源。 |
+| `internal/knowledge/app` | 定义 Worker 向 Core 投递经验提炼结果的工作身份与接纳接口。Core 按现有事务复核租户、租约和结果身份。 |
 | `internal/clmsource` | 外部来源身份、能力和回执顺序契约；不等于新建 Contract 域存储。 |
 | `internal/coreauthority` | Core authority 传输配置；不替代服务端身份或对象授权。 |
+| `internal/operationauthority` | Core 会话客户端共用身份投影和请求解析。Tool Gateway 只接受 Client 会话，Document 与 Execution 接受 Client 和 Admin 会话。 |
+| `internal/toolcontract`、`internal/toolgateway` | 工具契约拥有冻结证据投影、工作身份和 v1 能力顺序。能力与规则标识取自 telecom。MCP 版本、证据 JSON 和大小限制归仅依赖标准库的 `internal/toolcontract/wire`，供工具客户端、网关和 Worker 共用。Worker 继续独立核对本地冻结引用和完整事实集合。Audit 继续拥有冻结资料，PostgreSQL 继续拥有租约及调用账本。Store 用现有授权和事务读取尝试并投影，网关复核冻结身份及 Worker 授权。生产网关通过窄接口依赖投影，架构守卫禁止它直接或间接依赖 Store。 |
+| `internal/documentcontract` | 定义 Document 服务的原件快照、冻结解析准备及建案主合同上传契约。Store 通过类型别名继续支持既有调用方，Document 服务拥有原授权与写入入口。 |
 | `internal/execution` | 执行阶段和事件记录接口；是横切执行能力，非部署服务或 14 领域之一。 |
 | `internal/identity` | 身份流程及会话接口；不拥有主体领域全部数据，也不替代 Store scope。 |
 | `internal/contractmoney` | 合同金额十进制及校验；供合同、付款等复用，不等于新建 Payment 存储。 |

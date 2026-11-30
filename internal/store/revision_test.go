@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -22,6 +22,7 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/engine"
 	"contractaudit/internal/model"
+	"contractaudit/internal/telecom"
 )
 
 func TestRevisedRunLeavesOldSnapshotRow(t *testing.T) {
@@ -357,7 +358,7 @@ func TestFrozenRulePackRevisionRequiresTerminalCommit(t *testing.T) {
 			nextAttempt := priorAttempt
 			nextAttempt.ID, nextAttempt.RunID, nextAttempt.State = "attempt-after", after.ID, tc.state
 			priorEval := ConstraintEval{RunID: before.ID, AttemptID: priorAttempt.ID,
-				RuleID: telecomBandwidthRule, RuleVersion: "1", CapabilityID: "dedicated_line.minimum_bandwidth",
+				RuleID: telecom.DedicatedLineBandwidthRuleID, RuleVersion: "1", CapabilityID: "dedicated_line.minimum_bandwidth",
 				Domain: "technical", ObjectRefs: []string{"LINE-001"}, FindingID: "risk", Relation: "conflict"}
 			nextEval := priorEval
 			nextEval.RunID, nextEval.AttemptID, nextEval.FindingID, nextEval.Relation = after.ID, nextAttempt.ID, "", "compatible"

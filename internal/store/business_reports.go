@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r7
+// Updated: 2026-11-28
+// Revision: r8
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -27,6 +27,7 @@ import (
 	"contractaudit/internal/engine"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/rulepack"
+	"contractaudit/internal/telecom"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -587,8 +588,8 @@ var reportLabelTables = map[string]map[string]string{
 		"effective_scope": "服务范围", "scope": "技术与服务范围", "milestone": "履约里程碑",
 		"explicit_start_event": "启动时间", "subject_id": "主体标识", "signing_party": "签署方",
 		"payee": "收款方", "responsibility": "责任与义务",
-		"dedicated_line.minimum_bandwidth": "最低保障带宽", "dedicated_line.monthly_availability": "月可用率",
-		"payment.advance_ratio.ceiling": "预付款比例上限", "cloud_services.minimum_bandwidth": "最低保障带宽",
+		telecom.DedicatedLineBandwidthCapabilityID: "最低保障带宽", telecom.DedicatedLineAvailabilityCapabilityID: "月可用率",
+		telecom.AdvancePaymentCeilingCapabilityID: "预付款比例上限", "cloud_services.minimum_bandwidth": "最低保障带宽",
 		"cloud_services.monthly_availability": "月可用率", "single_contract.payment_sum": "主合同中可识别的付款比例合计",
 		"single_contract.payment_terms": "主合同付款与结算原文",
 	},
@@ -762,12 +763,12 @@ func requiredNoAuthorityFindingMatches(item Case, runID, attemptID string, findi
 
 func noAuthorityRuleForCapability(capability string) (int, string, string, bool) {
 	switch capability {
-	case "dedicated_line.minimum_bandwidth":
-		return 0, "ENT-TECH-BW-001", "technical", true
-	case "dedicated_line.monthly_availability":
-		return 1, "ENT-TECH-SLA-001", "technical", true
-	case "payment.advance_ratio.ceiling":
-		return 2, "ENT-COM-ADV-001", "commercial", true
+	case telecom.DedicatedLineBandwidthCapabilityID:
+		return 0, telecom.DedicatedLineBandwidthRuleID, "technical", true
+	case telecom.DedicatedLineAvailabilityCapabilityID:
+		return 1, telecom.DedicatedLineAvailabilityRuleID, "technical", true
+	case telecom.AdvancePaymentCeilingCapabilityID:
+		return 2, telecom.AdvancePaymentCeilingRuleID, "commercial", true
 	default:
 		return 0, "", "", false
 	}
@@ -775,12 +776,12 @@ func noAuthorityRuleForCapability(capability string) (int, string, string, bool)
 
 func noAuthorityCapabilityForRule(ruleID string) (string, bool) {
 	switch ruleID {
-	case "ENT-TECH-BW-001":
-		return "dedicated_line.minimum_bandwidth", true
-	case "ENT-TECH-SLA-001":
-		return "dedicated_line.monthly_availability", true
-	case "ENT-COM-ADV-001":
-		return "payment.advance_ratio.ceiling", true
+	case telecom.DedicatedLineBandwidthRuleID:
+		return telecom.DedicatedLineBandwidthCapabilityID, true
+	case telecom.DedicatedLineAvailabilityRuleID:
+		return telecom.DedicatedLineAvailabilityCapabilityID, true
+	case telecom.AdvancePaymentCeilingRuleID:
+		return telecom.AdvancePaymentCeilingCapabilityID, true
 	default:
 		return "", false
 	}

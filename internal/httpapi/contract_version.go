@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-14
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -41,11 +41,7 @@ type contractVersionFreezeRequest struct {
 }
 
 func (h *handler) freezeContractVersion(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractVersionFreezeRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractVersionFreezeRequest, key string) (any, error) {
 		return h.store.FreezeContractVersion(req.Context(), user, store.FreezeContractVersionInput{
 			ContractID:         req.PathValue("contractID"),
 			ExpectedRowVersion: body.ExpectedRowVersion,

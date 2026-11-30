@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-10-28
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -14,12 +14,12 @@ import (
 	"crypto/subtle"
 	"net/http"
 
-	"contractaudit/internal/store"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 )
 
 // experienceResultHandler is reachable only on the Core service's internal
 // listener. The worker sends identities, never a user or candidate body.
-func experienceResultHandler(st *store.Store, credential string) http.HandlerFunc {
+func experienceResultHandler(acceptor knowledgeApp.ExperienceResultAcceptor, credential string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
@@ -31,12 +31,12 @@ func experienceResultHandler(st *store.Store, credential string) http.HandlerFun
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "service authentication required", "code": "service_unauthenticated"})
 			return
 		}
-		var delivery store.ExperienceResultDelivery
+		var delivery knowledgeApp.ExperienceResultDelivery
 		if err := readJSON(w, r, &delivery); err != nil {
 			writeErr(w, err)
 			return
 		}
-		if err := st.AcceptExperienceResult(r.Context(), delivery); err != nil {
+		if err := acceptor.AcceptExperienceResult(r.Context(), delivery); err != nil {
 			writeErr(w, err)
 			return
 		}

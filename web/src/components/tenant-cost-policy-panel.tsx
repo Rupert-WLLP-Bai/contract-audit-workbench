@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -170,7 +170,7 @@ export function TenantCostPolicyPanel({ actor }: { actor: Actor }) {
         <h2>模型费用限额</h2>
         <Alert
           type="error"
-          message="费用政策不可用"
+          title="费用政策不可用"
           description={query.error ? errorMessage(query.error) : "服务没有返回费用政策。"}
         />
         <Button onClick={() => void query.refetch()}>重试</Button>
@@ -240,11 +240,11 @@ export function TenantCostPolicyPanel({ actor }: { actor: Actor }) {
         <Alert
           type="warning"
           showIcon
-          message="租户尚未设置金额限额"
+          title="租户尚未设置金额限额"
           description="费用账本当前价格状态未知；仍可配置本租户的硬限额，未知费用不会按零处理。"
         />
       ) : null}
-      {validationError ? <Alert type="error" message={validationError} /> : null}
+      {validationError ? <Alert type="error" title={validationError} /> : null}
       {notice ? <p role="status">{notice}</p> : null}
       <div className="tenant-policy-periods">
         <UsageFacts

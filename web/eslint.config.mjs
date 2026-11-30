@@ -29,6 +29,47 @@ export default defineConfig(
       "no-unused-vars": "off",
     },
   },
+  {
+    files: ["src/api/context-sync.ts", "src/api/queries.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "./subject-queries",
+              message: "Import Subject hooks directly from their domain module in consumers.",
+            },
+          ],
+          patterns: [
+            {
+              regex:
+                "(?:^|/)(?:features|hooks|components|pages)(?:/|$)|(?:^|/)(?:bootstrap|app|admin-app|main|admin-main|portal-main)(?:\\.[cm]?[jt]sx?)?$",
+              message: "Session transport and shared queries must not import application code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/api/legal-knowledge.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(?:^|/)governed-knowledge(?:\\.[cm]?[jt]sx?)?$",
+              allowTypeImports: true,
+              message:
+                "Governed versions may use legal metadata. Keep the dependency in that direction.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   reactHooks.configs.flat.recommended,
   {
     rules: {

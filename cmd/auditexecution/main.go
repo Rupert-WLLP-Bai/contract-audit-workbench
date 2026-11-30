@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-02
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -32,6 +32,7 @@ import (
 	"contractaudit/internal/bootstrap"
 	"contractaudit/internal/config"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/operationauthority"
 	"contractaudit/internal/outboxrelay"
 	"contractaudit/internal/process"
 )
@@ -123,9 +124,9 @@ func run() error {
 	return errors.Join(serveErr, waitRelay(relayDone, shutdownTimeout))
 }
 
-func coreSessionResolverFromEnv() (httpapi.CoreSessionResolver, error) {
+func coreSessionResolverFromEnv() (*operationauthority.SessionResolver, error) {
 	allowInsecure := strings.TrimSpace(os.Getenv("CORE_AUTHORITY_ALLOW_INSECURE_DEV")) == "true"
-	return httpapi.NewCoreSessionResolver(strings.TrimSpace(os.Getenv("CORE_AUTHORITY_URL")),
+	return operationauthority.NewSessionResolver(strings.TrimSpace(os.Getenv("CORE_AUTHORITY_URL")),
 		strings.TrimSpace(os.Getenv("CORE_AUTHORITY_CA_FILE")), strings.TrimSpace(os.Getenv("APP_ENV")), allowInsecure, 5*time.Second)
 }
 

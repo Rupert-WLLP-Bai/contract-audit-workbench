@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-12
-// Revision: r2
+// Updated: 2026-11-28
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -17,7 +17,8 @@ export function PageStatus({
   detail,
   action,
 }: {
-  kind: "loading" | "empty" | "error" | "denied" | "unknown" | "unavailable" | "stale";
+  kind:
+    "loading" | "empty" | "error" | "denied" | "not-found" | "unknown" | "unavailable" | "stale";
   title: string;
   detail?: string;
   action?: ReactNode;
@@ -45,12 +46,19 @@ export function PageStatus({
       </section>
     );
   const isAlert = kind === "error" || kind === "denied";
-  const status = kind === "denied" ? "403" : kind === "error" ? "error" : "warning";
+  const status = {
+    error: "error",
+    denied: "403",
+    "not-found": "404",
+    unknown: "warning",
+    unavailable: "warning",
+    stale: "warning",
+  } as const;
   return (
-    <section role={isAlert ? "alert" : "status"}>
+    <section role={kind === "not-found" ? undefined : isAlert ? "alert" : "status"}>
       <Result
         className={`page-status page-status-${kind}`}
-        status={status}
+        status={status[kind]}
         title={<h1>{title}</h1>}
         subTitle={detail}
         extra={action}

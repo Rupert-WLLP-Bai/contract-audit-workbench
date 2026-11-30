@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-04
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -19,6 +19,7 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	knowledgeApp "contractaudit/internal/knowledge/app"
 	"contractaudit/internal/model"
 	einomodel "github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -398,7 +399,7 @@ func (s *Store) runExperienceDistill(ctx context.Context, claim JobClaim) error 
 		}
 		return fail("experience_result_persistence_failed", err)
 	}
-	if err := acceptor.AcceptExperienceResult(ctx, ExperienceResultDelivery{TenantID: claim.TenantID, JobID: claim.JobID,
+	if err := acceptor.AcceptExperienceResult(ctx, knowledgeApp.ExperienceResultDelivery{TenantID: claim.TenantID, JobID: claim.JobID,
 		Generation: claim.Generation, InputSHA256: work.InputSHA256, ResultSHA256: digest}); err != nil {
 		observed, lookupErr := s.recoverExperienceDistill(ctx, claim, work)
 		if lookupErr == nil && observed.Accepted {

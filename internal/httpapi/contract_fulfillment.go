@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-01
-// Updated: 2026-11-14
-// Revision: r3
+// Updated: 2026-11-28
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -46,11 +46,7 @@ func (h *handler) listContractDeliveries(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *handler) createContractDelivery(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractDeliveryInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractDeliveryInput, key string) (any, error) {
 		body.ContractID, body.IdempotencyKey = req.PathValue("contractID"), key
 		return h.store.CreateContractDelivery(req.Context(), user, body)
 	})
@@ -63,11 +59,7 @@ func (h *handler) listContractAcceptances(w http.ResponseWriter, r *http.Request
 }
 
 func (h *handler) createContractAcceptance(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractAcceptanceInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ContractAcceptanceInput, key string) (any, error) {
 		body.ContractID, body.IdempotencyKey = req.PathValue("contractID"), key
 		return h.store.CreateContractAcceptance(req.Context(), user, body)
 	})
@@ -83,11 +75,7 @@ type contractRectificationRequest struct {
 }
 
 func (h *handler) recordContractRectification(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractRectificationRequest) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body contractRectificationRequest, key string) (any, error) {
 		input := store.ContractRectificationInput{
 			ContractID: req.PathValue("contractID"), AcceptanceID: req.PathValue("acceptanceID"), IdempotencyKey: key,
 			ExpectedRowVersion: body.ExpectedRowVersion, ContractRevisionID: body.ContractRevisionID,
@@ -104,20 +92,12 @@ func (h *handler) listContractReminders(w http.ResponseWriter, r *http.Request) 
 	})
 }
 func (h *handler) createContractReminder(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ReminderCreateInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusCreated, func(user accounts.User, req *http.Request, body store.ReminderCreateInput, key string) (any, error) {
 		return h.store.CreateContractReminder(req.Context(), user, req.PathValue("contractID"), key, body)
 	})
 }
 func (h *handler) cancelContractReminder(w http.ResponseWriter, r *http.Request) {
-	serveClientJSONCommand(h, w, r, http.StatusOK, func(user accounts.User, req *http.Request, body store.ReminderCancelInput) (any, error) {
-		key, err := requiredIdempotencyKey(req)
-		if err != nil {
-			return nil, err
-		}
+	serveClientIdempotentJSONCommand(h, w, r, http.StatusOK, func(user accounts.User, req *http.Request, body store.ReminderCancelInput, key string) (any, error) {
 		return h.store.CancelContractReminder(req.Context(), user, req.PathValue("contractID"), req.PathValue("reminderID"), key, body)
 	})
 }

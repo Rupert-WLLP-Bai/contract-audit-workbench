@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r5
+// Updated: 2026-11-28
+// Revision: r6
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, errorMessage, isConflict, isForbidden } from "../api/http";
 import { newIdempotencyKey } from "../api/idempotency";
+import { useSession } from "../api/queries";
 import {
   useApproveRulePack,
   useDisableRulePack,
@@ -23,9 +24,8 @@ import {
   useRollbackRulePack,
   useRulePack,
   useRulePackHistory,
-  useSession,
   useValidateRulePack,
-} from "../api/queries";
+} from "../api/rulepack-queries";
 import type {
   RulePackDetail,
   RulePackHistoryEntry,

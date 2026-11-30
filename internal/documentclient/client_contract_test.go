@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-10-30
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -17,12 +17,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/documentcontract"
+	executionmodel "contractaudit/internal/execution/model"
 )
 
 const documentClientCredential = "document-client-test-private-key-0001"
@@ -89,7 +89,7 @@ func TestPrepareAttemptDocumentRejectsUntrustedErrorAndMalformedResponses(t *tes
 			if err != nil {
 				t.Fatal(err)
 			}
-			frozen, err := client.PrepareAttemptDocument(context.Background(), store.PrepareDocumentRequest{})
+			frozen, err := client.PrepareAttemptDocument(context.Background(), documentcontract.PrepareDocumentRequest{})
 			if err == nil || frozen.Ready || frozen.Text != "" {
 				t.Fatalf("untrusted response produced a prepared document: ready=%v text=%q err=%v", frozen.Ready, frozen.Text, err)
 			}
@@ -123,7 +123,7 @@ func TestPrepareAttemptDocumentPropagatesCallerCancellation(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := client.PrepareAttemptDocument(ctx, store.PrepareDocumentRequest{})
+		_, err := client.PrepareAttemptDocument(ctx, documentcontract.PrepareDocumentRequest{})
 		done <- err
 	}()
 	select {
@@ -150,9 +150,28 @@ func TestPrepareAttemptDocumentPropagatesCallerCancellation(t *testing.T) {
 
 func TestDocumentClientNormalizesEndpointAndReturnsFrozenSuccess(t *testing.T) {
 	const credential = documentClientCredential
-	request := store.PrepareDocumentRequest{
+	const requestJSON = `{"tenant_id":"tenant-a","org_id":"sales","job_id":"job-1","worker_id":"worker-1","generation":2,` +
+		`"run_id":"run-1","attempt_id":"attempt-1","document_id":"doc-1","selection":{"attempt_id":"attempt-1",` +
+		`"run_id":"run-1","document_id":"doc-1","original_digest":"original","parsed_document_id":"parse-1",` +
+		`"selection_order":3,"parser_id":"ocr","parser_version":"v1","config_hash":"config",` +
+		`"normalization_version":"normalization-v1","artifact_digest":""}}`
+	const responseJSON = `{"template":{"id":"template-1","version":"v1","digest":"template-digest"},` +
+		`"document":{"id":"doc-1","tenant_id":"tenant-a","org_id":"sales","case_id":"case-1","role":"draft_contract",` +
+		`"filename":"冻结合同.pdf","media_type":"application/pdf","digest":"original","size":120,"origin":"generated",` +
+		`"created_at":"2026-11-14T00:00:00Z"},"material":{"material_id":"material-1","role":"draft_contract",` +
+		`"purpose":"primary_contract","version":1},"ready":false,"from_ocr":true,"parse_error":"定位失败","text":"",` +
+		`"ir":{"CoordinateSpace":"","NormalizedText":"","NormalizedDigest":"","ExtractionVersion":"",` +
+		`"Pages":null,"Blocks":null,"Cells":null,"Clauses":null},"original_hash":"original","normalized_hash":null,` +
+		`"parser_ref":"ocr:v1","parsed_document_id":"parse-1","selection_order":3,"parsed_artifact_digest":"artifact",` +
+		`"config_hash":"config","parser_id":"ocr","parser_version":"v1","normalization_version":"normalization-v1",` +
+		`"parsed_created_at":"2026-11-14T01:00:00Z","parsed_status":"failed"}`
+	request := documentcontract.PrepareDocumentRequest{
 		TenantID: "tenant-a", OrgID: "sales", JobID: "job-1", WorkerID: "worker-1", Generation: 2,
 		RunID: "run-1", AttemptID: "attempt-1", DocumentID: "doc-1",
+		Selection: executionmodel.AttemptParseSelection{
+			AttemptID: "attempt-1", RunID: "run-1", DocumentID: "doc-1", OriginalDigest: "original", ParsedDocumentID: "parse-1",
+			SelectionOrder: 3, ParserID: "ocr", ParserVersion: "v1", ConfigHash: "config", NormalizationVersion: "normalization-v1",
+		},
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/internal/v1/prepare" {
@@ -162,15 +181,12 @@ func TestDocumentClientNormalizesEndpointAndReturnsFrozenSuccess(t *testing.T) {
 			r.Header.Get("X-Contract-Service-Key") != credential {
 			t.Errorf("request headers = %#v", r.Header)
 		}
-		var got store.PrepareDocumentRequest
-		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
-			t.Errorf("decode request: %v", err)
-		}
-		if !reflect.DeepEqual(got, request) {
-			t.Errorf("request body = %+v, want %+v", got, request)
+		got, err := io.ReadAll(r.Body)
+		if err != nil || string(got) != requestJSON {
+			t.Errorf("request body = %s, want %s (err=%v)", got, requestJSON, err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"ready":true,"text":"冻结文本","original_hash":"sha256:original","parser_ref":"parser-v1"}`)
+		_, _ = io.WriteString(w, responseJSON)
 	}))
 	defer server.Close()
 	client, err := New(" "+server.URL+"/api/// ", credential, time.Second)
@@ -181,8 +197,17 @@ func TestDocumentClientNormalizesEndpointAndReturnsFrozenSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !frozen.Ready || frozen.Text != "冻结文本" || frozen.OriginalHash != "sha256:original" || frozen.ParserRef != "parser-v1" {
-		t.Fatalf("frozen document = %+v", frozen)
+	wantProof := executionmodel.OriginalDocumentProof{
+		ID: "doc-1", Digest: "original", TenantID: "tenant-a", OrgID: "sales",
+		CaseID: "case-1", Role: "draft_contract", CreatedAt: "2026-11-14T00:00:00Z",
+	}
+	if proof := frozen.Document.OriginalProof(); proof != wantProof {
+		t.Fatalf("original proof = %+v, want %+v", proof, wantProof)
+	}
+	frozen.Document.StorageBackend = "remote"
+	got, err := json.Marshal(frozen)
+	if err != nil || string(got) != responseJSON {
+		t.Fatalf("frozen document JSON = %s, want %s (err=%v)", got, responseJSON, err)
 	}
 }
 
@@ -206,7 +231,7 @@ func TestPrepareAttemptDocumentRejectsOversizedAndNonSuccessResponses(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := client.PrepareAttemptDocument(context.Background(), store.PrepareDocumentRequest{}); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := client.PrepareAttemptDocument(context.Background(), documentcontract.PrepareDocumentRequest{}); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("PrepareAttemptDocument error = %v, want %q", err, test.want)
 			}
 		})
@@ -244,7 +269,7 @@ func TestPrepareAttemptDocumentAcceptsResponseAtExactSizeLimit(t *testing.T) {
 		body := io.NopCloser(io.MultiReader(strings.NewReader(prefix), &repeatedByteReader{value: ' ', remaining: padding}))
 		return &http.Response{StatusCode: http.StatusOK, Body: body, Header: make(http.Header)}, nil
 	})
-	frozen, err := client.PrepareAttemptDocument(context.Background(), store.PrepareDocumentRequest{})
+	frozen, err := client.PrepareAttemptDocument(context.Background(), documentcontract.PrepareDocumentRequest{})
 	if err != nil || !frozen.Ready {
 		t.Fatalf("exact-size response: ready=%v err=%v", frozen.Ready, err)
 	}

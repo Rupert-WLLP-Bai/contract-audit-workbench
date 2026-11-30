@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-02
-// Revision: r1
+// Updated: 2026-11-28
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"contractaudit/internal/store"
+	"contractaudit/internal/toolcontract"
 )
 
 func TestCoreClaimResolverUsesBoundedToolCredentialAndRebuildsUser(t *testing.T) {
@@ -48,7 +48,7 @@ func TestCoreClaimResolverUsesBoundedToolCredentialAndRebuildsUser(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := store.ToolInvocationContext{TenantID: "database-tenant", OrgID: "database-org", JobID: "job", WorkerID: "worker",
+	request := toolcontract.InvocationContext{TenantID: "database-tenant", OrgID: "database-org", JobID: "job", WorkerID: "worker",
 		Generation: 4, CaseID: "case", RunID: "run", AttemptID: "attempt"}
 	authority, err := resolver.AuthorizeToolResolution(context.Background(), request)
 	if err != nil {
