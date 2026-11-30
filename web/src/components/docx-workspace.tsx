@@ -25,7 +25,7 @@ import { newIdempotencyKey } from "../api/idempotency";
 import { paths } from "../api/paths";
 import { useUploadDocument } from "../api/queries";
 import type { MaterialProjection } from "../api/types";
-import { verifyOriginalDigest } from "../features/review/original-source";
+import { OriginalReadError, verifyOriginalDigest } from "../features/review/original-source";
 import "./docx-workspace.css";
 
 const QUOTE_HIGHLIGHT = "review-frozen-quote";
@@ -79,7 +79,9 @@ export default function DocxWorkspace({
         setBytes(source);
       }
     })().catch((cause: unknown) => {
-      if (!controller.signal.aborted) setError(errorMessage(cause));
+      if (!controller.signal.aborted) {
+        setError(cause instanceof OriginalReadError ? cause.message : errorMessage(cause));
+      }
     });
     return () => {
       controller.abort();

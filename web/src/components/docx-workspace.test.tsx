@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { forwardRef, useImperativeHandle } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DocxWorkspace from "./docx-workspace";
+import { OriginalReadError } from "../features/review/original-source";
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
@@ -51,12 +52,15 @@ vi.mock("../api/http", () => ({
   captureCommandContext: () => ({ identity: "actor" }),
   assertCommandContextCurrent: vi.fn(),
   bindIdempotencyCommandContext: mocks.bind,
-  errorMessage: (e: unknown) => (e instanceof Error ? e.message : "失败"),
+  errorMessage: () => "请求没有完成",
   requestBytes: mocks.read,
 }));
 vi.mock("../api/idempotency", () => ({ newIdempotencyKey: () => "retry-key" }));
 vi.mock("../api/queries", () => ({ useUploadDocument: () => ({ mutateAsync: mocks.upload }) }));
-vi.mock("../features/review/original-source", () => ({ verifyOriginalDigest: mocks.verify }));
+vi.mock("../features/review/original-source", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../features/review/original-source")>()),
+  verifyOriginalDigest: mocks.verify,
+}));
 const material = {
   current_document_id: "doc-1",
   current_version: 1,
@@ -93,6 +97,26 @@ beforeEach(() => {
   mocks.scroll.mockReturnValue(true);
 });
 describe("DOCX workspace", () => {
+  it("explains a digest mismatch without mounting or enabling the editor", async () => {
+    mocks.verify.mockRejectedValue(
+      new OriginalReadError("读取的原件与本次审查材料不一致，未显示标注"),
+    );
+    open(true, "合同");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "读取的原件与本次审查材料不一致，未显示标注",
+    );
+    expect(screen.queryByRole("button", { name: "编辑器就绪" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "下载原件" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "下载修改稿" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存为新版本" })).toBeDisabled();
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.highlight).not.toHaveBeenCalled();
+  });
+  it("keeps unknown loading failures generic", async () => {
+    mocks.verify.mockRejectedValue(new Error("内部细节"));
+    open();
+    expect(await screen.findByRole("alert")).toHaveTextContent("请求没有完成");
+  });
   it("locates a unique accepted Unicode quote once without dirtying, then clears it on editing", async () => {
     const user = userEvent.setup();
     mocks.paragraphs.mockReturnValue([
