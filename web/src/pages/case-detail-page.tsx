@@ -203,9 +203,7 @@ export function CaseDetailPage() {
   const activeSection =
     (sectionSelection?.visit === sectionVisit ? sectionSelection.section : null) ??
     (!location.hash
-      ? selectedRemediationId
-        ? "work"
-        : (validSavedSection ?? rememberedSection)
+      ? (rememberedSection ?? (selectedRemediationId ? "work" : validSavedSection))
       : null) ??
     defaultSection;
   const revealTarget = useCallback(
