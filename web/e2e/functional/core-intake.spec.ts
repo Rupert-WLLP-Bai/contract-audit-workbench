@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Exercises real contract intake persistence and idempotent replay through the browser.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { test, expect, apiURL, uiLogin, detail, operations } from "./helpers";
 import { parseCaseList } from "../../src/api/parse";
 

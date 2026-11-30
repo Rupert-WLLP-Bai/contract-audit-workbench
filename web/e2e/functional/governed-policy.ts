@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Provides functional test helpers for publishing and managing synthetic governed rule packs and policy versions.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { apiURL, body, coreCommandHeaders, expect, type APIRequestContext } from "./helpers";
 import {
   parseRulePackDetail,

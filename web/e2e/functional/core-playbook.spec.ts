@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Exercises governed playbook adoption and withdrawal with frozen policy references and review outcomes.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { request } from "playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { test, expect, apiURL, webURL, body, login, uiLogin, createCase, upload, parseDocument, waitWorkspace, coreCommandHeaders, record, rows, fixture, evaluation, operations, type APIRequestContext } from "./helpers";

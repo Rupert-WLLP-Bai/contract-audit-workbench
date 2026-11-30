@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Exercises review feedback, real model distillation and candidate provenance through authenticated browser workflows.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { createHash, randomUUID } from "node:crypto";
 import {
   test,

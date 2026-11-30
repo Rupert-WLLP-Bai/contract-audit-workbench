@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Exercises signed evidence export, frozen report and original verification using an independently supplied public key.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { randomUUID, createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";

@@ -1,3 +1,13 @@
+// File metadata (manifest mirror):
+// Purpose: Exercises real PDF, image OCR and DOCX document parsing, frozen citations and document versioning through the browser.
+// Author: Bai Junhao <baijunhao@cq.chinamobile.com>
+// Contact: +86 13617696321
+// Created: 2026-11-30
+// Updated: 2026-11-30
+// Revision: r1
+// Copyright: See LICENSE
+// End file metadata.
+
 import { createHash } from "node:crypto";
 import {
   test,
