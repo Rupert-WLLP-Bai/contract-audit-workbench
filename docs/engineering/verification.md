@@ -86,6 +86,20 @@ go test -tags browser -run '^TestBrowserTelecomC1BFullJourney$' -count=1 -v ./e2
 
 合同审批、交付验收、付款资格和提醒按本批变动补必要的授权/数据库定点证据及页面操作。付款资格通过或读取回执不等于实际付款。保留每次源码、配置、模型身份和原始结果，避免把不同范围的局部结果合为整体验收。
 
+### 核心真实浏览器流程
+
+准备隔离 PostgreSQL 测试库及上述数据库角色、Web 依赖、Node、Bun 和 Chromium（`make browser-install`）。普通流程还需要本机 OpenAI 兼容模型 API：在私有环境设置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 和 `OCR_MODEL`，并确保实际模型可用；不要把凭据写入仓库。默认图片 OCR 使用配置的视觉模型。可选本机官方 MinerU 时，按[文档处理指南](../operations/document-processing.md#可选本机-mineru-ocr)准备服务、资产和 `DOCUMENT_OCR_ENGINE` / `DOCUMENT_MINERU_*` 环境变量；文本模型仍需配置。
+
+```bash
+make test-core-e2e
+# 定点普通功能流程，例如：
+make test-functional E2E_FUNCTIONAL_GREP='@core-live.*intake'
+# 单独执行审批台账 OIDC 流程：
+go test -tags 'browser live' -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$'
+```
+
+完整核心入口先执行普通 `@core-live` 流程，再执行专用 OIDC 流程；后者使用回环 OIDC 身份提供者和真实认证会话，不使用模型或 OCR。每次运行的证据在 `artifacts/documents-functional/<run-id>/ordinary/feature-outcomes.json` 和 `artifacts/documents-functional/<run-id>/oidc/feature-outcomes.json`，同目录包含 Playwright 结果；普通功能入口仍保留 `artifacts/documents-functional/feature-outcomes.json`。单独运行 OIDC 时查看其生成的 run ID 目录。空选择、跳过、缺失报告或失败不能记为 PASS。定点运行只证明所选范围，不代替完整入口。
+
 ## 固定候选完整检查
 
 完整 `static`、`go`、`web`、`coverage`、`browser` 五阶段由 GitHub Actions 的 `workflow_dispatch` 执行。入口固定目标 SHA；五个阶段全部 `success` 才是完整 PASS。`skipped`、`cancelled`、失败和未运行阶段都不能算完整通过。普通 `main` 推送不自动执行完整五阶段。

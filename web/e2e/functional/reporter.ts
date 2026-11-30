@@ -111,17 +111,27 @@ export default class FunctionalReporter implements Reporter {
         {
           generated_at: new Date().toISOString(),
           suite_status: rejected ? "failed" : result.status,
+          profile: process.env.E2E_REPORT_PROFILE || "functional",
           run_id: process.env.E2E_RUN_ID,
           selected_filter: process.env.E2E_FUNCTIONAL_GREP || null,
-          chat_model: process.env.E2E_MODEL,
-          ocr_profile: process.env.E2E_OCR_PROFILE,
-          ocr_profile_id: process.env.E2E_OCR_PROFILE_ID || null,
+          chat_model: process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_MODEL,
+          ocr_profile:
+            process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_OCR_PROFILE,
+          ocr_profile_id:
+            process.env.E2E_REPORT_PROFILE === "oidc"
+              ? null
+              : process.env.E2E_OCR_PROFILE_ID || null,
           ocr_model:
-            process.env.E2E_OCR_PROFILE === "vision-api" ? process.env.E2E_OCR_MODEL : null,
-          provider: process.env.E2E_PROVIDER,
+            process.env.E2E_REPORT_PROFILE !== "oidc" &&
+            process.env.E2E_OCR_PROFILE === "vision-api"
+              ? process.env.E2E_OCR_MODEL
+              : null,
+          provider: process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_PROVIDER,
           data_class: "synthetic",
           runtime:
-            "real HTTP/PostgreSQL/durable worker/Model Gateway/configured model/Chromium; fixture features are classified separately",
+            process.env.E2E_REPORT_PROFILE === "oidc"
+              ? "real HTTP/PostgreSQL/loopback OIDC/authenticated sessions/Chromium; no model or OCR"
+              : "real HTTP/PostgreSQL/durable worker/Model Gateway/configured model/Chromium; fixture features are classified separately",
           features: tests,
           operations,
           operation_mapping: "Declared test annotations, not observed HTTP requests",
@@ -132,15 +142,20 @@ export default class FunctionalReporter implements Reporter {
             ]),
           ),
           limitations: [
-            "Positive real OIDC browser results are recorded separately in oidc-browser/results.json",
+            "OIDC ledger and ordinary functional profiles have separate evidence",
             "Business UAT and future planned use cases are outside functional implementation coverage",
           ],
         },
         null,
         2,
       ) + "\n";
-    writeFileSync(resolve(target, "feature-outcomes.json"), report);
-    const runTarget = resolve(target, process.env.E2E_RUN_ID!);
+    if (!process.env.E2E_REPORT_PROFILE || process.env.E2E_REPORT_PROFILE === "ordinary")
+      writeFileSync(resolve(target, "feature-outcomes.json"), report);
+    const runTarget = resolve(
+      target,
+      process.env.E2E_RUN_ID!,
+      ...(process.env.E2E_REPORT_PROFILE ? [process.env.E2E_REPORT_PROFILE] : []),
+    );
     mkdirSync(runTarget, { recursive: true });
     writeFileSync(resolve(runTarget, "feature-outcomes.json"), report);
     if (rejected) return { status: "failed" as const };

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
@@ -110,11 +111,33 @@ func TestBrowserCoreLedgerOIDC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("E2E_REPORT_PROFILE", "oidc")
+	if os.Getenv("E2E_RUN_ID") == "" {
+		t.Setenv("E2E_RUN_ID", "oidc-"+time.Now().Format("20060102T150405.000000000"))
+	}
+	started := time.Now()
 	command := exec.Command(node, "node_modules/playwright/cli.js", "test", "--config", "playwright.functional.config.ts", "--grep", "@core-approval-oidc")
 	command.Dir = root
 	command.Env = append(os.Environ(), "E2E_WEB="+web, "E2E_ADMIN="+adminWeb+"/admin/admin.html", "E2E_API="+api.URL, "E2E_FUNCTIONAL_GREP=@core-approval-oidc")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		t.Fatal(err)
+	}
+	path := functionalReportPath()
+	info, err := os.Stat(path)
+	if err != nil || info.ModTime().Before(started) {
+		t.Fatal("Playwright did not produce a current OIDC feature report")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Status   string            `json:"suite_status"`
+		Features []json.RawMessage `json:"features"`
+		Counts   map[string]int    `json:"counts"`
+	}
+	if err := json.Unmarshal(data, &report); err != nil || report.Status != "passed" || len(report.Features) == 0 || report.Counts["PASS"] != len(report.Features) {
+		t.Fatal("OIDC feature outcomes are empty, failed, or unexecuted")
 	}
 }

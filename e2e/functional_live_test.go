@@ -208,6 +208,7 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	if filter := strings.TrimSpace(os.Getenv("E2E_FUNCTIONAL_GREP")); filter != "" {
 		command.Args = append(command.Args, "--grep", filter)
 	}
+	command.Args = append(command.Args, "--grep-invert", "@core-approval-oidc")
 	command.Dir = webRoot
 	command.Env = append(os.Environ(), "E2E_WEB="+clientURL, "E2E_API="+api.URL,
 		"E2E_ADMIN="+adminURL+"/admin/admin.html", "E2E_PORTAL="+portalURL+"/portal/portal.html",
@@ -217,7 +218,7 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	if err := command.Run(); err != nil {
 		t.Fatal(err)
 	}
-	reportPath := filepath.Join("..", "artifacts", "documents-functional", "feature-outcomes.json")
+	reportPath := functionalReportPath()
 	info, err := os.Stat(reportPath)
 	if err != nil || info.ModTime().Before(started) {
 		t.Fatal("Playwright did not produce a current feature result report")
@@ -227,10 +228,11 @@ func TestBrowserFunctionalLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	var report struct {
+		Status   string            `json:"suite_status"`
 		Features []json.RawMessage `json:"features"`
 		Counts   map[string]int    `json:"counts"`
 	}
-	if err := json.Unmarshal(reportBytes, &report); err != nil || len(report.Features) == 0 || report.Counts["PASS"] != len(report.Features) {
+	if err := json.Unmarshal(reportBytes, &report); err != nil || report.Status != "passed" || len(report.Features) == 0 || report.Counts["PASS"] != len(report.Features) {
 		t.Fatal("Playwright feature outcomes are empty, failed, or unexecuted")
 	}
 	// FromOCR is internal parsed provenance, intentionally absent from the
@@ -277,4 +279,13 @@ func TestBrowserFunctionalLive(t *testing.T) {
 			t.Fatalf("verified %d image artifacts, want %d selected image cases", verifiedImages, expectedImages)
 		}
 	}
+}
+
+// functionalReportPath keeps the legacy report for ordinary callers and isolates core profiles.
+func functionalReportPath() string {
+	root := filepath.Join("..", "artifacts", "documents-functional")
+	if profile := os.Getenv("E2E_REPORT_PROFILE"); profile != "" {
+		return filepath.Join(root, os.Getenv("E2E_RUN_ID"), profile, "feature-outcomes.json")
+	}
+	return filepath.Join(root, "feature-outcomes.json")
 }

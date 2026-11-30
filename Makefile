@@ -40,7 +40,7 @@ help:
 	@echo "verify            format, vet, race, coverage, HTTP system tests, web build, evaluator"
 	@echo "acceptance        verify plus real Chromium user journey (release gate)"
 	@echo "browser-distributed  drive the running distributed stack (client+admin+portal) in Edge"
-	@echo "test-core-e2e     real core browser journeys (requires local database and model configuration)"
+	@echo "test-core-e2e     real core browser journeys and OIDC ledger profile"
 	@echo "test-functional   complete or filtered functional browser suite"
 	@echo "test-live         opt-in external model test, requires configured endpoint"
 	@echo "evaluate          generate deterministic synthetic evaluation JSON"
@@ -147,7 +147,9 @@ test-functional:
 	$(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserFunctionalLive$$'
 
 test-core-e2e:
-	$(MAKE) test-functional E2E_FUNCTIONAL_GREP="@core-live"
+	@run_id="core-$$(date +%s)-$$$$"; \
+	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=ordinary $(MAKE) test-functional E2E_FUNCTIONAL_GREP="@core-live" && \
+	  E2E_RUN_ID="$$run_id" E2E_REPORT_PROFILE=oidc $(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$$'
 
 browser-install:
 	cd web && $(BUN) x playwright install chromium
