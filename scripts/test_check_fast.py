@@ -61,6 +61,9 @@ def script_env(**overrides):
         "CAW_FAST_BASE",
         "CAW_FAST_DATABASE",
         "CAW_ARCHITECTURE_EXTERNAL_GUARD",
+        "CAW_TRUSTED_GATE_RUNNER",
+        "CAW_TRUSTED_GATE_BASE",
+        "CAW_TRUSTED_GATE_SUBJECT",
         "CAW_FAST_OUT",
         "CAW_DELIVERY_DIR",
         "CAW_METADATA_EXTERNAL_GUARD",
@@ -436,15 +439,31 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
         plan = self.plan(check_fast.Change("M", "scripts/architecture/architecture.json"))
         self.assertTrue(plan.architecture)
         self.assertFalse(plan.go or plan.database or plan.web or plan.docs_build)
-        checks = check_fast._build_checks(
-            plan, self.root, sys.executable, self.root.parent / "check-output"
-        )
+        with patch.dict(os.environ, script_env(), clear=True):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
         self.assertEqual([check.name for check in checks], ["architecture-dependencies"])
         self.assertIn("--out", checks[0].command)
         self.assertEqual(
             checks[0].command[-1],
             str((self.root.parent / "check-output" / "architecture-check.json").resolve()),
         )
+
+    def test_architecture_only_changes_delegate_to_trusted_external_guard(self):
+        plan = self.plan(check_fast.Change("M", "scripts/architecture/architecture.json"))
+        env = script_env(
+            CAW_ARCHITECTURE_EXTERNAL_GUARD="1", CAW_TRUSTED_GATE_RUNNER="/trusted/runner.py"
+        )
+        with patch.dict(os.environ, env, clear=True):
+            checks = check_fast._build_checks(
+                plan, self.root, sys.executable, self.root.parent / "check-output"
+            )
+        self.assertEqual([check.name for check in checks], ["architecture-dependencies"])
+        self.assertEqual(checks[0].kind, "not-run")
+        self.assertFalse(checks[0].required)
+        self.assertEqual(checks[0].command, ())
+        self.assertIn("fixed-BASE architecture guard", checks[0].note)
 
     def test_architecture_trigger_paths_and_rename_deletion(self):
         for path in (
