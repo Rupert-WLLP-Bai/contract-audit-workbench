@@ -31,6 +31,13 @@ import {
 } from "./helpers";
 
 const docxMIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+function containerParserVersion(base: string) {
+  if (process.env.E2E_OCR_PROFILE !== "mineru") return base;
+  const profile = process.env.E2E_OCR_PROFILE_ID;
+  if (!profile?.trim()) throw new Error("E2E_OCR_PROFILE_ID is required for MinerU");
+  return `${base}+${profile}`;
+}
 test.use({ actionTimeout: 25_000 });
 test.setTimeout(300_000);
 
@@ -168,7 +175,10 @@ test(
     const run = await review(page, api, caseID);
     const source = await frozen(api, caseID, run.ws, id);
     expect(parsed.parsed_document?.id).toBe(source.doc.parsed_document_id);
-    expect(source.artifact).toMatchObject({ parser_id: "pdf", parser_version: "pdf-poppler-v1" });
+    expect(source.artifact).toMatchObject({
+      parser_id: "pdf",
+      parser_version: containerParserVersion("pdf-poppler-v1"),
+    });
     expect(source.doc.text).toBe("合成单页合同：质保36个月。");
     expect(source.anchors.some((anchor) => anchor.page === 1 && anchor.quote.includes("36"))).toBe(
       true,
@@ -276,7 +286,10 @@ test(
     const run = await review(page, api, caseID);
     const before = await frozen(api, caseID, run.ws, id);
     expect(parsed.parsed_document?.id).toBe(before.doc.parsed_document_id);
-    expect(before.artifact).toMatchObject({ parser_id: "docx", parser_version: "ooxml-docx-v2" });
+    expect(before.artifact).toMatchObject({
+      parser_id: "docx",
+      parser_version: containerParserVersion("ooxml-docx-v2"),
+    });
     expect(before.doc.text).toContain("质保期36个月");
     expect(before.anchors.some((anchor) => anchor.quote.includes("36个月"))).toBe(true);
     await showQuote(page, run.ws, id);
