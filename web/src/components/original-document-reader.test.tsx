@@ -19,6 +19,50 @@ vi.mock("./original-page-view", () => ({
 }));
 
 describe("original document reader", () => {
+  it("passes only an explicit or unambiguous frozen range to editing", async () => {
+    const user = userEvent.setup();
+    const editDocument = vi.fn();
+    const scope = {
+      caseId: "case",
+      contextKey: "actor",
+      digests: new Map<string, string>(),
+      editableDocumentIds: new Set(["doc"]),
+      editDocument,
+    };
+    const props = {
+      scope,
+      documentId: "doc",
+      filename: "contract.docx",
+      digest: "digest",
+      text: "😀甲乙甲",
+      quotes: [
+        { id: "1", quote: "甲", start: 1, end: 2, page: null },
+        { id: "2", quote: "乙", start: 2, end: 3, page: null },
+      ],
+    };
+    const view = render(
+      <OriginalDocumentReader {...props}>
+        <div />
+      </OriginalDocumentReader>,
+    );
+    await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
+    expect(editDocument).toHaveBeenLastCalledWith("doc", undefined);
+    view.rerender(
+      <OriginalDocumentReader {...props} focusRange={{ start: 0, end: 2 }}>
+        <div />
+      </OriginalDocumentReader>,
+    );
+    await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
+    expect(editDocument).toHaveBeenLastCalledWith("doc", { start: 0, end: 2 });
+    view.rerender(
+      <OriginalDocumentReader {...props} quotes={[props.quotes[0]!]}>
+        <div />
+      </OriginalDocumentReader>,
+    );
+    await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
+    expect(editDocument).toHaveBeenLastCalledWith("doc", { start: 1, end: 2 });
+  });
+
   it("opens frozen text when the citation has no recorded page", () => {
     render(
       <OriginalDocumentReader
@@ -59,6 +103,7 @@ describe("original document reader", () => {
             heading: "付款",
             sourceLabel: "正文片段",
             quote: "付款条款。",
+            range: { start: 0, end: 5 },
             page: null,
           }}
         >
@@ -87,6 +132,7 @@ describe("original document reader", () => {
         heading: "付款条款",
         sourceLabel: "正文片段/标题未识别",
         quote: "第一条 付款条款。",
+        range: { start: 0, end: 9 },
         page: null,
       },
       onClearKeyClause,

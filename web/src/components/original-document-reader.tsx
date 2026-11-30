@@ -11,6 +11,7 @@
 import { createContext, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "antd";
 import type { SourceQuote } from "../domain/source-annotation";
+import { sliceByCodePoints } from "../domain/text";
 import "./original-document-reader.css";
 
 export interface OriginalReadScope {
@@ -18,7 +19,7 @@ export interface OriginalReadScope {
   contextKey: string;
   digests: ReadonlyMap<string, string>;
   editableDocumentIds?: ReadonlySet<string>;
-  editDocument?: (documentId: string) => void;
+  editDocument?: (documentId: string, range?: { start: number; end: number }) => void;
 }
 
 export const OriginalSourceContext = createContext<OriginalReadScope | null>(null);
@@ -57,6 +58,7 @@ export function OriginalDocumentReader({
     sourceLabel: string;
     quote: string;
     page: number | null;
+    range: { start: number; end: number };
   } | null;
   focusRange?: { start: number; end: number } | null;
   onClearKeyClause?: () => void;
@@ -100,6 +102,18 @@ export function OriginalDocumentReader({
       mark.scrollIntoView({ block: "center" });
     }
   }, [effectiveMode, focusRange?.start, keyClauseId, quoteIdentity]);
+  const candidateRanges = keyClause ? [keyClause.range] : focusRange ? [focusRange] : quotes;
+  const uniqueRanges = candidateRanges.filter(
+    (range, index) =>
+      candidateRanges.findIndex(
+        (other) => other.start === range.start && other.end === range.end,
+      ) === index,
+  );
+  const candidate = uniqueRanges.length === 1 ? uniqueRanges[0] : undefined;
+  const editRange =
+    candidate && sliceByCodePoints(text, candidate.start, candidate.end)
+      ? { start: candidate.start, end: candidate.end }
+      : undefined;
   return (
     <section
       ref={reader}
@@ -108,7 +122,9 @@ export function OriginalDocumentReader({
     >
       <div className="original-reader-modes" role="group" aria-label="原文显示方式">
         {scope.editableDocumentIds?.has(documentId) && (
-          <Button onClick={() => scope.editDocument?.(documentId)}>编辑合同修改稿</Button>
+          <Button onClick={() => scope.editDocument?.(documentId, editRange)}>
+            编辑合同修改稿
+          </Button>
         )}
         <Button
           aria-pressed={effectiveMode === "original"}

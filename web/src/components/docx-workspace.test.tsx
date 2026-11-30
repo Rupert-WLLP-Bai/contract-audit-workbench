@@ -19,14 +19,32 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   verify: vi.fn(),
   bind: vi.fn(),
+  paragraphs: vi.fn(),
+  highlight: vi.fn(),
+  clear: vi.fn(),
+  scroll: vi.fn(),
 }));
 vi.mock("@docx-editor.dev/react", () => ({
   DocxEditor: forwardRef(function Editor(
-    props: { onChange: (change: { revision: number }) => void },
+    props: { onChange: (change: { revision: number }) => void; onReady: (editor: unknown) => void },
     ref,
   ) {
-    useImperativeHandle(ref, () => ({ save: async () => new Uint8Array([1, 2, 3]).buffer }));
-    return <button onClick={() => props.onChange({ revision: 1 })}>修改正文</button>;
+    const instance = {
+      getParagraphs: mocks.paragraphs,
+      setHighlights: mocks.highlight,
+      clearHighlights: mocks.clear,
+      scrollToBlock: mocks.scroll,
+    };
+    useImperativeHandle(ref, () => ({
+      save: async () => new Uint8Array([1, 2, 3]).buffer,
+      getEditor: () => instance,
+    }));
+    return (
+      <>
+        <button onClick={() => props.onReady(instance)}>编辑器就绪</button>
+        <button onClick={() => props.onChange({ revision: 1 })}>修改正文</button>
+      </>
+    );
   }),
 }));
 vi.mock("../api/http", () => ({
@@ -50,7 +68,7 @@ const material = {
   selected: true,
 };
 const noop = () => {};
-function open(canSave = true) {
+function open(canSave = true, quote?: string) {
   return render(
     <DocxWorkspace
       caseId="case-1"
@@ -59,6 +77,7 @@ function open(canSave = true) {
       digest="a"
       material={material}
       canSave={canSave}
+      quote={quote}
       onDirty={noop}
       onClose={noop}
     />,
@@ -69,8 +88,85 @@ beforeEach(() => {
   mocks.read.mockResolvedValue(new Uint8Array([1]));
   mocks.verify.mockResolvedValue(undefined);
   mocks.upload.mockResolvedValue({ id: "doc-2" });
+  mocks.paragraphs.mockReturnValue([]);
+  mocks.highlight.mockReturnValue({ applied: 1, unavailable: 0 });
+  mocks.scroll.mockReturnValue(true);
 });
 describe("DOCX workspace", () => {
+  it("locates a unique accepted Unicode quote once without dirtying, then clears it on editing", async () => {
+    const user = userEvent.setup();
+    mocks.paragraphs.mockReturnValue([
+      {
+        blockId: "p1",
+        text: "😀合同",
+        acceptedText: "😀合同",
+        acceptedSpans: [{ start: 0, acceptedStart: 0, length: 4 }],
+      },
+    ]);
+    open(true, "😀合同");
+    expect(await screen.findByRole("button", { name: "编辑器就绪" })).toBeInTheDocument();
+    expect(mocks.paragraphs).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "编辑器就绪" }));
+    expect(mocks.highlight).toHaveBeenCalledWith(
+      "review-frozen-quote",
+      [expect.objectContaining({ blockId: "p1", start: 0, length: 4, expectedText: "😀合同" })],
+      { activeIndex: 0 },
+    );
+    expect(mocks.scroll).toHaveBeenCalledWith("p1");
+    expect(screen.getByRole("button", { name: "保存为新版本" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "编辑器就绪" }));
+    expect(mocks.highlight).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "修改正文" }));
+    expect(mocks.clear).toHaveBeenCalledWith("review-frozen-quote");
+    expect(screen.queryByText(/已定位原文引文/)).not.toBeInTheDocument();
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["overlapping", "aaa", "aa", "出现多次"],
+    ["missing", "其他", "合同", "未找到"],
+    ["hidden gap", "甲隐藏乙", "甲乙", "无法完整标记"],
+  ])("does not guess for %s", async (kind, text, quote, message) => {
+    const user = userEvent.setup();
+    const acceptedText = kind === "hidden gap" ? "甲乙" : text;
+    const acceptedSpans =
+      kind === "hidden gap"
+        ? [
+            { start: 0, acceptedStart: 0, length: 1 },
+            { start: 3, acceptedStart: 1, length: 1 },
+          ]
+        : [{ start: 0, acceptedStart: 0, length: text.length }];
+    mocks.paragraphs.mockReturnValue([{ blockId: "p1", text, acceptedText, acceptedSpans }]);
+    open(true, quote);
+    await user.click(await screen.findByRole("button", { name: "编辑器就绪" }));
+    expect(screen.getByText(new RegExp(message))).toBeInTheDocument();
+    expect(mocks.highlight).not.toHaveBeenCalled();
+    expect(mocks.scroll).not.toHaveBeenCalled();
+    expect(screen.getByText(quote)).toBeInTheDocument();
+  });
+  it("reports a failed scroll and removes the mark", async () => {
+    const user = userEvent.setup();
+    mocks.paragraphs.mockReturnValue([
+      {
+        blockId: "p1",
+        text: "合同",
+        acceptedText: "合同",
+        acceptedSpans: [{ start: 0, acceptedStart: 0, length: 2 }],
+      },
+    ]);
+    mocks.scroll.mockReturnValue(false);
+    open(true, "合同");
+    await user.click(await screen.findByRole("button", { name: "编辑器就绪" }));
+    expect(screen.getByText(/无法显示或跳转/)).toBeInTheDocument();
+    expect(mocks.clear).toHaveBeenCalledWith("review-frozen-quote");
+  });
+  it("does not search or show a quote status on ordinary open", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "编辑器就绪" }));
+    expect(mocks.paragraphs).not.toHaveBeenCalled();
+    expect(screen.queryByText(/原文引文/)).not.toBeInTheDocument();
+  });
+
   it("reads the authorized original and saves edits as a new version of the same material", async () => {
     const user = userEvent.setup();
     open();

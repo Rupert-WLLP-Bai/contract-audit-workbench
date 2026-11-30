@@ -1056,6 +1056,7 @@ const DocumentBody = memo(function DocumentBody(props: ComponentProps<typeof Tex
               heading: keyClause.heading,
               sourceLabel: keyClause.sourceLabel,
               quote: keyClause.quote,
+              range: keyClause.range,
               page: keyClause.page,
             }
           : null
