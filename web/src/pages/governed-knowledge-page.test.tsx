@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-15
-// Revision: r4
+// Updated: 2026-11-30
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -15,6 +15,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSessionIdentity } from "../api/http";
 import { AdminApp } from "../admin-app";
+import { AdministrativeTechnicalDetails } from "../components/app-shell-preferences";
 import type { KnowledgeVersion, PolicyPreview } from "../api/governed-knowledge";
 import { chooseOption, renderWithAntd as render } from "../test/antd";
 import { validateKnowledgeDraft } from "../components/governed-knowledge-editor";
@@ -142,17 +143,19 @@ function show(
   setSessionIdentity(adminActor);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/governed-knowledge" element={<GovernedKnowledgeListPage />} />
-          <Route path="/admin/governed-knowledge/new" element={<GovernedKnowledgeCreatePage />} />
-          <Route
-            path="/admin/governed-knowledge/:knowledgeId/versions/:versionId"
-            element={<GovernedKnowledgeDetailPage />}
-          />
-          <Route path="/destination/:knowledgeId/versions/:versionId" element={<Destination />} />
-        </Routes>
-      </MemoryRouter>
+      <AdministrativeTechnicalDetails>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/admin/governed-knowledge" element={<GovernedKnowledgeListPage />} />
+            <Route path="/admin/governed-knowledge/new" element={<GovernedKnowledgeCreatePage />} />
+            <Route
+              path="/admin/governed-knowledge/:knowledgeId/versions/:versionId"
+              element={<GovernedKnowledgeDetailPage />}
+            />
+            <Route path="/destination/:knowledgeId/versions/:versionId" element={<Destination />} />
+          </Routes>
+        </MemoryRouter>
+      </AdministrativeTechnicalDetails>
     </QueryClientProvider>,
   );
 }
@@ -188,7 +191,14 @@ describe("knowledge governance administration", () => {
     await user.click(await screen.findByRole("tab", { name: "验证与发布" }));
     expect(await screen.findByText("比较类型待核对 · 比较状态待核对")).toBeVisible();
     expect(screen.getByText(/政策原文：带宽不低于100 Mbit\/s/)).toBeVisible();
-    expect(screen.getByText(/minimum_bandwidth（旧）/)).not.toBeVisible();
+    const comparisonDetail = screen.getByText("比较技术详情").closest("details")!;
+    expect(within(comparisonDetail).getByText(/minimum_bandwidth（旧）/)).not.toBeVisible();
+    await user.click(within(comparisonDetail).getByText("比较技术详情"));
+    expect(
+      within(comparisonDetail).getByText(
+        '{"rule_id":"BW","comparator":"minimum_bandwidth（旧）","status":"different·","reason":"threshold_or_unit_mismatch","candidate_comparator":"minimum_bandwidth","start":0,"end":15}',
+      ),
+    ).toBeVisible();
   });
   it("validates source offsets as Unicode characters", () => {
     const content = {
@@ -666,13 +676,23 @@ describe("knowledge governance administration", () => {
     await user.click(screen.getByRole("tab", { name: "待核验" }));
     expect(screen.getByText("操作指引")).toBeInTheDocument();
     expect(screen.getByText("草稿")).toBeInTheDocument();
-    expect(screen.getByText(/"org_id":"org-1"/)).not.toBeVisible();
     const draftRow = screen.getByRole("link", { name: "操作手册" }).closest("tr")!;
+    const draftScope = within(draftRow).getByText("适用范围技术详情").closest("details")!;
+    const draftScopeValue =
+      '{"org_id":"org-1","case_id":"case-1","business_line":"EB","scenario":"cloud","contract_type":"purchase"}';
+    expect(within(draftScope).getByText(draftScopeValue)).not.toBeVisible();
+    await user.click(within(draftScope).getByText("适用范围技术详情"));
+    expect(within(draftScope).getByText(draftScopeValue)).toBeVisible();
     expect(within(firstRow).getByText("已发布").closest(".ant-tag")).toHaveClass("ant-tag-success");
     expect(within(draftRow).getByText("草稿").closest(".ant-tag")).toHaveClass("ant-tag-default");
     expect(within(firstRow).queryByText(/组织/)).not.toBeInTheDocument();
     const orgOnlyRow = screen.getByRole("link", { name: "工程制度" }).closest("tr")!;
-    expect(within(orgOnlyRow).getByText(/"org_id":"org-2"/)).not.toBeVisible();
+    const orgScope = within(orgOnlyRow).getByText("适用范围技术详情").closest("details")!;
+    const orgScopeValue =
+      '{"org_id":"org-2","business_line":"EB","scenario":"build","contract_type":"works"}';
+    expect(within(orgScope).getByText(orgScopeValue)).not.toBeVisible();
+    await user.click(within(orgScope).getByText("适用范围技术详情"));
+    expect(within(orgScope).getByText(orgScopeValue)).toBeVisible();
     expect(within(orgOnlyRow).queryByText(/案件/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("查找知识"), "不存在");
     expect(screen.queryByRole("link", { name: "专线制度" })).not.toBeInTheDocument();
@@ -957,7 +977,11 @@ describe("knowledge governance administration", () => {
     expect(screen.queryByText(/原因：/)).not.toBeInTheDocument();
     expect(screen.getByText("提取或绑定问题")).toBeInTheDocument();
     expect(screen.getByText(/原因待核对：带宽/)).toBeVisible();
-    expect(screen.getByText(/missing_value/)).not.toBeVisible();
+    const issueDetail = screen.getByText("提取问题技术详情").closest("details")!;
+    const issueValue = '{"reason":"missing_value","start":0,"end":4}';
+    expect(within(issueDetail).getByText(issueValue)).not.toBeVisible();
+    await user.click(within(issueDetail).getByText("提取问题技术详情"));
+    expect(within(issueDetail).getByText(issueValue)).toBeVisible();
     expect(screen.queryByText("仍需人工核对含义")).not.toBeInTheDocument();
   });
 
@@ -1765,6 +1789,9 @@ describe("knowledge governance administration", () => {
     expect(screen.getByText("当前阶段 · 已发布")).toBeInTheDocument();
     expect(screen.getByText(/技术详情 · 版本标识与摘要（8 项）/)).toBeInTheDocument();
     expect(screen.getByText(versionId)).not.toBeVisible();
+    await user.click(screen.getByText("技术详情 · 版本标识与摘要（8 项）"));
+    expect(screen.getByText(versionId)).toBeVisible();
+    expect(screen.getByText(digest)).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "来源与效力" }));
     expect(screen.getByText("来源：参考资料 · 制度文件")).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "版本历史" }));

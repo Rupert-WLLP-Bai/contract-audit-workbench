@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r18
+// Updated: 2026-11-30
+// Revision: r19
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -203,9 +203,7 @@ export function CaseDetailPage() {
   const activeSection =
     (sectionSelection?.visit === sectionVisit ? sectionSelection.section : null) ??
     (!location.hash
-      ? selectedRemediationId
-        ? "work"
-        : (validSavedSection ?? rememberedSection)
+      ? (rememberedSection ?? (selectedRemediationId ? "work" : validSavedSection))
       : null) ??
     defaultSection;
   const revealTarget = useCallback(

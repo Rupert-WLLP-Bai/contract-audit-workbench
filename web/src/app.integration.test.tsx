@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r20
+// Updated: 2026-11-30
+// Revision: r21
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -5094,7 +5094,7 @@ describe("application routes and API contract", () => {
         }
         return handle(input, init);
       };
-      const { client } = open(api, "/cases");
+      const { client } = open(api, "/cases", <App />, 60_000);
       await screen.findByRole("heading", { name: "案件", level: 1 });
 
       if (status === 403) api.fail("GET /api/session", 403);
@@ -5128,6 +5128,40 @@ describe("application routes and API contract", () => {
       expect(result).toBeUndefined();
     },
   );
+
+  it("publishes updated session data from a late manual revalidation of the same context", async () => {
+    const api = new Service();
+    const formerRead = Promise.withResolvers<Response>();
+    const releaseFormerRead = Promise.withResolvers<Response>();
+    const handle = api.handle;
+    let deferNextSessionRead = false;
+    api.handle = async (input, init) => {
+      if (input === "/api/session" && deferNextSessionRead) {
+        deferNextSessionRead = false;
+        formerRead.resolve(await handle(input, init));
+        return releaseFormerRead.promise;
+      }
+      return handle(input, init);
+    };
+    const { client } = open(api, "/cases", <App />, 60_000);
+    await screen.findByRole("heading", { name: "案件", level: 1 });
+    deferNextSessionRead = true;
+    const revalidation = revalidateSessionContext(client, "client");
+    const response = await formerRead.promise;
+    const payload = await response.json();
+    payload.actor.display_name = "更新后的审查员";
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.session });
+    });
+    let result: Actor | undefined;
+    await act(async () => {
+      releaseFormerRead.resolve(api.json(payload));
+      result = await revalidation;
+    });
+    expect(result?.display_name).toBe("更新后的审查员");
+    expect(client.getQueryData<Actor>(queryKeys.session)?.display_name).toBe("更新后的审查员");
+    expect(captureCommandContext().identity).toBe(sessionIdentityFor(result!));
+  });
 
   it("propagates a manual session refusal for the current context", async () => {
     const api = new Service();

@@ -3,17 +3,18 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-04
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { parseReviewWorkspace } from "../api/parse";
 import { reviewChoiceKey, reviewChoices } from "../domain/workflow";
 import { renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import { ReviewChoiceSelect } from "./review-choice-select";
 
 function history(runId: string, id: string, accepted: string) {
@@ -43,6 +44,8 @@ function history(runId: string, id: string, accepted: string) {
   };
 }
 
+afterEach(() => localStorage.clear());
+
 it("shows attempt times and stable identities without changing selection after history reorders", async () => {
   const original = history("run-old", "att-old", "2026-11-05T01:02:03Z");
   const added = history("run-new", "att-new", "2026-11-05T01:02:04Z");
@@ -55,10 +58,17 @@ it("shows attempt times and stable identities without changing selection after h
       value={key}
       onChange={onChange}
     />,
+    { wrapper: professionalModeWrapper() },
   );
   expect(screen.getByText(/受理时间 2026\/11\/05 09:02:03/)).toBeVisible();
   expect(screen.getByText(/执行开始 2026\/11\/05 09:02:10/)).toBeVisible();
-  expect(screen.getByTitle("run-old")).not.toBeVisible();
+  expect(screen.queryByText("审查标识")).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("switch", { name: "专业模式" }));
+  await user.click(screen.getByText("审查标识"));
+  await user.click(screen.getByText("执行标识"));
+  expect(screen.getByText("run-old")).toBeVisible();
+  expect(screen.getByText("att-old")).toBeVisible();
   view.rerender(
     <ReviewChoiceSelect
       label="选择审查"
@@ -69,7 +79,6 @@ it("shows attempt times and stable identities without changing selection after h
   );
   expect(screen.getByText(/受理时间 2026\/11\/05 09:02:03/)).toBeVisible();
   expect(onChange).not.toHaveBeenCalled();
-  const user = userEvent.setup();
   await user.click(screen.getByRole("combobox", { name: "选择审查" }));
   const option = screen.getByRole("option", { name: /审查标识 run-new.*执行标识 att-new/ });
   await user.click(option);
@@ -87,9 +96,11 @@ it("distinguishes invalid timestamps and exposes their exact raw values for copy
       value={choice[0]!.key}
       onChange={() => {}}
     />,
+    { wrapper: professionalModeWrapper() },
   );
   expect(screen.getAllByText(/时间格式异常/).length).toBeGreaterThan(0);
   const user = userEvent.setup();
+  await user.click(screen.getByRole("switch", { name: "专业模式" }));
   const detail = screen.getByText("受理时间原始值").closest("details")!;
   await user.click(screen.getByText("受理时间原始值"));
   expect(screen.getByText("invalid-accepted-原值")).toBeVisible();

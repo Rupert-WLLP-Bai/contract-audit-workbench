@@ -3,15 +3,17 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-05
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
 import { useState } from "react";
+import { afterEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import type {
   WorkFilter,
   WorkItem,
@@ -76,17 +78,22 @@ function Harness({
   );
 }
 
+afterEach(() => localStorage.clear());
+
 it("filters the three kinds and opens the exact target without exposing technical identities in the main text", async () => {
   const user = userEvent.setup();
   const open = vi.fn();
-  render(<Harness onOpen={open} />);
+  render(<Harness onOpen={open} />, { wrapper: professionalModeWrapper() });
   expect(screen.getByText("当前第 2 次执行", { exact: false })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "查看判断与原文" }));
   expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "finding", id: "f1" }));
   await user.click(screen.getByRole("button", { name: "待补件：1" }));
   const list = screen.getByRole("list", { name: "待补件事项" });
   expect(within(list).getByText("其他来源执行", { exact: false })).toBeVisible();
-  expect(within(list).getByText("run-old / attempt-old")).not.toBeVisible();
+  expect(within(list).queryByText("run-old / attempt-old")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("switch", { name: "专业模式" }));
+  await user.click(within(list).getByText("来源审查编号"));
+  expect(within(list).getByText("run-old / attempt-old")).toBeVisible();
   await user.click(within(list).getByRole("button", { name: "查看补件请求" }));
   expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "request", id: "r1" }));
   await user.click(screen.getByRole("button", { name: "待整改：1" }));

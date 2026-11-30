@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-20
-// Revision: r4
+// Updated: 2026-11-30
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -17,6 +17,7 @@ import { setSessionIdentity } from "../api/http";
 import { parseReviewWorkspace } from "../api/parse";
 import type { Actor, CaseDetail } from "../api/types";
 import { renderWithAntd as render } from "../test/antd";
+import { professionalModeWrapper } from "../test/professional-mode";
 import { ReportArchivePanel } from "./report-archive-panel";
 
 const at = "2026-10-21T06:00:00Z";
@@ -115,6 +116,7 @@ function open(
   response: unknown = publicWorkspace(),
   historyWorkspace = parseReviewWorkspace(publicWorkspace()),
   caseDetail: CaseDetail = detail,
+  professional = false,
 ) {
   const requests: { url: URL; init?: RequestInit }[] = [];
   vi.stubGlobal(
@@ -170,12 +172,14 @@ function open(
         />
       </MemoryRouter>
     </QueryClientProvider>,
+    professional ? { wrapper: professionalModeWrapper(actor) } : undefined,
   );
   return { requests, user: userEvent.setup() };
 }
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   for (const client of clients.splice(0)) client.clear();
   setSessionIdentity(null);
   vi.unstubAllGlobals();
@@ -183,13 +187,17 @@ afterEach(() => {
 
 describe("report creation with public attempt history", () => {
   it("creates a report for the selected terminal attempt without diagnostics", async () => {
-    const { requests, user } = open();
+    const { requests, user } = open(undefined, undefined, undefined, true);
     expect(await screen.findByText("第 2 次")).toBeInTheDocument();
     const form = screen.getByRole("button", { name: "生成报告" }).closest("form")!;
     expect(within(form).queryByText("输入摘要")).not.toBeInTheDocument();
     expect(within(form).getByText("合同正文.txt")).toBeInTheDocument();
-    expect(within(form).getByTitle("run-1")).not.toBeVisible();
-    expect(within(form).getByTitle("attempt-2")).not.toBeVisible();
+    expect(within(form).queryByText("审查标识")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "专业模式" }));
+    await user.click(within(form).getByText("审查标识"));
+    await user.click(within(form).getByText("执行标识"));
+    expect(within(form).getByText("run-1")).toBeVisible();
+    expect(within(form).getByText("attempt-2")).toBeVisible();
     expect(form).not.toHaveTextContent("document-1");
     await waitFor(() =>
       expect(within(form).getByRole("button", { name: "生成报告" })).toBeEnabled(),
