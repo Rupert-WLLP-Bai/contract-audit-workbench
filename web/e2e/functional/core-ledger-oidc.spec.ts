@@ -14,7 +14,7 @@ import {
 } from "./helpers";
 
 test(
-  "OIDC approver sees and decides the submitted contract revision",
+  "OIDC approval, signing and reminder delivery preserve the contract revision",
   {
     tag: ["@core-live", "@core-approval-oidc"],
     ...operations(
@@ -22,6 +22,11 @@ test(
       "freezeContractVersion",
       "submitContractApproval",
       "decideApprovalTask",
+      "registerContractSigning",
+      "listContractPayments",
+      "listContractReminders",
+      "createContractReminder",
+      "listReminderInbox",
     ),
   },
   async ({ browser }) => {
@@ -291,6 +296,19 @@ test(
       expect(record(registered.summary)).toMatchObject({ contract_state: "registered" });
       expect(registered.current_revision_id).toBe(revisionID);
       expect(signing.registered_by).toBe("ledger-initiator");
+      const paymentsResponse = await page.request.get(`${base}/payments`);
+      expect(paymentsResponse.status()).toBe(200);
+      expect(rows(await paymentsResponse.json())).toEqual([
+        expect.objectContaining({
+          contract_id: id,
+          contract_revision_id: revisionID,
+          payment_sequence: 1,
+          planned_amount: "100000.00",
+          net_paid: "0.00",
+          state: "unknown",
+          receipts: [],
+        }),
+      ]);
       const plans = await body(await page.request.get(`${base}/reminders`));
       expect(plans.contract_revision_id).toBe(revisionID);
       expect(rows(plans.plans)).toContainEqual(
