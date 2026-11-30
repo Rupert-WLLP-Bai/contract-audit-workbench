@@ -148,7 +148,9 @@ func TestBrowserFunctionalLive(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		st.UseLocalOCR(engine)
 		documents.UseLocalOCR(engine)
+		readOnly.UseLocalOCR(engine)
 		ocrProfile = "mineru"
 	}
 	st.UseDocumentPreparer(documents)
