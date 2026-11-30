@@ -135,6 +135,7 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	documentConfig.APIKey = gatewayConfig.DocumentCredential
 	documentModels := model.New(documentConfig)
 	st.UseModels(workerModels)
+	st.UseExperienceResultAcceptor(st)
 	documents.UseModels(documentModels)
 	readOnly.UseModels(workerModels)
 	localConfig, localEnabled, err := localocr.FromEnv()
