@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"contractaudit/internal/documentcontract"
-	"contractaudit/internal/telemetry"
+	"contractaudit/internal/tracecontext"
 )
 
 const maxPreparedDocumentBytes = 64 << 20
@@ -80,10 +80,7 @@ func (c *Client) PrepareAttemptDocument(ctx context.Context, request documentcon
 	// The call joins the attempt's deterministic trace and carries a bounded
 	// request identity, so the document owner's access log correlates with the
 	// worker's attempt.
-	req.Header.Set("X-Request-Id", telemetry.NewRequestID())
-	if traceparent := telemetry.AttemptTraceparent(request.AttemptID); traceparent != "" {
-		req.Header.Set("Traceparent", traceparent)
-	}
+	tracecontext.SetAttemptHeaders(req.Header, request.AttemptID)
 	response, err := c.http.Do(req)
 	if err != nil {
 		return documentcontract.FrozenDocument{}, fmt.Errorf("document preparation request failed: %w", err)

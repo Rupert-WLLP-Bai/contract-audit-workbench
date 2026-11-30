@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r9
+// Updated: 2026-11-30
+// Revision: r10
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -31,7 +31,8 @@ import (
 
 	"contractaudit/internal/labels"
 	"contractaudit/internal/process"
-	"contractaudit/internal/telemetry"
+	"contractaudit/internal/tracecontext"
+
 	einoModel "github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 )
@@ -690,10 +691,7 @@ func (c *Client) authorizeChatRequest(ctx context.Context, req *http.Request) er
 		// The model hop joins the attempt's deterministic trace and carries a
 		// bounded request identity, so the model gateway's access log
 		// correlates with the attempt that paid for the call.
-		req.Header.Set("X-Request-Id", telemetry.NewRequestID())
-		if traceparent := telemetry.AttemptTraceparent(scope.AttemptID); traceparent != "" {
-			req.Header.Set("Traceparent", traceparent)
-		}
+		tracecontext.SetAttemptHeaders(req.Header, scope.AttemptID)
 	} else if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -12,8 +12,10 @@ package documentclient
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -180,6 +182,10 @@ func TestDocumentClientNormalizesEndpointAndReturnsFrozenSuccess(t *testing.T) {
 		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Accept") != "application/json" ||
 			r.Header.Get("X-Contract-Service-Key") != credential {
 			t.Errorf("request headers = %#v", r.Header)
+		}
+		trace := sha256.Sum256([]byte("attempt-1"))
+		if r.Header.Get("X-Request-Id") == "" || !strings.HasPrefix(r.Header.Get("Traceparent"), fmt.Sprintf("00-%x-", trace[:16])) {
+			t.Errorf("attempt tracing headers missing or mismatched: %#v", r.Header)
 		}
 		got, err := io.ReadAll(r.Body)
 		if err != nil || string(got) != requestJSON {

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-28
-// Revision: r3
+// Updated: 2026-11-30
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,33 +18,14 @@ import (
 
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
 	"contractaudit/internal/model"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// DocumentIntakeAuthority is the minimal Core projection Document needs after
-// redeeming a short-lived, opaque intake ticket over its authenticated Core
-// connection. It is never constructed from request fields.
-type DocumentIntakeAuthority struct {
-	ActorID      string         `json:"actor_id"`
-	TenantID     string         `json:"tenant_id"`
-	OrgID        string         `json:"org_id"`
-	Role         string         `json:"role"`
-	Issuer       string         `json:"issuer,omitempty"`
-	Subject      string         `json:"subject,omitempty"`
-	PrincipalID  string         `json:"principal_id,omitempty"`
-	MembershipID string         `json:"membership_id,omitempty"`
-	Grants       []access.Grant `json:"grants"`
-	CaseID       string         `json:"case_id"`
-	OperationID  string         `json:"operation_id"`
-	UploadKey    string         `json:"upload_key"`
-	Filename     string         `json:"filename"`
-	MediaType    string         `json:"media_type"`
-	BodySHA256   string         `json:"body_sha256"`
-	Action       string         `json:"action"`
-}
+type DocumentIntakeAuthority = documentcontract.DocumentIntakeAuthority
 
 // CreateDocumentIntakeTicket binds one just-created intake operation to the
 // presented current session and exact upload bytes. The raw ticket is returned

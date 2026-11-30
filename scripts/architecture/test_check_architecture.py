@@ -3,8 +3,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-01
-# Updated: 2026-11-28
-# Revision: r5
+# Updated: 2026-11-30
+# Revision: r6
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -147,6 +147,28 @@ class NamedPolicyTests(unittest.TestCase):
             if item["rule"] == "toolgateway-no-transitive-store"
         ]
         self.assertEqual(matches, [[gateway, authority, store]])
+
+    def test_extracted_services_cannot_reach_store_through_helper(self):
+        module = self.config["module"] + "/internal/"
+        for root in (
+            "documentclient",
+            "documentservice",
+            "experienceclient",
+            "outboxrelay",
+            "clmoutbox",
+        ):
+            with self.subTest(root=root):
+                helper = module + "fixturehelper"
+                records = self.records() + [
+                    {"ImportPath": module + root, "GoFiles": ["fixture.go"], "Imports": [helper]},
+                    {"ImportPath": helper, "GoFiles": ["helper.go"], "Imports": [module + "store"]},
+                ]
+                matches = [
+                    v["path"]
+                    for v in self.inspect(records)["violations"]
+                    if v["rule"] == root + "-no-transitive-store"
+                ]
+                self.assertEqual(matches, [[module + root, helper, module + "store"]])
 
     def test_tool_client_uses_the_standard_library_wire_package(self):
         client = "contractaudit/internal/toolclient"

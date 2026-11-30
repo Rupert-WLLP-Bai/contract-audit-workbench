@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-31
-// Updated: 2026-11-28
-// Revision: r3
+// Updated: 2026-11-30
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -22,7 +22,6 @@ import (
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
-	"contractaudit/internal/store"
 )
 
 const (
@@ -127,12 +126,12 @@ func (s *Service) intakeUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	media := authority.MediaType
 	var result documentcontract.DocumentUploadResult
-	err = s.withPublicParse(store.WithOperationTicket(r.Context(), ticket), func(ctx context.Context) (string, error) {
+	err = s.withPublicParse(documentcontract.WithOperationTicket(r.Context(), ticket), func(ctx context.Context) (string, error) {
 		return s.store.DocumentUploadKind(ctx, user, caseID, filename, media)
 	}, func(ctx context.Context) error {
 		var uploadErr error
 		result, uploadErr = s.store.UploadMaterial(ctx, user, caseID, "draft_contract", filename, media, body,
-			store.MaterialUploadOptions{Intent: "add", Purpose: "primary_contract", IdempotencyKey: authority.UploadKey})
+			documentcontract.MaterialUploadOptions{Intent: "add", Purpose: "primary_contract", IdempotencyKey: authority.UploadKey})
 		return uploadErr
 	})
 	if err != nil {

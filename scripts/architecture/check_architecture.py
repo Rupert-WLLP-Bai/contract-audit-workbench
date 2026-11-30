@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-11-01
-# Updated: 2026-11-28
-# Revision: r4
+# Updated: 2026-11-30
+# Revision: r5
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -622,6 +622,20 @@ def inspect_ratchet(records: list[dict], config: dict, report: dict) -> None:
             report["scope"]["toolgateway_store_indirect_path_policy"] = (
                 "Tool Gateway cannot reach Store through production imports"
             )
+    for root in (
+        "documentclient",
+        "documentservice",
+        "experienceclient",
+        "outboxrelay",
+        "clmoutbox",
+    ):
+        inspect_gateway_reachability(
+            module + "internal/" + root,
+            (module + "internal/store",),
+            root + "-no-transitive-store",
+            production_imports,
+            report,
+        )
     report["ratchet"] = {
         "status": "FAIL"
         if any(v["policy_id"] == "domain-ratchet" for v in report["violations"])

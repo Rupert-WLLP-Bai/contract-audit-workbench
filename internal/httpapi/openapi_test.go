@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r6
+// Updated: 2026-11-30
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -122,7 +122,7 @@ func TestOpenAPITracksAllRegisteredRoutesAndJSONFields(t *testing.T) {
 	// These public registrations and support handler factory are maintained in
 	// separate files. Internal receipt handlers are not mounted on the portal mux.
 	var extraRoutes []*ast.File
-	for _, name := range []string{"contract_fulfillment.go", "contract_payments.go", "contract_assets.go", "contract_signing.go", "contract_sources.go", "context_support.go", "clause_proposal.go"} {
+	for _, name := range []string{"server_surface.go", "contract_fulfillment.go", "contract_payments.go", "contract_assets.go", "contract_signing.go", "contract_sources.go", "context_support.go", "clause_proposal.go"} {
 		parsed, parseErr := parser.ParseFile(token.NewFileSet(), name, nil, 0)
 		if parseErr != nil {
 			t.Fatal(parseErr)

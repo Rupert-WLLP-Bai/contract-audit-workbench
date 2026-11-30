@@ -5,7 +5,7 @@
 # Contact: +86 13617696321
 # Created: 2026-10-31
 # Updated: 2026-11-30
-# Revision: r9
+# Revision: r10
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -173,6 +173,10 @@ CASE_INTAKE_AUTHORITY_TESTS = (
 MIGRATION_TESTS = (
     "TestEvaluationProvenanceMigrationPreservesHistoricalRows",
     "TestContractAggregateMigrationBoundaries",
+)
+LLM_ENDPOINT_TESTS = (
+    "TestConcurrentFirstLLMEndpointSaveSerializesRevisions",
+    "TestModelSelectionWithoutEndpointConflictsOnKnownRevision",
 )
 BUDGET_TESTS = ("TestModelBudgetRoleIsolationAndFunctionPrivileges",)
 LEASE_TESTS = ("TestStaleGenerationCompletionIsRejected",)
@@ -522,6 +526,8 @@ TENANT_AUTHORITY_CORE_PATHS = frozenset(
 def _is_tenant_identity(path: str) -> bool:
     return (
         path in TENANT_AUTHORITY_CORE_PATHS
+        or path
+        in {"internal/documentcontract/contract.go", "internal/knowledge/app/experience_result.go"}
         or path.startswith(("internal/coreauthority/", "internal/operationauthority/"))
         or path.startswith("internal/store/tenant_identity")
     )
@@ -533,6 +539,7 @@ def _is_tenant_authority_bootstrap(path: str) -> bool:
 
 def _is_case_intake_authority(path: str) -> bool:
     return path in {
+        "internal/documentcontract/contract.go",
         "internal/httpapi/case_intake.go",
         "internal/store/case_intake.go",
         "internal/store/case_intake_authority.go",
@@ -590,12 +597,15 @@ def _is_migration(path: str) -> bool:
 
 
 def _is_budget(path: str) -> bool:
-    return path.startswith(
-        ("internal/execution/", "internal/modelgateway/", "internal/store/")
-    ) and "budget" in _stem(path)
+    return path == "internal/platform/modelbudget/contract.go" or (
+        path.startswith(("internal/execution/", "internal/modelgateway/", "internal/store/"))
+        and "budget" in _stem(path)
+    )
 
 
 def _is_lease(path: str) -> bool:
+    if path == "internal/platform/outbox/contract.go":
+        return True
     if path.startswith("internal/execution/"):
         return "budget" not in _stem(path)
     return path.startswith("internal/store/") and any(
@@ -612,20 +622,25 @@ def _is_database_core(path: str) -> bool:
 
 
 def _is_frozen_evidence(path: str) -> bool:
-    return path.startswith("internal/store/") and any(
-        token in _stem(path)
-        for token in (
-            "frozen",
-            "snapshot",
-            "service_object_context",
-            "attempt_input",
-            "material",
+    return (
+        path == "internal/documentcontract/contract.go"
+        or path.startswith("internal/store/")
+        and any(
+            token in _stem(path)
+            for token in (
+                "frozen",
+                "snapshot",
+                "service_object_context",
+                "attempt_input",
+                "material",
+            )
         )
     )
 
 
 def _is_review_readmission(path: str) -> bool:
     return path in {
+        "internal/documentcontract/contract.go",
         "internal/store/execution.go",
         "internal/store/write_idempotency.go",
         "internal/store/attempt_finalize.go",
@@ -753,6 +768,17 @@ def _is_contract_source(path: str) -> bool:
     )
 
 
+def _is_llm_endpoint(path: str) -> bool:
+    return path in {"internal/store/llm_endpoint.go", "internal/llmendpoint/settings.go"}
+
+
+def _is_execution_outbox(path: str) -> bool:
+    return path.startswith("internal/platform/outbox/") or path in {
+        "internal/store/outbox_relay.go",
+        "internal/store/outbox_relay_test.go",
+    }
+
+
 def _is_clm_outbox_relay(path: str) -> bool:
     # This package contains the Core-Outbox relay and its real PostgreSQL
     # bridge test. Keep it a separate go test target: its test cannot be
@@ -871,10 +897,16 @@ CONTEXT_FENCE_PATHS = frozenset(
 
 
 def _is_context_fence(path: str) -> bool:
-    return path in CONTEXT_FENCE_PATHS
+    return path in CONTEXT_FENCE_PATHS or path in {
+        "internal/documentcontract/contract.go",
+        "internal/knowledge/app/experience_result.go",
+        "internal/platform/outbox/contract.go",
+    }
 
 
 def _is_clm_outbox_core(path: str) -> bool:
+    if path == "internal/clmoutbox/postgres/delivery.go":
+        return True
     if path.startswith("internal/store/") and any(
         token in _stem(path) for token in ("clm_outbox", "clm_metrics")
     ):
@@ -921,6 +953,7 @@ SENSITIVE_RULES = (
         package="./internal/bootstrap",
     ),
     SensitiveRule("migration", _is_migration, MIGRATION_TESTS),
+    SensitiveRule("llm-endpoint", _is_llm_endpoint, LLM_ENDPOINT_TESTS),
     SensitiveRule("budget", _is_budget, BUDGET_TESTS, needs_model=True),
     SensitiveRule("lease", _is_lease, LEASE_TESTS),
     SensitiveRule("database-core", _is_database_core, DATABASE_CORE_TESTS),
@@ -944,6 +977,9 @@ SENSITIVE_RULES = (
     SensitiveRule("contract-payment", _is_contract_payment, CONTRACT_PAYMENT_TESTS),
     SensitiveRule("contract-asset", _is_contract_asset, CONTRACT_ASSET_TESTS),
     SensitiveRule("contract-source", _is_contract_source, CONTRACT_SOURCE_TESTS),
+    SensitiveRule(
+        "execution-outbox", _is_execution_outbox, ("TestOutboxRelayClaimAckReleaseRecovery",)
+    ),
     SensitiveRule("clm-outbox-core", _is_clm_outbox_core, CLM_OUTBOX_STORE_TESTS),
     SensitiveRule(
         "clm-outbox-relay",
@@ -1217,12 +1253,44 @@ def python_tests_for(root: Path, changed_paths: Iterable[str]) -> list[str]:
     return sorted(selected)
 
 
+# A change to an extracted file must still exercise the database contracts of
+# its original source. Keep the inventory exact so unrelated files in the same
+# package retain their own scope.
+_SPLIT_DATABASE_SOURCES = {
+    f"{stem}_{part}.go": f"{stem}.go"
+    for stem, parts in {
+        "internal/httpapi/server": ("cases", "documents", "reviews", "session", "surface"),
+        "internal/httpapi/services": ("ownership", "routing"),
+        "internal/modelgateway/jev": ("dispatch", "execute", "status", "systemone"),
+        "internal/modelgateway/service": ("http", "upstream"),
+        "internal/store/cases": ("creation", "detail", "documents", "listing"),
+        "internal/store/contract_signing": ("check", "register", "supplement"),
+        "internal/store/execution": ("attempt", "result", "review"),
+        "internal/store/experience_feedback": ("candidate", "submit"),
+        "internal/store/parsing": ("artifact", "config", "history", "interpret"),
+        "internal/store/pg": ("read", "state", "update"),
+        "internal/store/review_readmission_pg_test": (
+            "membership_test",
+            "policy_test",
+            "readmission_test",
+            "replay_test",
+        ),
+        "internal/store/scoped_read": ("attempt", "case", "rows"),
+        "internal/store/telecom_runtime": ("cloud", "execution", "output"),
+        "internal/store/workbench": ("knowledge", "snapshot"),
+        "internal/toolgateway/server": ("validate", "write"),
+    }.items()
+    for part in parts
+}
+
+
 def _database_targets(changes: Iterable[Change]) -> tuple[DatabaseTarget, ...]:
     selections: dict[str, dict[str, set[str] | bool]] = {}
     for change in changes:
         for path in change.affected_paths():
+            original = _SPLIT_DATABASE_SOURCES.get(path)
             for rule in SENSITIVE_RULES:
-                if rule.matches(path):
+                if rule.matches(path) or (original is not None and rule.matches(original)):
                     selection = selections.setdefault(
                         rule.package,
                         {

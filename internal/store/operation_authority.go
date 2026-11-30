@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-02
-// Updated: 2026-11-28
-// Revision: r4
+// Updated: 2026-11-30
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -21,8 +21,10 @@ import (
 	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/config"
+	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/model"
 	"contractaudit/internal/toolcontract"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -420,14 +422,11 @@ func (s *Store) resolveOperationTicket(ctx context.Context, scope model.Delegate
 	return u, s.validateNonJobOperation(ctx, u, scope)
 }
 
-type operationTicketContextKey struct{}
-
 func WithOperationTicket(ctx context.Context, ticket string) context.Context {
-	return context.WithValue(ctx, operationTicketContextKey{}, ticket)
+	return documentcontract.WithOperationTicket(ctx, ticket)
 }
 func operationTicket(ctx context.Context) string {
-	v, _ := ctx.Value(operationTicketContextKey{}).(string)
-	return v
+	return documentcontract.OperationTicket(ctx)
 }
 
 func (s *Store) authorityForAttempt(ctx context.Context, runID, attemptID string) (accounts.User, error) {

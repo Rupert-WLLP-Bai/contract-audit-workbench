@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -29,8 +29,8 @@ import (
 	"strings"
 	"time"
 
-	"contractaudit/internal/telemetry"
 	toolwire "contractaudit/internal/toolcontract/wire"
+	"contractaudit/internal/tracecontext"
 )
 
 const (
@@ -179,10 +179,7 @@ func newToolRequest(ctx context.Context, endpoint, credential string, request Re
 	// one the execution event exporter derives, so the tool hop and the attempt
 	// land in one trace. The request identity is bounded and generated here so
 	// the tool gateway's access log correlates with the worker.
-	httpRequest.Header.Set("X-Request-Id", telemetry.NewRequestID())
-	if traceparent := telemetry.AttemptTraceparent(request.AttemptID); traceparent != "" {
-		httpRequest.Header.Set("Traceparent", traceparent)
-	}
+	tracecontext.SetAttemptHeaders(httpRequest.Header, request.AttemptID)
 	return httpRequest, nil
 }
 

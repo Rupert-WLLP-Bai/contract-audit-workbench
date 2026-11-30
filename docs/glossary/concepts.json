@@ -1322,7 +1322,7 @@
           "verification": "READ_CURRENT_SOURCE"
         },
         {
-          "path": "internal/store/evidence_requests.go",
+          "path": "internal/store/evidence_requests_receipt.go",
           "symbol": "store.SubmitEvidenceReceipt",
           "relation": "defines_concept",
           "verification": "READ_CURRENT_SOURCE"
@@ -1584,7 +1584,7 @@
           "verification": "READ_CURRENT_SOURCE"
         },
         {
-          "path": "internal/store/execution.go",
+          "path": "internal/store/execution_review.go",
           "symbol": "store.StartReviewAt",
           "relation": "defines_concept",
           "verification": "READ_CURRENT_SOURCE"
