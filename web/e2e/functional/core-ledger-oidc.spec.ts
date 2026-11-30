@@ -27,6 +27,11 @@ test(
       "listContractReminders",
       "createContractReminder",
       "listReminderInbox",
+      "checkContractPaymentEligibility",
+      "createContractDelivery",
+      "listContractDeliveries",
+      "createContractAcceptance",
+      "listContractAcceptances",
     ),
   },
   async ({ browser }) => {
@@ -122,6 +127,8 @@ test(
         payments: [
           {
             sequence: 1,
+            is_advance: false,
+            condition: { type: "all_goods_accepted", due_rule: { trigger: "acceptance_passed" } },
             planned_date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
             amount: "100000.00",
             advance_amount: "0.00",
@@ -376,6 +383,157 @@ test(
           status: "delivered",
         }),
       );
+      await test.step("Record delivery and acceptance before payment eligibility", async () => {
+        const latest = await body(await page.request.get(base));
+        const blocked = await body(
+          await page.request.post(`${base}/payment-eligibility-checks`, {
+            headers: await headers(),
+            data: {
+              contract_revision_id: revisionID,
+              payment_sequence: 1,
+              expected_row_version: record(latest.summary).row_version,
+            },
+          }),
+          201,
+        );
+        expect(blocked).toMatchObject({
+          contract_id: id,
+          contract_revision_id: revisionID,
+          payment_sequence: 1,
+          status: "blocked",
+          initiates_payment: false,
+        });
+        expect(Array.isArray(blocked.reasons) && blocked.reasons.length > 0).toBe(true);
+
+        const evidenceBytes = Buffer.from("合成设备交付与验收凭证");
+        const evidenceDigest = createHash("sha256").update(evidenceBytes).digest("hex");
+        const material = await body(
+          await page.request.post(`${apiURL}/api/cases/${caseID}/documents`, {
+            headers: await headers(),
+            multipart: {
+              role: "attachment",
+              file: { name: "delivery.txt", mimeType: "text/plain", buffer: evidenceBytes },
+            },
+          }),
+          201,
+        );
+        const evidence = {
+          material_id: material.material_id,
+          material_version_id: material.id,
+          sha256: evidenceDigest,
+        };
+        const delivery = await body(
+          await page.request.post(`${base}/deliveries`, {
+            headers: await headers(),
+            data: {
+              expected_row_version: blocked.contract_row_version,
+              contract_revision_id: revisionID,
+              item_id: draft.items[0].item_id,
+              batch_reference: "synthetic-batch-10",
+              quantity: "10.000000",
+              actual_at: new Date().toISOString(),
+              location: "合成仓库",
+              evidence: [{ ...evidence, purpose: "supporting" }],
+            },
+          }),
+          201,
+        );
+        expect(delivery).toMatchObject({
+          contract_id: id,
+          contract_revision_id: revisionID,
+          item_id: draft.items[0].item_id,
+          quantity: "10.000000",
+          recorded_by: "ledger-initiator",
+        });
+        expect(rows(delivery.evidence)).toContainEqual(
+          expect.objectContaining({
+            material_id: material.material_id,
+            material_version_id: material.id,
+            digest: evidenceDigest,
+          }),
+        );
+        const deliveries = await body(await page.request.get(`${base}/deliveries`));
+        expect(rows(deliveries.items)).toContainEqual(
+          expect.objectContaining({
+            delivery_id: delivery.delivery_id,
+            contract_revision_id: revisionID,
+            quantity: "10.000000",
+          }),
+        );
+        const acceptance = await body(
+          await page.request.post(`${base}/acceptances`, {
+            headers: await headers(),
+            data: {
+              expected_row_version: deliveries.row_version,
+              contract_revision_id: revisionID,
+              delivery_id: delivery.delivery_id,
+              scope_start: "0",
+              scope_end: "10.000000",
+              accepted_quantity: "10.000000",
+              actual_at: new Date().toISOString(),
+              standard: "按合成合同验收",
+              evidence: [{ ...evidence, purpose: "acceptance" }],
+            },
+          }),
+          201,
+        );
+        expect(acceptance).toMatchObject({
+          contract_id: id,
+          contract_revision_id: revisionID,
+          delivery_id: delivery.delivery_id,
+          item_id: draft.items[0].item_id,
+          accepted_quantity: "10.000000",
+          failed_quantity: "0.000000",
+          result: "passed",
+          recorded_by: "ledger-initiator",
+        });
+        const acceptances = await body(await page.request.get(`${base}/acceptances`));
+        expect(rows(acceptances.items)).toContainEqual(
+          expect.objectContaining({
+            acceptance_id: acceptance.acceptance_id,
+            contract_revision_id: revisionID,
+            delivery_id: delivery.delivery_id,
+          }),
+        );
+        expect(rows(acceptances.summary)).toContainEqual(
+          expect.objectContaining({
+            contract_revision_id: revisionID,
+            item_id: draft.items[0].item_id,
+            delivered_quantity: "10.000000",
+            qualified_quantity: "10.000000",
+          }),
+        );
+        const eligible = await body(
+          await page.request.post(`${base}/payment-eligibility-checks`, {
+            headers: await headers(),
+            data: {
+              contract_revision_id: revisionID,
+              payment_sequence: 1,
+              expected_row_version: acceptances.row_version,
+            },
+          }),
+          201,
+        );
+        expect(eligible).toMatchObject({
+          contract_id: id,
+          contract_revision_id: revisionID,
+          payment_sequence: 1,
+          status: "eligible",
+          initiates_payment: false,
+        });
+        const after = await page.request.get(`${base}/payments`);
+        expect(after.status()).toBe(200);
+        expect(rows(await after.json())).toEqual([
+          expect.objectContaining({
+            contract_id: id,
+            contract_revision_id: revisionID,
+            payment_sequence: 1,
+            net_paid: "0.00",
+            state: "unknown",
+            receipts: [],
+          }),
+        ]);
+      });
     } finally {
       await initiator.close();
       await admin.close();
