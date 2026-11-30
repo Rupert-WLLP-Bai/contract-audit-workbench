@@ -288,12 +288,10 @@ test(
           ),
           JSON.stringify(projection),
         ).toBe(true);
-        test
-          .info()
-          .annotations.push({
-            type: "upstream-review-partial",
-            description: `review_incomplete: ${lastRound?.termination_code}`,
-          });
+        test.info().annotations.push({
+          type: "upstream-review-partial",
+          description: `review_incomplete: ${lastRound?.termination_code}`,
+        });
       }
       const frozen = record(record(diagnosticsBefore.snapshot).governed_knowledge);
       expect(frozen.rule_pack).toMatchObject({
