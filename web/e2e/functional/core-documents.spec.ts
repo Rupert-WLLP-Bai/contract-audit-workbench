@@ -169,3 +169,46 @@ test(
     expect(await original(api, caseID, id)).toEqual(bytes);
   },
 );
+
+test(
+  "PNG real OCR and frozen citation",
+  {
+    tag: ["@core-live", "@core-documents"],
+    ...operations("uploadDocument", "getOriginal", "startReview", "getWorkspace"),
+  },
+  async ({ page }) => {
+    const api = page.context().request;
+    await login(api);
+    const caseID = await createCase(api, "图片OCR证据");
+    const bytes = await fixture("web/e2e/fixtures/standalone-contract.png");
+    const id = await uploadUI(
+      page,
+      caseID,
+      "采购文件",
+      "standalone-contract.png",
+      "image/png",
+      bytes,
+    );
+    await upload(api, caseID, "draft_contract", "拟签合同.txt", "拟签合同约定质保24个月。");
+    const run = await review(page, api, caseID);
+    const source = await frozen(api, caseID, run.ws, id);
+    const parsed = (await detail(api, caseID)).documents.find((document) => document.id === id)!;
+    expect(parsed.parsed_document?.status).toBe("ready");
+    expect(parsed.parsed_document?.id).toBe(source.doc.parsed_document_id);
+    expect(source.artifact).toMatchObject({
+      parser_id: "ocr",
+      parser_version:
+        process.env.E2E_OCR_PROFILE === "mineru"
+          ? process.env.E2E_OCR_PROFILE_ID
+          : process.env.E2E_OCR_MODEL,
+    });
+    expect(source.doc.text).toMatch(/100\s*Mbps/i);
+    expect(source.doc.text).toMatch(/质保期\s*36\s*个月/);
+    expect(source.anchors.some((anchor) => anchor.quote.includes("36"))).toBe(true);
+    expect(source.anchors.every((anchor) => anchor.page === null && anchor.bbox === null)).toBe(
+      true,
+    );
+    await showQuote(page, run.ws, id);
+    expect(await original(api, caseID, id)).toEqual(bytes);
+  },
+);
