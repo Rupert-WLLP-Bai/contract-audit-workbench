@@ -8,7 +8,7 @@
 # Copyright: See LICENSE
 # End file metadata.
 
-.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated check-openapi-schema check-openapi-wire metadata-refresh
+.PHONY: help setup db-up db-down dev worker tool-gateway migrate web web-client web-admin web-portal test-unit test-functional test-core-e2e check-fast verify acceptance browser-distributed test-live evaluate browser-install infra-up infra-down infra-smoke app-bootstrap app-config app-preflight app-images-offline apps-up apps-up-fixture apps-down agent-demo rule-shadow decision-baseline decision-baseline-jev generate-openapi check-openapi-generated check-openapi-schema check-openapi-wire metadata-refresh
 PYTHON ?= python3
 GO ?= go
 BUN ?= bun
@@ -40,6 +40,8 @@ help:
 	@echo "verify            format, vet, race, coverage, HTTP system tests, web build, evaluator"
 	@echo "acceptance        verify plus real Chromium user journey (release gate)"
 	@echo "browser-distributed  drive the running distributed stack (client+admin+portal) in Edge"
+	@echo "test-core-e2e     real core browser journeys (requires local database and model configuration)"
+	@echo "test-functional   complete or filtered functional browser suite"
 	@echo "test-live         opt-in external model test, requires configured endpoint"
 	@echo "evaluate          generate deterministic synthetic evaluation JSON"
 	@echo "agent-demo        run six synthetic Eino control-regression scenarios"
@@ -143,6 +145,9 @@ browser-distributed:
 # Opt-in real model + real PostgreSQL + standard Playwright functional suite.
 test-functional:
 	$(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserFunctionalLive$$'
+
+test-core-e2e:
+	E2E_FUNCTIONAL_GREP="$${E2E_FUNCTIONAL_GREP:-@core-live}" $(MAKE) test-functional
 
 browser-install:
 	cd web && $(BUN) x playwright install chromium

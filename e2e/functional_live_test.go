@@ -28,6 +28,7 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/localocr"
 	"contractaudit/internal/model"
 	"contractaudit/internal/modelgateway"
 	"contractaudit/internal/store"
@@ -92,6 +93,19 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	st.UseModels(workerModels)
 	documents.UseModels(documentModels)
 	readOnly.UseModels(workerModels)
+	localConfig, localEnabled, err := localocr.FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ocrProfile := "vision-api"
+	if localEnabled {
+		engine, err := localocr.NewEngine(localConfig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		documents.UseLocalOCR(engine)
+		ocrProfile = "mineru"
+	}
 	st.UseDocumentPreparer(documents)
 
 	clientPort, adminPort, portalPort := freePort(t), freePort(t), freePort(t)
@@ -179,7 +193,7 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	command.Env = append(os.Environ(), "E2E_WEB="+clientURL, "E2E_API="+api.URL,
 		"E2E_ADMIN="+adminURL+"/admin/admin.html", "E2E_PORTAL="+portalURL+"/portal/portal.html",
 		"E2E_READONLY_API="+readOnlyHTTP.URL, "E2E_MISSING_API="+missingHTTP.URL,
-		"E2E_MODEL="+cfg.ChatModel, "E2E_PROVIDER="+cfg.BaseURL)
+		"E2E_MODEL="+cfg.ChatModel, "E2E_OCR_MODEL="+cfg.OCRModel, "E2E_OCR_PROFILE="+ocrProfile, "E2E_OCR_PROFILE_ID="+localConfig.ProfileID, "E2E_PROVIDER="+cfg.BaseURL)
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		t.Fatal(err)

@@ -45,6 +45,14 @@ export default class FunctionalReporter implements Reporter {
     const tests = this.suite.allTests().map((test) => ({
       feature: test.titlePath().slice(1).join(" > "),
       location: `${test.location.file.replace(root + "/", "")}:${test.location.line}`,
+      classification: /(?:route\.fulfill|issue-233-fixtures|issue-253-fixtures)/.test(
+        readFileSync(test.location.file, "utf8"),
+      )
+        ? "fixture"
+        : test.tags.includes("@core-live")
+          ? "core-live"
+          : "functional",
+      tags: test.tags,
       operations: test.annotations.filter((a) => a.type === "operation").map((a) => a.description!),
       requirements: /pdf/i.test(test.title)
         ? ["DOC-02", "DOC-03", "NX-PARSE-001", "NX-PARSE-002", "AC-17", "AC-18"]
@@ -68,6 +76,9 @@ export default class FunctionalReporter implements Reporter {
             path,
             operation_id: operationID,
             tests: mapped.map((test) => test.feature),
+            live_tests: mapped
+              .filter((test) => test.classification === "core-live" && test.outcome === "PASS")
+              .map((test) => test.feature),
             outcome:
               mapped.length === 0 || mapped.every((test) => test.outcome === "NOT_RUN")
                 ? "NOT_RUN"
@@ -86,10 +97,15 @@ export default class FunctionalReporter implements Reporter {
           suite_status: result.status,
           run_id: process.env.E2E_RUN_ID,
           selected_filter: process.env.E2E_FUNCTIONAL_GREP || null,
-          model: process.env.E2E_MODEL,
+          chat_model: process.env.E2E_MODEL,
+          ocr_profile: process.env.E2E_OCR_PROFILE,
+          ocr_profile_id: process.env.E2E_OCR_PROFILE_ID || null,
+          ocr_model:
+            process.env.E2E_OCR_PROFILE === "vision-api" ? process.env.E2E_OCR_MODEL : null,
           provider: process.env.E2E_PROVIDER,
           data_class: "synthetic",
-          runtime: "real HTTP/PostgreSQL/durable worker/Model Gateway/live model/Chromium",
+          runtime:
+            "real HTTP/PostgreSQL/durable worker/Model Gateway/configured model/Chromium; fixture features are classified separately",
           features: tests,
           operations,
           counts: Object.fromEntries(
@@ -110,6 +126,12 @@ export default class FunctionalReporter implements Reporter {
     const runTarget = resolve(target, process.env.E2E_RUN_ID!);
     mkdirSync(runTarget, { recursive: true });
     writeFileSync(resolve(runTarget, "feature-outcomes.json"), report);
+    if (
+      tests.length === 0 ||
+      tests.some((test) => test.outcome !== "PASS") ||
+      tests.some((test) => test.tags.includes("@core-live") && test.classification !== "core-live")
+    )
+      return { status: "failed" as const };
     if (
       !process.env.E2E_FUNCTIONAL_GREP &&
       operations.some((operation) => operation.outcome === "NOT_RUN")
