@@ -212,3 +212,84 @@ test(
     expect(await original(api, caseID, id)).toEqual(bytes);
   },
 );
+
+test(
+  "DOCX frozen quote edit saves a new material version",
+  {
+    tag: ["@core-live", "@core-documents"],
+    ...operations("uploadDocument", "getOriginal", "startReview", "getWorkspace"),
+  },
+  async ({ page }) => {
+    const api = page.context().request;
+    await login(api);
+    const caseID = await createCase(api, "DOCX版本与冻结引用");
+    const bytes = await fixture("internal/documentparse/testdata/docx/plain.docx");
+    const id = await uploadUI(page, caseID, "拟签合同", "plain.docx", docxMIME, bytes);
+    await upload(api, caseID, "procurement", "采购文件.txt", "采购要求质保24个月。");
+    const parsed = await parseDocument(api, caseID, id);
+    const run = await review(page, api, caseID);
+    const before = await frozen(api, caseID, run.ws, id);
+    expect(parsed.parsed_document?.id).toBe(before.doc.parsed_document_id);
+    expect(before.artifact).toMatchObject({ parser_id: "docx", parser_version: "ooxml-docx-v2" });
+    expect(before.doc.text).toContain("质保期36个月");
+    expect(before.anchors.some((anchor) => anchor.quote.includes("36个月"))).toBe(true);
+    await showQuote(page, run.ws, id);
+    const reader = page.getByRole("region", { name: "plain.docx原件与文字对照" });
+    await reader.getByRole("button", { name: "编辑合同修改稿" }).click();
+    const editor = page.getByRole("dialog", { name: "编辑合同修改稿" });
+    await expect(editor.getByText("已定位原文引文，请核对上下文。")).toBeVisible();
+    const save = editor.getByRole("button", { name: "保存为新版本" });
+    await expect(save).toBeDisabled();
+    const input = editor.locator('[contenteditable="true"]').first();
+    await input.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" CoreEdit2026");
+    await expect(save).toBeEnabled();
+    await expect(editor.getByText("已定位原文引文，请核对上下文。")).toHaveCount(0);
+    const response = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith(`/api/cases/${caseID}/documents`),
+    );
+    await save.click();
+    const replacement = await body(await response, 201);
+    expect(replacement.id).toMatch(/^doc_/);
+    const newID = replacement.id as string;
+    expect(newID).not.toBe(id);
+    await expect(editor.getByText("新版本已保存。请回到案件材料打开新版本。")).toBeVisible();
+    const current = await detail(api, caseID);
+    expect(
+      current.materials?.find((item) => item.material_id === before.version.material_id),
+    ).toMatchObject({ current_document_id: newID, current_version: before.version.version + 1 });
+    expect(current.material_versions).toContainEqual(
+      expect.objectContaining({
+        material_id: before.version.material_id,
+        document_id: newID,
+        previous_document_id: id,
+        version: before.version.version + 1,
+      }),
+    );
+    expect(await original(api, caseID, newID)).not.toEqual(bytes);
+    const replacementParsed = await parseDocument(api, caseID, newID);
+    expect(replacementParsed.parsed_document?.original_digest).not.toBe(
+      before.artifact.original_digest,
+    );
+    const replacementText = await body(
+      await api.get(
+        `${apiURL}/api/cases/${caseID}/materials/${before.version.material_id}/versions/${before.version.version + 1}/parsed-documents/${replacementParsed.parsed_document!.id}?offset=0&limit=32768`,
+      ),
+    );
+    expect(replacementText).toMatchObject({
+      material_id: before.version.material_id,
+      material_version: before.version.version + 1,
+      document_id: newID,
+      parsed_document_id: replacementParsed.parsed_document!.id,
+    });
+    expect(replacementText.text).toContain("CoreEdit2026");
+    const after = await waitWorkspace(api, caseID, run.accepted.id, run.accepted.attempt_id);
+    const old = await frozen(api, caseID, after, id);
+    expect(old.doc.text).toBe(before.doc.text);
+    expect(old.artifact).toEqual(before.artifact);
+    expect(after.findings).toEqual(run.ws.findings);
+    expect(after.documents.some((item) => item.id === newID)).toBe(false);
+    expect(await original(api, caseID, id)).toEqual(bytes);
+  },
+);
