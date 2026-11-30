@@ -28,10 +28,15 @@ function record(value: unknown): Record<string, unknown> {
 export default class FunctionalReporter implements Reporter {
   private suite!: Suite;
   private outcomes = new Map<string, string>();
+  private routeFixtures = new Map<string, string[]>();
   onBegin(_config: FullConfig, suite: Suite) {
     this.suite = suite;
   }
   onTestEnd(test: TestCase, result: TestResult) {
+    const fixtures = result.annotations
+      .filter((annotation) => annotation.type === "route-fixture")
+      .map((annotation) => annotation.description || "unspecified");
+    if (fixtures.length) this.routeFixtures.set(test.id, fixtures);
     this.outcomes.set(
       test.id,
       result.status === "passed" ? "PASS" : result.status === "skipped" ? "NOT_RUN" : "FAIL",
@@ -45,13 +50,12 @@ export default class FunctionalReporter implements Reporter {
     const tests = this.suite.allTests().map((test) => ({
       feature: test.titlePath().slice(1).join(" > "),
       location: `${test.location.file.replace(root + "/", "")}:${test.location.line}`,
-      classification: /(?:route\.fulfill|issue-233-fixtures|issue-253-fixtures)/.test(
-        readFileSync(test.location.file, "utf8"),
-      )
+      classification: this.routeFixtures.has(test.id)
         ? "fixture"
         : test.tags.includes("@core-live")
           ? "core-live"
           : "functional",
+      route_fixtures: this.routeFixtures.get(test.id) || [],
       tags: test.tags,
       operations: test.annotations.filter((a) => a.type === "operation").map((a) => a.description!),
       requirements: /pdf/i.test(test.title)
@@ -61,7 +65,11 @@ export default class FunctionalReporter implements Reporter {
           : /^Standalone (PNG|JPEG)/.test(test.title)
             ? ["DOC-03", "CA-002", "CA-004"]
             : [],
-      outcome: this.outcomes.get(test.id) || "NOT_RUN",
+      test_outcome: this.outcomes.get(test.id) || "NOT_RUN",
+      outcome:
+        this.routeFixtures.has(test.id) && test.tags.includes("@core-live")
+          ? "FAIL"
+          : this.outcomes.get(test.id) || "NOT_RUN",
     }));
     const operations = Object.entries(record(spec.paths)).flatMap(([path, value]) =>
       Object.entries(record(value))
@@ -88,13 +96,21 @@ export default class FunctionalReporter implements Reporter {
           };
         }),
     );
+    const rejected =
+      tests.length === 0 ||
+      tests.some((test) => test.outcome !== "PASS") ||
+      tests.some(
+        (test) => test.tags.includes("@core-live") && test.classification !== "core-live",
+      ) ||
+      (!process.env.E2E_FUNCTIONAL_GREP &&
+        operations.some((operation) => operation.outcome === "NOT_RUN"));
     const target = resolve(root, "artifacts/documents-functional");
     mkdirSync(target, { recursive: true });
     const report =
       JSON.stringify(
         {
           generated_at: new Date().toISOString(),
-          suite_status: result.status,
+          suite_status: rejected ? "failed" : result.status,
           run_id: process.env.E2E_RUN_ID,
           selected_filter: process.env.E2E_FUNCTIONAL_GREP || null,
           chat_model: process.env.E2E_MODEL,
@@ -108,6 +124,7 @@ export default class FunctionalReporter implements Reporter {
             "real HTTP/PostgreSQL/durable worker/Model Gateway/configured model/Chromium; fixture features are classified separately",
           features: tests,
           operations,
+          operation_mapping: "Declared test annotations, not observed HTTP requests",
           counts: Object.fromEntries(
             ["PASS", "FAIL", "NOT_RUN"].map((status) => [
               status,
@@ -126,16 +143,6 @@ export default class FunctionalReporter implements Reporter {
     const runTarget = resolve(target, process.env.E2E_RUN_ID!);
     mkdirSync(runTarget, { recursive: true });
     writeFileSync(resolve(runTarget, "feature-outcomes.json"), report);
-    if (
-      tests.length === 0 ||
-      tests.some((test) => test.outcome !== "PASS") ||
-      tests.some((test) => test.tags.includes("@core-live") && test.classification !== "core-live")
-    )
-      return { status: "failed" as const };
-    if (
-      !process.env.E2E_FUNCTIONAL_GREP &&
-      operations.some((operation) => operation.outcome === "NOT_RUN")
-    )
-      return { status: "failed" as const };
+    if (rejected) return { status: "failed" as const };
   }
 }

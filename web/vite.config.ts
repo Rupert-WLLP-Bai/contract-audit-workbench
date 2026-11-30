@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
       },
     ],
     base,
+    // Each dev server owns its optimized dependency cache.
+    cacheDir: `node_modules/.vite-${mode}`,
     resolve: {
       dedupe: ["react", "react-dom"],
     },
@@ -59,6 +61,7 @@ export default defineConfig(({ mode }) => {
         "antd/locale/zh_CN",
         "@ant-design/cssinjs",
         "@ant-design/icons",
+        "@logicflow/core",
         "@tanstack/react-query",
         "react-router",
       ],

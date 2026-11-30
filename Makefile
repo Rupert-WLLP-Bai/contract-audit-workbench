@@ -147,7 +147,7 @@ test-functional:
 	$(GO) test -tags "browser live" -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserFunctionalLive$$'
 
 test-core-e2e:
-	E2E_FUNCTIONAL_GREP="$${E2E_FUNCTIONAL_GREP:-@core-live}" $(MAKE) test-functional
+	$(MAKE) test-functional E2E_FUNCTIONAL_GREP="@core-live"
 
 browser-install:
 	cd web && $(BUN) x playwright install chromium
