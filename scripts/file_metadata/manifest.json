@@ -731,7 +731,6 @@
       "web/src/components/tenant-config-panel.tsx",
       "web/src/components/tenant-cost-policy-panel.css",
       "web/src/components/tenant-cost-policy-panel.tsx",
-      "web/src/components/workbench-case-next-step.tsx",
       "web/src/components/workbench-report-statistics.tsx",
       "web/src/components/workbench-side-peek.css",
       "web/src/domain/actor-read-context.ts",
@@ -756,7 +755,6 @@
       "web/src/domain/source-annotation.test.ts",
       "web/src/domain/source-annotation.ts",
       "web/src/domain/subject-public-directory.json",
-      "web/src/domain/swimlane.ts",
       "web/src/domain/time.test.ts",
       "web/src/domain/time.ts",
       "web/src/domain/workflow.test.ts",
@@ -72679,14 +72677,15 @@
         }
       },
       "updated": {
-        "value": "2026-10-28",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "dea4ca14a86678b38ab2b052c3eec3ecbed63589",
-          "reason": "Most recent available content-changing commit in the fixed HEAD history; pure rename events with unchanged blob IDs are excluded. UTC date comes from the commit committer timestamp. Metadata headers have not yet been applied."
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
+          "path": "web/public/huangjueshu-competition-logo.png",
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "unknown",
@@ -73547,15 +73546,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-19",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "ab729a6edf66b80b98852c0d36fabc37861df92a",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/api/contracts.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -76090,15 +76089,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-19",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "af463f5aa7da15df8fecd3d91bcdcfc20d71086f",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/api/types.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r10",
+      "revision": "r11",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -77826,14 +77825,15 @@
         }
       },
       "updated": {
-        "value": "2026-10-28",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "dea4ca14a86678b38ab2b052c3eec3ecbed63589",
-          "reason": "Most recent available content-changing commit in the fixed HEAD history; pure rename events with unchanged blob IDs are excluded. UTC date comes from the commit committer timestamp. Metadata headers have not yet been applied."
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
+          "path": "web/src/components/competition-identity.tsx",
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -83266,54 +83266,6 @@
       "handling": "header-and-manifest",
       "header_state": "pending-header-application"
     },
-    "web/src/components/workbench-case-next-step.tsx": {
-      "purpose": "Loads one authorized case and its review readiness on demand for the workbench, hiding stale or mismatched context before presenting the next step.",
-      "authors": [
-        {
-          "name": "Bai Junhao",
-          "email": "baijunhao@cq.chinamobile.com",
-          "contact": "+86 13617696321",
-          "role": "project-author",
-          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
-        }
-      ],
-      "maintainers": [
-        {
-          "name": "Bai Junhao",
-          "email": "baijunhao@cq.chinamobile.com",
-          "contact": "+86 13617696321"
-        }
-      ],
-      "created": {
-        "value": "2026-11-03",
-        "source": {
-          "kind": "git-first-introduction",
-          "commit": "811b4266b2cb341a0600444aca65906a8ad97bc6",
-          "path": "web/src/components/workbench-case-next-step.tsx",
-          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
-        }
-      },
-      "updated": {
-        "value": "2026-11-15",
-        "source": {
-          "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
-          "path": "web/src/components/workbench-case-next-step.tsx",
-          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
-        }
-      },
-      "revision": "r3",
-      "copyright": [
-        {
-          "holder": "Bai Junhao",
-          "notice": "See LICENSE",
-          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
-          "verbatim": false
-        }
-      ],
-      "handling": "header-and-manifest",
-      "header_state": "pending-header-application"
-    },
     "web/src/domain/actor-read-context.ts": {
       "purpose": "Builds read cache identities from the effective account, tenant, principal, membership and context version without including CSRF credentials.",
       "authors": [
@@ -83852,7 +83804,7 @@
       "header_state": "pending-header-application"
     },
     "web/src/domain/execution-labels.ts": {
-      "purpose": "Formats review phase/event/status labels, elapsed duration and token counts for the execution timeline; unknown event values remain visible as unknown.",
+      "purpose": "Formats review phase, event, status and node-kind labels, elapsed duration and token counts for the execution timeline; unknown values remain visible as unknown.",
       "authors": [
         {
           "name": "Bai Junhao",
@@ -83879,15 +83831,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "6e2538a17f124472d4a283296db87381ca3c4222",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/domain/execution-labels.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -84550,15 +84502,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "737693e58ca1c72744cd08bbb351927dfa86a0e2",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/domain/review.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -84896,54 +84848,6 @@
           "kind": "git-last-content-change",
           "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
           "path": "web/src/domain/subjects.ts",
-          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
-        }
-      },
-      "revision": "r2",
-      "copyright": [
-        {
-          "holder": "Bai Junhao",
-          "notice": "See LICENSE",
-          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
-          "verbatim": false
-        }
-      ],
-      "handling": "header-and-manifest",
-      "header_state": "pending-header-application"
-    },
-    "web/src/domain/swimlane.ts": {
-      "purpose": "Projects saved execution events into swimlanes (phase lanes on one axis, chronological steps on the other) without inventing steps, skills or token values.",
-      "authors": [
-        {
-          "name": "Bai Junhao",
-          "email": "baijunhao@cq.chinamobile.com",
-          "contact": "+86 13617696321",
-          "role": "project-author",
-          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
-        }
-      ],
-      "maintainers": [
-        {
-          "name": "Bai Junhao",
-          "email": "baijunhao@cq.chinamobile.com",
-          "contact": "+86 13617696321"
-        }
-      ],
-      "created": {
-        "value": "2026-11-04",
-        "source": {
-          "kind": "git-first-introduction",
-          "commit": "e09f0bcb87508a0016082cbb269fcfc0a3841b1a",
-          "path": "web/src/domain/swimlane.ts",
-          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
-        }
-      },
-      "updated": {
-        "value": "2026-11-15",
-        "source": {
-          "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
-          "path": "web/src/domain/swimlane.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
@@ -87193,15 +87097,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-19",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "af463f5aa7da15df8fecd3d91bcdcfc20d71086f",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/features/review/single-contract-coverage.ts",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -87672,15 +87576,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-21",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "6e2538a17f124472d4a283296db87381ca3c4222",
+          "commit": "337fd827833dd90a6fb77029225b6ee8638021e5",
           "path": "web/src/pages/agent-studio-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",

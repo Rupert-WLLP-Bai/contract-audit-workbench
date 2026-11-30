@@ -40,7 +40,6 @@ import type {
   RemediationVerifyInput,
   ReportCreateInput,
   SessionAudience,
-  CaseProfileInput,
   CaseRelationInput,
   LLMEndpointInput,
   LLMModelSelectionInput,
@@ -222,18 +221,6 @@ export async function invalidateReviewMutationViews(
       workbench: true,
     }),
   ]);
-}
-
-export function useUpdateCaseProfile(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: CaseProfileInput) => api.updateCaseProfile(caseId, input),
-    onSuccess: () =>
-      invalidateCaseViews(queryClient, caseId, {
-        caseList: true,
-        workbench: true,
-      }),
-  });
 }
 
 export function useCreateCaseRelation(caseId: string) {
