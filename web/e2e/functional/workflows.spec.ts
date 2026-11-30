@@ -18,6 +18,7 @@ import {
   expect,
   operations,
   apiURL,
+  coreCommandHeaders,
   webURL,
   adminURL,
   body,
@@ -722,22 +723,25 @@ test(
 
 test(
   "evidence request, receipt, later review and verification",
-  operations(
-    "createSession",
-    "createCase",
-    "uploadDocument",
-    "addCaseMember",
-    "startReview",
-    "getWorkspace",
-    "getCase",
-    "getWorkbench",
-    "createWorkbenchTask",
-    "createEvidenceRequest",
-    "submitEvidenceReceipt",
-    "verifyEvidenceRequest",
-    "listEvidenceRequests",
-    "listEvidenceRequestHistory",
-  ),
+  {
+    tag: ["@core-live", "@core-governance"],
+    ...operations(
+      "createSession",
+      "createCase",
+      "uploadDocument",
+      "addCaseMember",
+      "startReview",
+      "getWorkspace",
+      "getCase",
+      "getWorkbench",
+      "createWorkbenchTask",
+      "createEvidenceRequest",
+      "submitEvidenceReceipt",
+      "verifyEvidenceRequest",
+      "listEvidenceRequests",
+      "listEvidenceRequestHistory",
+    ),
+  },
   async ({ page, request }, testInfo) => {
     test.setTimeout(360_000);
     page.setDefaultTimeout(30_000);
@@ -752,7 +756,7 @@ test(
       `warranty-procurement-${stamp}.txt`,
       "采购文件要求质保36个月。",
     );
-    await upload(
+    const sourceDocumentID = await upload(
       request,
       caseID,
       "draft_contract",
@@ -761,6 +765,7 @@ test(
     );
     for (const actorID of ["demo-reviewer", "demo-clerk"]) {
       const response = await request.post(`${apiURL}/api/cases/${caseID}/members`, {
+        headers: await coreCommandHeaders(request),
         data: { actor_id: actorID },
       });
       const responseText = await response.text();
@@ -770,7 +775,7 @@ test(
     const sourceWorkspace = await waitWorkspace(request, caseID, source.id, source.attempt_id);
     const sourceAttempt = sourceWorkspace.review_attempts?.attempt;
     expect(sourceAttempt?.history_kind).toBe("frozen");
-    expect(["completed", "partial"]).toContain(sourceAttempt?.state);
+    expect(sourceAttempt?.state).toBe("completed");
     const counts = new Map<string, number>();
     for (const item of sourceWorkspace.evaluations ?? [])
       counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
@@ -787,6 +792,7 @@ test(
       `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
     );
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const panel = page.locator('section[aria-label="补充材料请求"]');
     await expect(panel).toBeVisible();
     const missingSelect = panel.getByRole("combobox", { name: "缺失检查" });
@@ -837,16 +843,63 @@ test(
     const requestItem = rows(listRaw.items).find((item) => item.question === question);
     if (!requestItem) throw new Error("The new evidence request was not returned by the API");
     const requestID = String(requestItem.id);
+    expect(requestItem).toMatchObject({
+      case_id: caseID,
+      source_run_id: source.id,
+      source_attempt_id: source.attempt_id,
+      assignee_id: "demo-reviewer",
+      created_by: "demo-admin",
+    });
     expect(requestItem.status).toBe("open");
     expect(requestItem.material_role).toBe("draft_contract");
     expect(requestItem.verification_condition).toBe("conflict");
     expect(record(requestItem.source_evaluation).id).toBe(warranty.id);
     const supplementFile = `warranty-supplement-${stamp}.txt`;
     const supplementText = "拟签合同约定质保24个月。";
-    await upload(request, caseID, "draft_contract", supplementFile, supplementText);
+    await page.goto(webURL);
+    await page.getByRole("button", { name: "头像菜单" }).click();
+    await page.getByRole("button", { name: "退出", exact: true }).click();
+    await uiLogin(page, "client", "demo-clerk", "clerk-demo");
+    const sourceMaterial = (await detail(page.request, caseID)).materials?.find(
+      (item) => item.current_document_id === sourceDocumentID,
+    );
+    expect(sourceMaterial).toBeDefined();
+    const replacement = await body(
+      await page.request.post(`${apiURL}/api/cases/${caseID}/documents`, {
+        headers: {
+          ...(await coreCommandHeaders(page.request)),
+          "Idempotency-Key": `supplement-${stamp}`,
+        },
+        multipart: {
+          role: "draft_contract",
+          intent: "replace",
+          material_id: sourceMaterial!.material_id,
+          replaces_document_id: sourceDocumentID,
+          file: {
+            name: supplementFile,
+            mimeType: "text/plain",
+            buffer: Buffer.from(supplementText),
+          },
+        },
+      }),
+      201,
+    );
+    const supplementID = String(replacement.id);
+    expect(replacement.material_id).toBe(sourceMaterial!.material_id);
+    expect(replacement.version).toBe(2);
+    const historyBeforeReceipt = rows(
+      (
+        await body(
+          await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests/${requestID}/history`),
+        )
+      ).items,
+    );
 
-    await page.reload();
+    await page.goto(
+      `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
+    );
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const panelAfterUpload = page.locator('section[aria-label="补充材料请求"]');
     const cardAfterUpload = panelAfterUpload.locator("li").filter({ hasText: question }).first();
     await expect(
@@ -871,10 +924,25 @@ test(
     const receiptText = await receiptResponse.text();
     expect(receiptResponse.status(), `${receiptResponse.url()}: ${receiptText}`).toBe(201);
     const receiptID = String(record(record(JSON.parse(receiptText)).receipt).id);
+    const receipt = record(record(JSON.parse(receiptText)).receipt);
+    expect(receipt).toMatchObject({
+      request_id: requestID,
+      case_id: caseID,
+      document_id: supplementID,
+    });
+    expect(receipt.submitted_by).toBe("demo-clerk");
     await expect(cardAfterUpload.getByText("已提交，待复核", { exact: true })).toBeVisible({
       timeout: 30_000,
     });
 
+    await page.goto(webURL);
+    await page.getByRole("button", { name: "头像菜单" }).click();
+    await page.getByRole("button", { name: "退出", exact: true }).click();
+    await uiLogin(page);
+    await page.goto(
+      `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
+    );
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     await expect(
       cardAfterUpload.getByRole("heading", { name: "发起后续审查", exact: true }),
     ).toBeVisible();
@@ -887,16 +955,14 @@ test(
     await cardAfterUpload.getByRole("button", { name: "发起后续审查", exact: true }).click();
     const startLaterResponse = await startLaterWait;
     const startLaterText = await startLaterResponse.text();
-    expect([201, 202], `${startLaterResponse.url()}: ${startLaterText}`).toContain(
-      startLaterResponse.status(),
-    );
+    expect(startLaterResponse.status(), `${startLaterResponse.url()}: ${startLaterText}`).toBe(202);
     const later = parseAcceptedReview(JSON.parse(startLaterText));
     await page.waitForURL((url) => url.pathname.includes(`/reviews/${later.id}`), {
       timeout: 30_000,
     });
     const laterWorkspace = await waitWorkspace(request, caseID, later.id, later.attempt_id);
     expect(laterWorkspace.review_attempts?.attempt?.history_kind).toBe("frozen");
-    expect(["completed", "partial"]).toContain(laterWorkspace.review_attempts?.attempt?.state);
+    expect(laterWorkspace.review_attempts?.attempt?.state).toBe("completed");
     const conflict = (laterWorkspace.evaluations ?? []).find(
       (item) => item.domain === "warranty" && item.relation === "conflict",
     );
@@ -904,6 +970,7 @@ test(
 
     await page.reload();
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const laterPanel = page.locator('section[aria-label="补充材料请求"]');
     const laterCard = laterPanel.locator("li").filter({ hasText: question }).first();
     await expect(laterCard.getByText("已提交，待复核", { exact: true })).toBeVisible({
@@ -918,7 +985,9 @@ test(
     await laterCard.getByRole("combobox", { name: "选择本次审查材料" }).click();
     await expect(visibleOption(page, supplementFile)).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Enter");
-    await selectAll(laterCard.getByLabel("本次审查使用的原文", { exact: true }));
+    const originalText = laterCard.getByLabel("本次审查使用的原文", { exact: true });
+    await originalText.click();
+    await originalText.press("Control+A");
     await expect(laterCard.getByText(/已选引用：/)).toBeVisible();
     await expect(laterCard.locator("blockquote").filter({ hasText: supplementText })).toBeVisible();
     await laterCard.getByLabel("核验理由", { exact: true }).fill(`核对回执材料与送审原文 ${stamp}`);
@@ -945,25 +1014,63 @@ test(
     const finalPanel = page.locator('section[aria-label="补充材料请求"]');
     const finalCard = finalPanel.locator("li").filter({ hasText: question }).first();
     await expect(finalCard.getByText("已核验", { exact: true })).toBeVisible({ timeout: 60_000 });
-    const historyHeader = page.getByText("处理记录", { exact: true }).first();
-    if (await historyHeader.count()) await historyHeader.click({ force: true });
-    await page.waitForTimeout(500);
-    const finalText = await page.locator("body").innerText();
-    expect(finalText).toContain("创建请求");
-    expect(finalText).toContain("提交回执");
-    expect(finalText).toContain("完成核验");
     const historyRaw = await body(
       await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests/${requestID}/history`),
     );
+    expect(rows(historyRaw.items).slice(0, historyBeforeReceipt.length)).toEqual(
+      historyBeforeReceipt,
+    );
+    const sourceAgain = await waitWorkspace(request, caseID, source.id, source.attempt_id);
+    expect(sourceAgain.execution?.attempt?.input_hash).toBe(
+      sourceWorkspace.execution?.attempt?.input_hash,
+    );
+    expect(sourceAgain.execution?.attempt?.output_hash).toBe(
+      sourceWorkspace.execution?.attempt?.output_hash,
+    );
     const eventTypes = rows(historyRaw.items).map((item) => String(item.type));
-    expect(eventTypes).toEqual(expect.arrayContaining(["created", "received", "verified"]));
+    expect(eventTypes).toEqual(["created", "received", "verified"]);
+    const events = rows(historyRaw.items);
+    expect(record(events[0].request)).toEqual(requestItem);
+    expect(record(events[1].receipt)).toMatchObject({
+      id: receiptID,
+      request_id: requestID,
+      case_id: caseID,
+      document_id: supplementID,
+      submitted_by: "demo-clerk",
+    });
+    expect(events.map((event) => event.actor_id)).toEqual([
+      "demo-admin",
+      "demo-clerk",
+      "demo-admin",
+    ]);
     const finalListRaw = await body(
       await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests`),
     );
     const finalItem = rows(finalListRaw.items).find((item) => item.id === requestID);
     expect(finalItem?.status).toBe("verified");
     const verification = record(finalItem?.verification);
-    expect(verification.relation).toBe("conflict");
+    expect(finalItem).toMatchObject({
+      case_id: caseID,
+      source_run_id: source.id,
+      source_attempt_id: source.attempt_id,
+      source_evaluation: requestItem.source_evaluation,
+    });
+    expect(verification).toMatchObject({
+      run_id: later.id,
+      attempt_id: later.attempt_id,
+      evaluation_id: conflict.id,
+      receipt_id: receiptID,
+      relation: "conflict",
+      verified_by: "demo-admin",
+    });
+    expect(rows(verification.evidence)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ document_id: supplementID, quote: supplementText }),
+      ]),
+    );
+    expect(sourceAgain.documents.map((document) => document.id)).toContain(sourceDocumentID);
+    expect(sourceAgain.documents.map((document) => document.id)).not.toContain(supplementID);
+    expect(laterWorkspace.documents.map((document) => document.id)).toContain(supplementID);
     const panelText = await finalPanel.innerText();
     expect(panelText).not.toMatch(/parsed_/i);
     expect(panelText).not.toMatch(/normalized/i);
