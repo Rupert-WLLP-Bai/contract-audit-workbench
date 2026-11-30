@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-31
-# Updated: 2026-11-14
-# Revision: r7
+# Updated: 2026-11-27
+# Revision: r8
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -1329,6 +1329,16 @@ def build_plan(root: Path, changes: Iterable[Change]) -> Plan:
         {path for change in changes for path in change.affected_paths() if path.endswith(".py")}
     )
     plan.python_tests = python_tests_for(root, changed_python)
+    if any(
+        (path.startswith("internal/store/migrations/") and path.endswith(".sql"))
+        or path == "internal/store/table_catalog.json"
+        for change in changes
+        for path in change.affected_paths()
+    ):
+        plan.python = True
+        plan.python_tests = sorted(
+            set(plan.python_tests) | {"deployments/scripts/test_restore_inventory.py"}
+        )
     if "scripts/test_generate_openapi_types.py" in plan.python_tests:
         plan.web = True
         plan.reasons.add("wire-typescript-consumers")

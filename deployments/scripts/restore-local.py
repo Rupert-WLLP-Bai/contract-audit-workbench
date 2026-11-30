@@ -4,8 +4,8 @@
 # Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 # Contact: +86 13617696321
 # Created: 2026-10-25
-# Updated: 2026-11-15
-# Revision: r2
+# Updated: 2026-11-27
+# Revision: r3
 # Copyright: See LICENSE
 # End file metadata.
 
@@ -76,9 +76,8 @@ RESERVED_DATABASES = {
     "production": "contract_audit_prod",
 }
 
-# Frozen identity and relationship tables of the current schema. Tables absent
-# from an environment are recorded as skipped, never assumed.
-TABLES = (
+# Historical manifest coverage before catalog-wide verification.
+LEGACY_TABLES = (
     "sessions",
     "cases",
     "documents",
@@ -115,6 +114,28 @@ TABLES = (
     "execution_queue_cursor",
     "execution_queue_tenants",
 )
+
+# Preserve the existing verification order; append other classified relations.
+TABLES = (
+    *LEGACY_TABLES[:8],
+    "clm_clause_proposals",
+    "clm_clause_proposal_decisions",
+    "clm_clause_proposal_receipts",
+    *LEGACY_TABLES[8:],
+    "clm_fulfillment_reminders",
+    "clm_fulfillment_reminder_history",
+    "clm_fulfillment_reminder_deliveries",
+    "clm_fulfillment_reminder_attempts",
+)
+
+# The isolation catalog also includes the Go-created schema_migrations ledger.
+_catalog = json.loads((ROOT / "internal/store/table_catalog.json").read_text(encoding="utf-8"))
+_catalog_names = [relation["name"] for relation in _catalog["relations"]]
+if len(set(_catalog_names)) != len(_catalog_names) or any(
+    not re.fullmatch(r"[a-z_][a-z_0-9]*", name) for name in _catalog_names
+):
+    raise ValueError("invalid or duplicate table catalog name")
+TABLES += tuple(name for name in _catalog_names if name not in TABLES)
 
 # The representative source a restore may claim anything about. A journey that
 # only created a case is not enough: the frozen attempt, rule configuration,
@@ -1005,16 +1026,39 @@ def probe_authority(pg: PgAccess, database: str, schema: str) -> None:
 
 
 def hash_table_set(
-    pg: PgAccess, database: str, schema: str, snapshot: str | None
+    pg: PgAccess, database: str, schema: str, snapshot: str | None, tables: tuple[str, ...] = TABLES
 ) -> dict[str, object]:
     result: dict[str, object] = {}
-    for table in TABLES:
+    for table in tables:
         if not pg.table_exists(database, schema, table):
             result[table] = {"absent": True}
             continue
         count, digest = pg.hash_rows(database, schema, table, snapshot)
         result[table] = {"rows": count, "sha256": digest}
     return result
+
+
+def captured_table_scope(captured: dict[str, object]) -> tuple[str, tuple[str, ...]]:
+    names = set(captured)
+    if names == set(LEGACY_TABLES):
+        scope, tables = "legacy", LEGACY_TABLES
+    elif names == set(TABLES):
+        scope, tables = "current", TABLES
+    else:
+        raise Failure("captured table inventory is incomplete or unrecognized")
+    for name, entry in captured.items():
+        if isinstance(entry, dict) and set(entry) == {"absent"} and entry["absent"] is True:
+            continue
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"rows", "sha256"}
+            or type(entry["rows"]) is not int
+            or entry["rows"] < 0
+            or not isinstance(entry["sha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+        ):
+            raise Failure(f"malformed captured table evidence for {name}")
+    return scope, tables
 
 
 def compare_identities(source: dict[str, object], destination: dict[str, object]) -> list[str]:
@@ -1702,17 +1746,39 @@ def run_verify_only(manifest_path: Path, args) -> int:
     except (OSError, json.JSONDecodeError) as error:
         print(f"REFUSED: cannot read manifest {manifest_path}: {error}", file=sys.stderr)
         return 2
-    source = manifest.get("source", {})
-    destination = manifest.get("destination", {})
-    snapshot = source.get("snapshot", {})
-    objects = manifest.get("objects", {})
+    if not isinstance(manifest, dict):
+        print("REFUSED: the manifest does not carry a complete capture", file=sys.stderr)
+        return 2
+    source = manifest.get("source")
+    destination = manifest.get("destination")
+    objects = manifest.get("objects")
+    if not all(isinstance(value, dict) for value in (source, destination, objects)):
+        print("REFUSED: the manifest does not carry a complete capture", file=sys.stderr)
+        return 2
+    snapshot = source.get("snapshot")
+    referenced = objects.get("referenced")
     if (
-        not source.get("env")
+        not isinstance(snapshot, dict)
+        or not isinstance(referenced, dict)
+        or any(not isinstance(referenced.get(kind), list) for kind in ("local", "remote"))
+        or any(not isinstance(key, str) for kind in ("local", "remote") for key in referenced[kind])
+        or not isinstance(snapshot.get("relationships"), dict)
+        or set(snapshot["relationships"]) != set(ORPHAN_CHECKS)
+        or any(type(value) is not int or value < 0 for value in snapshot["relationships"].values())
+        or not (referenced["local"] or referenced["remote"])
+        or not source.get("env")
         or not source.get("dsn")
         or not destination.get("db")
+        or not isinstance(snapshot.get("tables"), dict)
         or not snapshot.get("tables")
     ):
         print("REFUSED: the manifest does not carry a complete capture", file=sys.stderr)
+        return 2
+
+    try:
+        table_scope, capture_tables = captured_table_scope(snapshot["tables"])
+    except Failure as error:
+        print(f"REFUSED: {error}", file=sys.stderr)
         return 2
 
     verify_dir = manifest_path.parent / (
@@ -1723,7 +1789,10 @@ def run_verify_only(manifest_path: Path, args) -> int:
     )
     recorder: Recorder | None = None
     failures: list[str] = []
-    checked: dict[str, object] = {}
+    checked: dict[str, object] = {
+        "table_scope": table_scope,
+        "tables_captured": len(capture_tables),
+    }
     reports: dict[str, int] = {}
     permissions: dict[str, object] = {}
     destination_db = str(destination["db"])
@@ -1782,7 +1851,7 @@ def run_verify_only(manifest_path: Path, args) -> int:
         pg = resolve_pg(
             recorder, host, port, user, password, args.pg_container or None, postgres_image, docker
         )
-        tables = hash_table_set(pg, destination_db, schema, None)
+        tables = hash_table_set(pg, destination_db, schema, None, capture_tables)
         failures += compare_identities(dict(snapshot["tables"]), tables)
         relationships = evaluate_relationships(pg, destination_db, schema, None, False)
         for name, current in relationships.items():
@@ -1815,7 +1884,7 @@ def run_verify_only(manifest_path: Path, args) -> int:
         failures += report_failures
         permission_failures, permissions = exercise_permissions(pg, destination_db, schema)
         failures += permission_failures
-        checked = {"bytes": byte_stats, "layout": layout, "tables_compared": len(tables)}
+        checked.update({"bytes": byte_stats, "layout": layout, "tables_compared": len(tables)})
     except (Failure, OSError, subprocess.SubprocessError, ValueError) as error:
         failures.append(str(error))
         print(f"FAIL: {error}", file=sys.stderr)
@@ -1849,6 +1918,8 @@ def run_verify_only(manifest_path: Path, args) -> int:
             {
                 "verify_only": True,
                 "destination_db": destination_db,
+                "table_scope": table_scope,
+                "tables_captured": len(capture_tables),
                 "failures": len(failures),
                 "artifact_dir": str(verify_dir),
                 "status": "FAIL" if failures else "PASS",
