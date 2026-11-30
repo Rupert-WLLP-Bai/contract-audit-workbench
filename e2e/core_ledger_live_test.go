@@ -123,12 +123,12 @@ func TestBrowserCoreLedgerOIDC(t *testing.T) {
 	if err := command.Run(); err != nil {
 		t.Fatal(err)
 	}
-	path := functionalReportPath()
-	info, err := os.Stat(path)
+	reportPath := functionalReportPath()
+	info, err := os.Stat(reportPath)
 	if err != nil || info.ModTime().Before(started) {
 		t.Fatal("Playwright did not produce a current OIDC feature report")
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(reportPath)
 	if err != nil {
 		t.Fatal(err)
 	}
