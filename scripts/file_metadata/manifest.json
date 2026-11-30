@@ -66090,7 +66090,7 @@
           "reason": "The manifest cannot embed the commit/blob identity of its own current update; retain this exact-path self-reference exception."
         }
       },
-      "revision": "r114",
+      "revision": "r115",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -76412,15 +76412,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "19e0ac76ea8ed273bc2a5e81f374e3c0e75dc96c",
+          "commit": "e4c46cc9bf041d0f48551e330455b78797a1d00f",
           "path": "web/src/app.integration.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r20",
+      "revision": "r21",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -78809,15 +78809,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "ce78bd6941f51a57e9683ff769b35da184f59599",
+          "commit": "12a6a2f0af702fbadeb79cdc417da25d24b085e1",
           "path": "web/src/components/evidence-request-panel.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -81111,15 +81111,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "5cc78d6330e0c4eb5b40959a40e6d5a41f85c87b",
+          "commit": "12a6a2f0af702fbadeb79cdc417da25d24b085e1",
           "path": "web/src/components/report-archive-panel.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -81207,15 +81207,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "12a6a2f0af702fbadeb79cdc417da25d24b085e1",
           "path": "web/src/components/review-choice-select.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -81686,15 +81686,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "12a6a2f0af702fbadeb79cdc417da25d24b085e1",
           "path": "web/src/components/review-work-items.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -82934,15 +82934,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "39518984e065671b157b091e7e392cca86a80dc7",
+          "commit": "12a6a2f0af702fbadeb79cdc417da25d24b085e1",
           "path": "web/src/components/template-generation-panel.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -87744,15 +87744,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-19",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "dd6815e076fc8e393bdd9b745fc237e51f8277b5",
+          "commit": "f9958a4f7ae49cf3b53bbef1d7930b9b3d5e963a",
           "path": "web/src/pages/api-docs-page.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -88032,15 +88032,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "471283976027568fc7121b1bfa8cd6e8bcfe67d0",
+          "commit": "e4c46cc9bf041d0f48551e330455b78797a1d00f",
           "path": "web/src/pages/case-detail-page.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r18",
+      "revision": "r19",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -88709,15 +88709,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-15",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "f46de6767c51dac40465f99db0cd126d7f838ad6",
+          "commit": "f9958a4f7ae49cf3b53bbef1d7930b9b3d5e963a",
           "path": "web/src/pages/governed-knowledge-page.test.tsx",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
