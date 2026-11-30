@@ -2,8 +2,8 @@
 // Purpose: HTTP surface and the chat-completion request lifecycle: capacity acquisition, scope authorization, call reservation and settlement, response writing. Related `modelgateway` operations include Handler, chatCompletions, runChatAttempts, reserveChatAttempt, authenticate, decodeRequest, structuredFormatField.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
-// Created: 2026-11-26
-// Updated: 2026-11-26
+// Created: 2026-11-30
+// Updated: 2026-11-30
 // Revision: r1
 // Copyright: See LICENSE
 // End file metadata.

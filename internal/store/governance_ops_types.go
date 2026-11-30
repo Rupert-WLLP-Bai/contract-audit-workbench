@@ -2,8 +2,8 @@
 // Purpose: Bounded public read models for governed rule-pack lifecycle: summary, detail, history, list and the acceptance-frozen active pack identity.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
-// Created: 2026-11-27
-// Updated: 2026-11-27
+// Created: 2026-11-30
+// Updated: 2026-11-30
 // Revision: r1
 // Copyright: See LICENSE
 // End file metadata.

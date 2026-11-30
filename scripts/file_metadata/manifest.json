@@ -8080,15 +8080,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "docs/architecture/domain-boundaries.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -8775,15 +8775,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "b20261f0b790819bf79e16f33aeb6e676a295ab9",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "docs/glossary/concepts.json",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -8828,15 +8828,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "b20261f0b790819bf79e16f33aeb6e676a295ab9",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "docs/glossary/system-terms.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -8887,15 +8887,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "b20261f0b790819bf79e16f33aeb6e676a295ab9",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "docs/glossary/user-terms.md",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -12147,15 +12147,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "acd9b0003a282efe637449334ea4ef07f286e7e4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -12242,15 +12242,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-21",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "d94ca6f212f1adf175077deb58d8a8181261267e",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -12433,15 +12433,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/source_facts.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -12672,15 +12672,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "15fe4f4d435f8dd7b0bfa5aca8232157eb54b208",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r17",
+      "revision": "r18",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -20042,15 +20042,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentclient/client.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -20090,15 +20090,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentcontract/contract.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -20138,15 +20138,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentclient/client_contract_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -22429,15 +22429,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-02",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "a68af8616865296e4b63ff5811c9ae2ab8702025",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentservice/intake_authority_client.go",
-          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -22525,15 +22525,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentservice/intake_upload.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -22668,15 +22668,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/documentservice/service.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -25335,15 +25335,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/gateway/gateway.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -28581,15 +28581,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "64c87a3986255a42dbda0c94dedfd76f4c09393e",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/openapi_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -29102,15 +29102,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -29575,15 +29575,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "59883ce3dcc2c1f7d1ffd63bc14837d9d937ae5d",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -29814,15 +29814,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/services.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -35068,15 +35068,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/model/model.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -35641,14 +35641,15 @@
         }
       },
       "updated": {
-        "value": "2026-10-31",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "50ac130dbcd63159ba3a9dd60942d61e06e03f93",
-          "reason": "Most recent available content-changing commit in the fixed HEAD history; pure rename events with unchanged blob IDs are excluded. UTC date comes from the commit committer timestamp. Metadata headers have not yet been applied."
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
+          "path": "internal/model/systemone.go",
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -36308,15 +36309,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "15fe4f4d435f8dd7b0bfa5aca8232157eb54b208",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -36450,15 +36451,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "15fe4f4d435f8dd7b0bfa5aca8232157eb54b208",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r8",
+      "revision": "r9",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -36498,15 +36499,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "cdc7cba59c97693cb72b4eba185f1efa92e97bf2",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -43350,15 +43351,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "0ebc1ce5a274c8aacf6c0c1703160b91bb033ad9",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -43494,15 +43495,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "5cc78d6330e0c4eb5b40959a40e6d5a41f85c87b",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -43733,15 +43734,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/case_intake_authority.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -44115,15 +44116,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r6",
+      "revision": "r7",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -46655,15 +46656,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-20",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e20730998791d661caad0a6144fbc512cc944795",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -47948,15 +47949,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/evidence_requests.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -48044,15 +48045,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "480fea238d6654977d2987bd3308bb5875ee222d",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r12",
+      "revision": "r13",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -48666,15 +48667,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "0ebc1ce5a274c8aacf6c0c1703160b91bb033ad9",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/experience_feedback.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -49191,14 +49192,15 @@
         }
       },
       "updated": {
-        "value": "2026-10-31",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "50ac130dbcd63159ba3a9dd60942d61e06e03f93",
-          "reason": "Most recent available content-changing commit in the fixed HEAD history; pure rename events with unchanged blob IDs are excluded. UTC date comes from the commit committer timestamp. Metadata headers have not yet been applied."
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
+          "path": "internal/store/governance_ops.go",
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -51383,15 +51385,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "8bd2c27845097798806304fb0e735c0d176529b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/materials.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -54504,15 +54506,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/operation_authority.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -55460,15 +55462,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-21",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "d94ca6f212f1adf175077deb58d8a8181261267e",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -55556,15 +55558,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -56369,15 +56371,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -57375,15 +57377,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-04",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "801f4b37c79d457367068e13df7206fa36af4e4d",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -59627,15 +59629,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -60777,15 +60779,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -60825,15 +60827,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-14",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "10b7d37e71f50b44488f2e373d7eca70a6acd8b4",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r3",
+      "revision": "r4",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -63016,14 +63018,15 @@
         }
       },
       "updated": {
-        "value": "2026-10-31",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "50ac130dbcd63159ba3a9dd60942d61e06e03f93",
-          "reason": "Most recent available content-changing commit in the fixed HEAD history; pure rename events with unchanged blob IDs are excluded. UTC date comes from the commit committer timestamp. Metadata headers have not yet been applied."
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
+          "path": "internal/telemetry/http.go",
+          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r1",
+      "revision": "r2",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -63639,15 +63642,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolclient/client.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -64022,15 +64025,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -64166,15 +64169,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_test.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r2",
+      "revision": "r3",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -64214,15 +64217,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/server.go",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -64605,15 +64608,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "bd1b6b7a32b7d48107664a942442ffe0dab59b73",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "scripts/architecture/architecture.json",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r7",
+      "revision": "r8",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -64759,15 +64762,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "scripts/architecture/check_architecture.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r4",
+      "revision": "r5",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65397,15 +65400,15 @@
         }
       },
       "updated": {
-        "value": "2026-11-28",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "43feb2dbef28c6eb2e56df039e1c7170c8efd155",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "scripts/architecture/test_check_architecture.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r5",
+      "revision": "r6",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -65592,12 +65595,12 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "c6c66e1ed67273030b3f56bf09f9968b568f33be",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "scripts/check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -66075,7 +66078,7 @@
           "reason": "The manifest cannot embed the commit/blob identity of its own current update; retain this exact-path self-reference exception."
         }
       },
-      "revision": "r112",
+      "revision": "r113",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -67257,12 +67260,12 @@
         "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "5292f69b90cd300203d3f250a96616f66fca655e",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "scripts/test_check_fast.py",
           "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
-      "revision": "r9",
+      "revision": "r10",
       "copyright": [
         {
           "holder": "Bai Junhao",
@@ -97978,19 +97981,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_execute.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_execute.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98026,19 +98029,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_plan.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_plan.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98074,19 +98077,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_review.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/runtime_review.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98122,19 +98125,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/source_facts_candidates.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/source_facts_candidates.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98170,19 +98173,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_approval.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_approval.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98218,19 +98221,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_case.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_case.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98266,19 +98269,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_contract.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_contract.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98314,19 +98317,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_governed.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_governed.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98362,19 +98365,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_operator.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_operator.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98410,19 +98413,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_rulepack.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/apidocs/contracts/types_rulepack.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98458,19 +98461,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/gateway/gateway_handlers.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/gateway/gateway_handlers.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98506,19 +98509,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/gateway/gateway_proxy.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/gateway/gateway_proxy.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98554,19 +98557,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_http.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_http.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98602,19 +98605,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_upstream.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_upstream.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98650,19 +98653,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/evidence_requests_receipt.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/evidence_requests_receipt.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98698,19 +98701,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/evidence_requests_verify.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/evidence_requests_verify.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98746,19 +98749,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_attempt.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_attempt.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98794,19 +98797,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_result.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_result.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98842,19 +98845,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_review.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/execution_review.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98890,19 +98893,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_read.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_read.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98938,19 +98941,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_state.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_state.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -98986,19 +98989,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_update.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/pg_update.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99034,19 +99037,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_cloud.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_cloud.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99082,19 +99085,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_execution.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_execution.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99130,19 +99133,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_output.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/telecom_runtime_output.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99178,19 +99181,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_knowledge.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_knowledge.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99226,19 +99229,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_snapshot.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_snapshot.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99274,19 +99277,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/server_validate.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/server_validate.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99322,19 +99325,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/server_write.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-26",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "4b2ac4bfaf8ba1a7e18ccc7c6852613ab767ae76",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/server_write.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99370,19 +99373,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_canonical.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_canonical.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99418,19 +99421,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_observation.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_observation.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99466,19 +99469,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_plan.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_plan.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99514,19 +99517,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_prior.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_prior.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99562,19 +99565,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_validate.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/agentflow/planner_context_validate.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99610,19 +99613,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_anchor.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_anchor.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99658,19 +99661,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_case.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_case.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99706,19 +99709,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_snapshot.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_snapshot.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99754,19 +99757,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_workspace.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/present_workspace.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99802,19 +99805,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_cases.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_cases.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99850,19 +99853,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_documents.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_documents.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99898,19 +99901,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_reviews.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_reviews.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99946,19 +99949,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_session.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_session.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -99994,19 +99997,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_surface.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/server_surface.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100042,19 +100045,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/services_ownership.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/services_ownership.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100090,19 +100093,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/services_routing.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/httpapi/services_routing.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100138,19 +100141,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_dispatch.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_dispatch.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100186,19 +100189,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_execute.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_execute.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100234,19 +100237,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_status.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_status.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100282,19 +100285,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_systemone.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/jev_systemone.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100330,19 +100333,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_circuit_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_circuit_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100378,19 +100381,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_config_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_config_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100426,19 +100429,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_protocol_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_protocol_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100474,19 +100477,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_providers_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_providers_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100522,19 +100525,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_scope_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/modelgateway/service_integration_test_scope_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100570,19 +100573,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_create.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_create.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100618,19 +100621,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_frozen.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_frozen.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100666,19 +100669,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_sources.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_sources.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100714,19 +100717,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_verify.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_remediation_verify.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100762,19 +100765,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_frozen_report_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_frozen_report_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100810,19 +100813,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_lifecycle_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_lifecycle_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100858,19 +100861,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_remediation_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_remediation_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100906,19 +100909,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_report_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_report_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -100954,19 +100957,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_templates_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/business_test_templates_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101002,19 +101005,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_creation.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_creation.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101050,19 +101053,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_detail.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_detail.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101098,19 +101101,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_documents.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_documents.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101146,19 +101149,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_listing.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/cases_listing.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101194,21 +101197,21 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_check.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "53d783d7edf8f036dbbbdd40df983c5df0413b13",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_check.go",
-          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -101242,21 +101245,21 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_register.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "53d783d7edf8f036dbbbdd40df983c5df0413b13",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_register.go",
-          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -101290,21 +101293,21 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_supplement.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "53d783d7edf8f036dbbbdd40df983c5df0413b13",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/contract_signing_supplement.go",
-          "reason": "latest traceable body-changing commit; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "revision": "r1",
@@ -101338,19 +101341,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/experience_feedback_candidate.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/experience_feedback_candidate.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101386,19 +101389,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/experience_feedback_submit.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/experience_feedback_submit.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101434,19 +101437,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_frozen.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_frozen.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101482,19 +101485,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_query.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_query.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101530,19 +101533,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_rulepack.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_rulepack.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101578,19 +101581,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_types.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_types.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101626,19 +101629,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_validate.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/governance_ops_validate.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101674,19 +101677,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_artifact.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_artifact.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101722,19 +101725,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_config.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_config.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101770,19 +101773,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_history.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_history.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101818,19 +101821,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_interpret.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/parsing_interpret.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101866,19 +101869,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_membership_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_membership_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101914,19 +101917,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_policy_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_policy_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -101962,19 +101965,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_readmission_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_readmission_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102010,19 +102013,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_replay_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/review_readmission_pg_test_replay_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102058,19 +102061,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_attempt.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_attempt.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102106,19 +102109,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_case.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_case.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102154,19 +102157,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_rows.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/scoped_read_rows.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102202,19 +102205,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_dashboard_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_dashboard_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102250,19 +102253,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_knowledge_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_knowledge_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102298,19 +102301,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_profile_task_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_profile_task_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102346,19 +102349,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_relations_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_relations_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102394,19 +102397,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_snapshot_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/store/workbench_boundaries_snapshot_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102442,19 +102445,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_args.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_args.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102490,19 +102493,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_call.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_call.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102538,19 +102541,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_payload.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_payload.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102586,19 +102589,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_sources.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/evidence_sources.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102634,19 +102637,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_authentication_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_authentication_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102682,19 +102685,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_evidence_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_evidence_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102730,19 +102733,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_harness_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_harness_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102778,19 +102781,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_lifecycle_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_lifecycle_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102826,19 +102829,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_transport_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_transport_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102874,19 +102877,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_worker_test.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "536bc697b267ab5a67451a228a5c6a523dcfb650",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/toolgateway/protocol_boundaries_worker_test.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
@@ -102922,19 +102925,19 @@
         }
       ],
       "created": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-first-introduction",
-          "commit": "e44e60074e524d723196b9f12f29532aad82a33c",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/tracecontext/outbound.go",
           "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
       "updated": {
-        "value": "2026-11-27",
+        "value": "2026-11-30",
         "source": {
           "kind": "git-last-content-change",
-          "commit": "e44e60074e524d723196b9f12f29532aad82a33c",
+          "commit": "6b1df6cbe40ffb5fee6b52d916a1e8c205efa8d5",
           "path": "internal/tracecontext/outbound.go",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }

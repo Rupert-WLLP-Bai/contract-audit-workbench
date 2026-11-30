@@ -2,8 +2,8 @@
 // Purpose: Extracts and normalizes finite source-fact candidates from frozen evidence text: amount, party, milestone, subject, approval-validity and contract-reference patterns, quote and date normalization, and amount comparison semantics.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
-// Created: 2026-11-26
-// Updated: 2026-11-26
+// Created: 2026-11-30
+// Updated: 2026-11-30
 // Revision: r1
 // Copyright: See LICENSE
 // End file metadata.

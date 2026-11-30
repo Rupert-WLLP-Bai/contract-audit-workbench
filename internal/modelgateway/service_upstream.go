@@ -2,8 +2,8 @@
 // Purpose: Provider dispatch, deterministic fixture answers, catalog caching, circuit breaking and the embedded-OCR request boundary. Related `modelgateway` operations include dispatchUpstream, fixtureResponse, fixturePlannerAnswer, fixtureWarrantyAnswer, catalog, clientFor, circuitBreaker, validEmbeddedOCRRequest, canonicalOCRKeys.
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
-// Created: 2026-11-26
-// Updated: 2026-11-26
+// Created: 2026-11-30
+// Updated: 2026-11-30
 // Revision: r1
 // Copyright: See LICENSE
 // End file metadata.
