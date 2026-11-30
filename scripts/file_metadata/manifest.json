@@ -929,6 +929,7 @@
       "web/src/pages/tenant-lifecycle-page.test.tsx",
       "web/src/pages/tenant-lifecycle-page.tsx",
       "web/src/test/antd.test.tsx",
+      "web/src/test/professional-mode.tsx",
       "web/src/test/session.ts"
     ],
     "excluded_untracked_paths": []
@@ -103527,6 +103528,54 @@
           "kind": "git-last-content-change",
           "commit": "5838a385dcb7cb1a52cbbd0014c0384c227d8394",
           "path": "web/e2e/functional/governed-policy.ts",
+          "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "revision": "r1",
+      "copyright": [
+        {
+          "holder": "Bai Junhao",
+          "notice": "See LICENSE",
+          "source": "LICENSE defines the first-party Project Materials and identifies Bai Junhao as rights holder; applied only to content owned or controlled by him.",
+          "verbatim": false
+        }
+      ],
+      "handling": "header-and-manifest",
+      "header_state": "pending-header-application"
+    },
+    "web/src/test/professional-mode.tsx": {
+      "purpose": "Provides a test wrapper for exercising professional-mode disclosures with an accessible switch and a supplied or shared test actor.",
+      "authors": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321",
+          "role": "project-author",
+          "source": "Issue #115 project author instruction; not inferred from Git commit identity."
+        }
+      ],
+      "maintainers": [
+        {
+          "name": "Bai Junhao",
+          "email": "baijunhao@cq.chinamobile.com",
+          "contact": "+86 13617696321"
+        }
+      ],
+      "created": {
+        "value": "2026-11-30",
+        "source": {
+          "kind": "git-first-introduction",
+          "commit": "b290ad451b116029da8513230282df56a4f89ee9",
+          "path": "web/src/test/professional-mode.tsx",
+          "reason": "first available Git introduction; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
+        }
+      },
+      "updated": {
+        "value": "2026-11-30",
+        "source": {
+          "kind": "git-last-content-change",
+          "commit": "b290ad451b116029da8513230282df56a4f89ee9",
+          "path": "web/src/test/professional-mode.tsx",
           "reason": "file introduction created its initial content; date is the Git committer timestamp converted to a UTC calendar date, not an asserted authoring date."
         }
       },
