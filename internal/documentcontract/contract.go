@@ -14,6 +14,7 @@ package documentcontract
 import (
 	"context"
 
+	"contractaudit/internal/access"
 	"contractaudit/internal/accounts"
 	executionmodel "contractaudit/internal/execution/model"
 )
@@ -91,4 +92,47 @@ type DocumentUploadResult struct {
 // CaseIntakeUploader delegates the initial primary-contract upload to Document.
 type CaseIntakeUploader interface {
 	UploadPrimaryContract(context.Context, string, PrimaryContractUploadRequest) (DocumentUploadResult, error)
+}
+
+// DocumentIntakeAuthority is the minimal Core projection Document needs after
+// redeeming a short-lived, opaque intake ticket over its authenticated Core
+// connection. It is never constructed from request fields.
+type DocumentIntakeAuthority struct {
+	ActorID      string         `json:"actor_id"`
+	TenantID     string         `json:"tenant_id"`
+	OrgID        string         `json:"org_id"`
+	Role         string         `json:"role"`
+	Issuer       string         `json:"issuer,omitempty"`
+	Subject      string         `json:"subject,omitempty"`
+	PrincipalID  string         `json:"principal_id,omitempty"`
+	MembershipID string         `json:"membership_id,omitempty"`
+	Grants       []access.Grant `json:"grants"`
+	CaseID       string         `json:"case_id"`
+	OperationID  string         `json:"operation_id"`
+	UploadKey    string         `json:"upload_key"`
+	Filename     string         `json:"filename"`
+	MediaType    string         `json:"media_type"`
+	BodySHA256   string         `json:"body_sha256"`
+	Action       string         `json:"action"`
+}
+
+// MaterialUploadOptions is the explicit command for adding or replacing one
+// material. Empty Intent is normalized to add at the API boundary.
+type MaterialUploadOptions struct {
+	Intent             string
+	MaterialID         string
+	ReplacesDocumentID string
+	Purpose            string
+	IdempotencyKey     string
+}
+
+type operationTicketContextKey struct{}
+
+func WithOperationTicket(ctx context.Context, ticket string) context.Context {
+	return context.WithValue(ctx, operationTicketContextKey{}, ticket)
+}
+
+func OperationTicket(ctx context.Context) string {
+	v, _ := ctx.Value(operationTicketContextKey{}).(string)
+	return v
 }

@@ -870,6 +870,21 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
             targets["./internal/bootstrap"], set(check_fast.TENANT_AUTHORITY_BOOTSTRAP_TESTS)
         )
 
+    def test_split_go_files_keep_original_database_targets(self):
+        for path, original in check_fast._SPLIT_DATABASE_SOURCES.items():
+            with self.subTest(path=path):
+                self.assertTrue((check_fast.REPO_ROOT / path).is_file())
+                previous = check_fast._database_targets([check_fast.Change("M", original)])
+                selected = check_fast._database_targets([check_fast.Change("M", path)])
+                self.assertTrue(previous)
+                by_package = {target.package: target for target in selected}
+                for target in previous:
+                    actual = by_package[target.package]
+                    self.assertLessEqual(set(target.tests), set(actual.tests))
+                    self.assertLessEqual(set(target.reasons), set(actual.reasons))
+                    if target.needs_model:
+                        self.assertTrue(actual.needs_model)
+
     def test_context_fence_sources_select_the_frozen_store_postgres_case(self):
         self.assertTrue(check_fast.CONTEXT_FENCE_PATHS)
         for path in sorted(check_fast.CONTEXT_FENCE_PATHS):
@@ -1202,6 +1217,89 @@ func TestValue(t *testing.T) { if Value != 1 { t.Fatal(Value) } }
             self.assertIn(target, shared_core_target.tests)
         self.assertIn(check_fast.CONTRACT_PAYMENT_TESTS[0], shared_core_target.tests)
         self.assertIn(check_fast.CONTRACT_ASSET_TESTS[0], shared_core_target.tests)
+
+    def test_extracted_contract_owners_select_existing_database_regressions(self):
+        cases = {
+            "internal/platform/modelbudget/contract.go": {
+                "./internal/store": ({"budget"}, set(check_fast.BUDGET_TESTS)),
+            },
+            "internal/llmendpoint/settings.go": {
+                "./internal/store": ({"llm-endpoint"}, set(check_fast.LLM_ENDPOINT_TESTS)),
+            },
+            "internal/store/llm_endpoint.go": {
+                "./internal/store": ({"llm-endpoint"}, set(check_fast.LLM_ENDPOINT_TESTS)),
+            },
+            "internal/documentcontract/contract.go": {
+                "./internal/store": (
+                    {
+                        "frozen-evidence",
+                        "review-readmission",
+                        "case-intake-authority",
+                        "tenant-context-fence",
+                        "tenant-identity-core",
+                    },
+                    set(check_fast.FROZEN_EVIDENCE_TESTS)
+                    | set(check_fast.REVIEW_READMISSION_TESTS)
+                    | set(check_fast.CASE_INTAKE_AUTHORITY_TESTS)
+                    | set(check_fast.CONTEXT_FENCE_TESTS)
+                    | set(check_fast.TENANT_IDENTITY_TESTS),
+                ),
+                "./internal/bootstrap": (
+                    {"case-intake-http", "tenant-authority-bootstrap"},
+                    set(check_fast.TENANT_AUTHORITY_BOOTSTRAP_TESTS)
+                    | {"TestDistributedIntakeRecoversLostDocumentResponseAcrossSessions"},
+                ),
+            },
+            "internal/knowledge/app/experience_result.go": {
+                "./internal/store": (
+                    {"tenant-context-fence", "tenant-identity-core"},
+                    set(check_fast.CONTEXT_FENCE_TESTS) | set(check_fast.TENANT_IDENTITY_TESTS),
+                ),
+                "./internal/bootstrap": (
+                    {"tenant-authority-bootstrap"},
+                    set(check_fast.TENANT_AUTHORITY_BOOTSTRAP_TESTS),
+                ),
+            },
+            "internal/platform/outbox/contract.go": {
+                "./internal/store": (
+                    {"execution-outbox", "lease", "tenant-context-fence"},
+                    {"TestOutboxRelayClaimAckReleaseRecovery"}
+                    | set(check_fast.LEASE_TESTS)
+                    | set(check_fast.CONTEXT_FENCE_TESTS),
+                ),
+            },
+            "internal/clmoutbox/postgres/delivery.go": {
+                "./internal/store": ({"clm-outbox-core"}, set(check_fast.CLM_OUTBOX_STORE_TESTS)),
+                "./internal/clmoutbox": (
+                    {"clm-outbox-relay"},
+                    set(check_fast.CLM_OUTBOX_RELAY_TESTS),
+                ),
+            },
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.assertTrue((check_fast.REPO_ROOT / path).is_file())
+                targets = {
+                    target.package: target
+                    for target in self.plan(check_fast.Change("M", path)).database_tests
+                }
+                for package, (reasons, tests) in expected.items():
+                    self.assertLessEqual(reasons, set(targets[package].reasons))
+                    self.assertLessEqual(tests, set(targets[package].tests))
+                if path == "internal/platform/modelbudget/contract.go":
+                    self.assertTrue(targets["./internal/store"].needs_model)
+
+    def test_execution_outbox_changes_select_store_recovery(self):
+        for path in (
+            "internal/platform/outbox/contract.go",
+            "internal/store/outbox_relay.go",
+            "internal/store/outbox_relay_test.go",
+        ):
+            with self.subTest(path=path):
+                plan = self.plan(check_fast.Change("M", path))
+                target = next(t for t in plan.database_tests if t.package == "./internal/store")
+                self.assertIn("TestOutboxRelayClaimAckReleaseRecovery", target.tests)
+                self.assertIn("execution-outbox", target.reasons)
 
     def test_clm_outbox_changes_select_store_and_bridge_packages_separately(self):
         paths = (

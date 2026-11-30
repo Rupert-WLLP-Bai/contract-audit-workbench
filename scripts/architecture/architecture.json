@@ -70,7 +70,6 @@
   "ratchet": {
     "legacy_store_importers": [
       "internal/bootstrap",
-      "internal/documentservice",
       "internal/httpapi"
     ],
     "domains": [

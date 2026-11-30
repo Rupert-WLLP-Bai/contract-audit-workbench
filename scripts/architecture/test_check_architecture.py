@@ -148,6 +148,28 @@ class NamedPolicyTests(unittest.TestCase):
         ]
         self.assertEqual(matches, [[gateway, authority, store]])
 
+    def test_extracted_services_cannot_reach_store_through_helper(self):
+        module = self.config["module"] + "/internal/"
+        for root in (
+            "documentclient",
+            "documentservice",
+            "experienceclient",
+            "outboxrelay",
+            "clmoutbox",
+        ):
+            with self.subTest(root=root):
+                helper = module + "fixturehelper"
+                records = self.records() + [
+                    {"ImportPath": module + root, "GoFiles": ["fixture.go"], "Imports": [helper]},
+                    {"ImportPath": helper, "GoFiles": ["helper.go"], "Imports": [module + "store"]},
+                ]
+                matches = [
+                    v["path"]
+                    for v in self.inspect(records)["violations"]
+                    if v["rule"] == root + "-no-transitive-store"
+                ]
+                self.assertEqual(matches, [[module + root, helper, module + "store"]])
+
     def test_tool_client_uses_the_standard_library_wire_package(self):
         client = "contractaudit/internal/toolclient"
         wire = "contractaudit/internal/toolcontract/wire"

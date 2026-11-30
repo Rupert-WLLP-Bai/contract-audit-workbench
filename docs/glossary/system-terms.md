@@ -551,7 +551,7 @@ RulePackVersion 类型及尝试中的冻结引用可定位；未运行规则发�
 
 源码锚点：
 - `store.EvidenceReceipt` — [`internal/store/evidence_requests.go`](../../internal/store/evidence_requests.go)
-- `store.SubmitEvidenceReceipt` — [`internal/store/evidence_requests.go`](../../internal/store/evidence_requests.go)
+- `store.SubmitEvidenceReceipt` — [`internal/store/evidence_requests_receipt.go`](../../internal/store/evidence_requests_receipt.go)
 
 相关概念：`T18`, `T30`
 
@@ -659,7 +659,7 @@ BusinessAt 字段和 StartReviewAt 方法可定位；本轮未运行时区边界
 
 源码锚点：
 - `store.ReviewKnowledgeSnapshot.BusinessAt` — [`internal/store/knowledge_governance.go`](../../internal/store/knowledge_governance.go)
-- `store.StartReviewAt` — [`internal/store/execution.go`](../../internal/store/execution.go)
+- `store.StartReviewAt` — [`internal/store/execution_review.go`](../../internal/store/execution_review.go)
 
 相关概念：`T08`, `T14`, `T15`
 

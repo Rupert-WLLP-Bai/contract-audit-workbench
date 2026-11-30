@@ -13,7 +13,6 @@ package telemetry
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -179,11 +178,6 @@ func generateRequestID() string {
 	return hex.EncodeToString(buf[:])
 }
 
-// NewRequestID generates a bounded request identity for an outbound service
-// call made outside any HTTP boundary, so the receiving boundary can correlate
-// the hop in its access log.
-func NewRequestID() string { return generateRequestID() }
-
 type inboundTrace struct {
 	traceID [16]byte
 	spanID  [8]byte
@@ -226,30 +220,6 @@ func allZero(value []byte) bool {
 		}
 	}
 	return true
-}
-
-// AttemptTraceparent renders a W3C trace context for one outbound worker call.
-// The trace identity is the same deterministic identity the execution event
-// exporter derives from the attempt, so an attempt and its model, tool, and
-// document calls land in one trace.
-func AttemptTraceparent(attemptID string) string {
-	attemptID = strings.TrimSpace(attemptID)
-	if attemptID == "" {
-		return ""
-	}
-	trace := traceSeed(attemptID)
-	var span [8]byte
-	if _, err := rand.Read(span[:]); err != nil {
-		copy(span[:], trace[8:])
-	}
-	return "00-" + hex.EncodeToString(trace[:]) + "-" + hex.EncodeToString(span[:]) + "-01"
-}
-
-func traceSeed(attemptID string) [16]byte {
-	sum := sha256.Sum256([]byte(attemptID))
-	var trace [16]byte
-	copy(trace[:], sum[:16])
-	return trace
 }
 
 // routeFor resolves the recorded route template and keeps it within the metric

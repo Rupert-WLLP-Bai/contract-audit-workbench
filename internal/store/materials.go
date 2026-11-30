@@ -56,15 +56,7 @@ func uploadRequestHashForDigest(operation, actorID, caseID, role, purpose, filen
 // without imposing the legacy four-role limit on repeated same-purpose items.
 const maxMaterialsPerCase = 64
 
-// MaterialUploadOptions is the explicit command for adding or replacing one
-// material. Empty Intent is normalized to add at the API boundary.
-type MaterialUploadOptions struct {
-	Intent             string
-	MaterialID         string
-	ReplacesDocumentID string
-	Purpose            string
-	IdempotencyKey     string
-}
+type MaterialUploadOptions = documentcontract.MaterialUploadOptions
 
 type MaterialEntity struct {
 	TenantID          string    `json:"tenant_id"`

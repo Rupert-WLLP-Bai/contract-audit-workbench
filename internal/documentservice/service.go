@@ -18,13 +18,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
 
+	"contractaudit/internal/accounts"
 	"contractaudit/internal/documentcontract"
 	"contractaudit/internal/fault"
-	"contractaudit/internal/store"
 )
 
 const maxPrepareRequestBytes = 1 << 20
@@ -127,10 +128,18 @@ func parseDocumentTimeout(raw string) (time.Duration, error) {
 	return value, nil
 }
 
+type documentRepository interface {
+	documentcontract.DocumentPreparer
+	DocumentReady(context.Context) error
+	DocumentPreparationKind(context.Context, documentcontract.PrepareDocumentRequest) (string, error)
+	DocumentUploadKind(ctx context.Context, user accounts.User, caseID, filename, media string) (string, error)
+	UploadMaterial(ctx context.Context, user accounts.User, caseID, role, filename, media string, body []byte, options documentcontract.MaterialUploadOptions) (documentcontract.DocumentUploadResult, error)
+}
+
 // Service owns the public Document routes and authenticated delegated prepare
 // endpoint for the Worker.
 type Service struct {
-	store           *store.Store
+	store           documentRepository
 	config          Config
 	intakeAuthority intakeAuthorityResolver
 	queue           chan struct{}
@@ -138,8 +147,8 @@ type Service struct {
 	ocr             chan struct{}
 }
 
-func New(st *store.Store, config Config) (*Service, error) {
-	if st == nil || len(config.WorkerCredential) < 32 || len(config.IntakeCredential) < 32 || config.IntakeCredential == config.WorkerCredential ||
+func New(st documentRepository, config Config) (*Service, error) {
+	if st == nil || (reflect.ValueOf(st).Kind() == reflect.Pointer && reflect.ValueOf(st).IsNil()) || len(config.WorkerCredential) < 32 || len(config.IntakeCredential) < 32 || config.IntakeCredential == config.WorkerCredential ||
 		config.CPUConcurrency < 1 || config.OCRConcurrency < 1 || config.QueueCapacity < 1 || config.ParseTimeout <= 0 {
 		return nil, errors.New("document service requires a Store, distinct private worker and intake credentials, and positive bounded capacities")
 	}
