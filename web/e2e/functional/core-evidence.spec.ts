@@ -139,8 +139,13 @@ test(
         "completed",
         "partial",
       ]);
-      expect(ws.evaluations?.length).toBeGreaterThan(0);
-      expect(evaluation(ws, "ENT-TECH-BW-001").rule_version).toBeTruthy();
+      if (ws.run.state === "partial") expect(ws.run.partial_reason).toBeTruthy();
+      const expectedRelations = record(scenario.expected_relations);
+      for (const ruleID of ["ENT-TECH-BW-001", "ENT-TECH-SLA-001", "ENT-COM-ADV-001"]) {
+        const result = evaluation(ws, ruleID);
+        expect(result.rule_version).toBeTruthy();
+        expect(result.relation).toBe(expectedRelations[ruleID]);
+      }
       const diagnostics = await body(
         await api.get(
           `${apiURL}/api/cases/${caseID}/reviews/${started.id}/diagnostics?attempt_id=${started.attempt_id}`,
