@@ -14,9 +14,12 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +46,28 @@ import (
 // No test provider or browser route interception participates in this journey.
 func TestBrowserFunctionalLive(t *testing.T) {
 	t.Setenv("APP_ENV", "test")
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicDER, err := x509.MarshalPKIXPublicKey(publicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDir := t.TempDir()
+	privatePath, publicPath := filepath.Join(keyDir, "signing.pem"), filepath.Join(keyDir, "verification.pem")
+	if err := os.WriteFile(privatePath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(publicPath, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: publicDER}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EVIDENCE_SIGNING_KEY_FILE", privatePath)
+	t.Setenv("E2E_EVIDENCE_PUBLIC_KEY_FILE", publicPath)
 	t.Setenv("AGENT_PLANNER_MODE", "live")
 	t.Setenv("AGENT_PLANNER_TIMEOUT", "90s")
 	keyMaterial := func() string {

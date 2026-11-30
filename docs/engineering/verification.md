@@ -88,7 +88,7 @@ go test -tags browser -run '^TestBrowserTelecomC1BFullJourney$' -count=1 -v ./e2
 
 ### 核心真实浏览器流程
 
-准备隔离 PostgreSQL 测试库及上述数据库角色、Web 依赖、Node、Bun 和 Chromium（`make browser-install`）。普通流程还需要本机 OpenAI 兼容模型 API：在私有环境设置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 和 `OCR_MODEL`，并确保实际模型可用；不要把凭据写入仓库。默认图片 OCR 使用配置的视觉模型。可选本机官方 MinerU 时，按[文档处理指南](../operations/document-processing.md#可选本机-mineru-ocr)准备服务、资产和 `DOCUMENT_OCR_ENGINE` / `DOCUMENT_MINERU_*` 环境变量；文本模型仍需配置。
+准备隔离 PostgreSQL 测试库及上述数据库角色、Web 依赖、Node、Bun 和 Chromium（`make browser-install`）。普通流程还需要本机 OpenAI 兼容模型 API：在私有环境设置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 和 `OCR_MODEL`，并确保实际模型可用；不要把凭据写入仓库。签名证据导出用例还需要通过 `EVIDENCE_PDF_FONT_FILE` 指向包含中英文的 CJK TrueType 字体；测试自动生成临时签名密钥和独立公钥，无需生产密钥。其他定点用例不需要字体。默认图片 OCR 使用配置的视觉模型。可选本机官方 MinerU 时，按[文档处理指南](../operations/document-processing.md#可选本机-mineru-ocr)准备服务、资产和 `DOCUMENT_OCR_ENGINE` / `DOCUMENT_MINERU_*` 环境变量；文本模型仍需配置。
 
 ```bash
 make test-core-e2e
