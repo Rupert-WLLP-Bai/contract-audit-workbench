@@ -33,6 +33,7 @@ import (
 
 	"contractaudit/internal/accounts"
 	"contractaudit/internal/clmenvelope"
+	"contractaudit/internal/experienceclient"
 	"contractaudit/internal/httpapi"
 	"contractaudit/internal/localocr"
 	"contractaudit/internal/model"
@@ -135,7 +136,6 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	documentConfig.APIKey = gatewayConfig.DocumentCredential
 	documentModels := model.New(documentConfig)
 	st.UseModels(workerModels)
-	st.UseExperienceResultAcceptor(st)
 	documents.UseModels(documentModels)
 	readOnly.UseModels(workerModels)
 	localConfig, localEnabled, err := localocr.FromEnv()
@@ -159,8 +159,32 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	clientURL, adminURL, portalURL := "http://127.0.0.1:"+clientPort, "http://127.0.0.1:"+adminPort, "http://127.0.0.1:"+portalPort
 	origins := []string{clientURL, adminURL, portalURL}
 	coreHandler := httpapi.Handler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true, IntakeUploader: store.NewDirectCaseIntakeUploader(st)})
+	gatewayKey, experienceWorkerKey := keyMaterial(), keyMaterial()
+	privateCoreHandler, err := httpapi.ServiceHandler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true, ExperienceWorkerCredential: experienceWorkerKey}, "core", gatewayKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateCore := httptest.NewServer(privateCoreHandler)
+	t.Cleanup(privateCore.Close)
+	experienceAcceptor, err := experienceclient.New(privateCore.URL, experienceWorkerKey, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.UseExperienceResultAcceptor(experienceAcceptor)
 	documentHandler := httpapi.Handler(documents, httpapi.Options{CORSOrigins: origins, Models: documentModels, Durable: true})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		segments, valid := httpapi.RouteSegments(r.URL.EscapedPath())
+		if valid && len(segments) >= 4 && segments[0] == "api" && segments[1] == "cases" &&
+			(segments[3] == "experience-feedback" || segments[3] == "experience-candidates" || segments[3] == "experience-usage") {
+			request := r.Clone(r.Context())
+			request.Header.Set("X-Contract-Service-Key", gatewayKey)
+			privateCoreHandler.ServeHTTP(w, request)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/internal/") {
+			http.NotFound(w, r)
+			return
+		}
 		if strings.Contains(r.URL.Path, "/documents") || strings.HasSuffix(r.URL.Path, "/generations") {
 			documentHandler.ServeHTTP(w, r)
 			return
