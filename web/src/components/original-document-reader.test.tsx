@@ -61,6 +61,34 @@ describe("original document reader", () => {
     );
     await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
     expect(editDocument).toHaveBeenLastCalledWith("doc", { start: 1, end: 2 });
+    view.rerender(
+      <OriginalDocumentReader
+        {...props}
+        quotes={[props.quotes[0]!, { ...props.quotes[0]!, id: "duplicate" }]}
+      >
+        <div />
+      </OriginalDocumentReader>,
+    );
+    await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
+    expect(editDocument).toHaveBeenLastCalledWith("doc", { start: 1, end: 2 });
+    view.rerender(
+      <OriginalDocumentReader
+        {...props}
+        focusRange={{ start: 0, end: 2 }}
+        keyClause={{
+          id: "key",
+          heading: "甲",
+          sourceLabel: "正文",
+          quote: "甲",
+          page: null,
+          range: { start: 3, end: 4 },
+        }}
+      >
+        <div />
+      </OriginalDocumentReader>,
+    );
+    await user.click(screen.getByRole("button", { name: "编辑合同修改稿" }));
+    expect(editDocument).toHaveBeenLastCalledWith("doc", { start: 3, end: 4 });
   });
 
   it("opens frozen text when the citation has no recorded page", () => {

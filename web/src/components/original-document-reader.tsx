@@ -11,7 +11,6 @@
 import { createContext, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "antd";
 import type { SourceQuote } from "../domain/source-annotation";
-import { sliceByCodePoints } from "../domain/text";
 import "./original-document-reader.css";
 
 export interface OriginalReadScope {
@@ -102,18 +101,20 @@ export function OriginalDocumentReader({
       mark.scrollIntoView({ block: "center" });
     }
   }, [effectiveMode, focusRange?.start, keyClauseId, quoteIdentity]);
-  const candidateRanges = keyClause ? [keyClause.range] : focusRange ? [focusRange] : quotes;
-  const uniqueRanges = candidateRanges.filter(
-    (range, index) =>
-      candidateRanges.findIndex(
-        (other) => other.start === range.start && other.end === range.end,
-      ) === index,
-  );
-  const candidate = uniqueRanges.length === 1 ? uniqueRanges[0] : undefined;
-  const editRange =
-    candidate && sliceByCodePoints(text, candidate.start, candidate.end)
-      ? { start: candidate.start, end: candidate.end }
-      : undefined;
+  function editDocument() {
+    let range: { start: number; end: number } | undefined;
+    if (keyClause) {
+      range = keyClause.range;
+    } else if (focusRange) {
+      range = focusRange;
+    } else if (quotes.length > 0) {
+      const first = quotes[0]!;
+      if (quotes.every((quote) => quote.start === first.start && quote.end === first.end)) {
+        range = first;
+      }
+    }
+    scope.editDocument?.(documentId, range && { start: range.start, end: range.end });
+  }
   return (
     <section
       ref={reader}
@@ -122,9 +123,7 @@ export function OriginalDocumentReader({
     >
       <div className="original-reader-modes" role="group" aria-label="原文显示方式">
         {scope.editableDocumentIds?.has(documentId) && (
-          <Button onClick={() => scope.editDocument?.(documentId, editRange)}>
-            编辑合同修改稿
-          </Button>
+          <Button onClick={editDocument}>编辑合同修改稿</Button>
         )}
         <Button
           aria-pressed={effectiveMode === "original"}

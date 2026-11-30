@@ -59,6 +59,7 @@ export default function DocxWorkspace({
   const [saved, setSaved] = useState(false);
   const [quoteStatus, setQuoteStatus] = useState("");
   const quoteAttempted = useRef(false);
+  const quoteHighlighted = useRef(false);
   const context = useRef<ReturnType<typeof captureCommandContext> | null>(null);
   const retry = useRef<{ bytes: ArrayBuffer; key: string } | null>(null);
   const upload = useUploadDocument(caseId);
@@ -89,24 +90,22 @@ export default function DocxWorkspace({
   function locateQuote(instance: Editor) {
     if (!quote || quoteAttempted.current) return;
     quoteAttempted.current = true;
-    const matches = instance.getParagraphs({ fields: "result" }).flatMap((paragraph) => {
-      const locations: { paragraph: typeof paragraph; start: number }[] = [];
-      for (
-        let start = paragraph.acceptedText.indexOf(quote);
-        start >= 0;
-        start = paragraph.acceptedText.indexOf(quote, start + 1)
-      ) {
-        locations.push({ paragraph, start });
+    let match: { paragraph: ReturnType<Editor["getParagraphs"]>[number]; start: number } | null =
+      null;
+    for (const paragraph of instance.getParagraphs({ fields: "result" })) {
+      const start = paragraph.acceptedText.indexOf(quote);
+      if (start < 0) continue;
+      if (match || paragraph.acceptedText.indexOf(quote, start + 1) >= 0) {
+        setQuoteStatus("引文出现多次，未自动定位。");
+        return;
       }
-      return locations;
-    });
-    if (matches.length !== 1) {
-      setQuoteStatus(
-        matches.length ? "引文出现多次，未自动定位。" : "未找到可定位的完整引文，请核对原文。",
-      );
+      match = { paragraph, start };
+    }
+    if (!match) {
+      setQuoteStatus("未找到可定位的完整引文，请核对原文。");
       return;
     }
-    const { paragraph, start } = matches[0]!;
+    const { paragraph, start } = match;
     const ranges = acceptedTextRanges(paragraph, start, start + quote.length);
     const range = ranges[0];
     if (
@@ -130,6 +129,7 @@ export default function DocxWorkspace({
       setQuoteStatus("引文无法显示或跳转，请核对原文。");
       return;
     }
+    quoteHighlighted.current = true;
     setQuoteStatus("已定位原文引文，请核对上下文。");
   }
 
@@ -273,7 +273,10 @@ export default function DocxWorkspace({
                   onChange={(change) => {
                     if (change.source) return;
                     quoteAttempted.current = true;
-                    editor.current?.getEditor()?.clearHighlights(QUOTE_HIGHLIGHT);
+                    if (quoteHighlighted.current) {
+                      editor.current?.getEditor()?.clearHighlights(QUOTE_HIGHLIGHT);
+                      quoteHighlighted.current = false;
+                    }
                     setQuoteStatus("");
                     retry.current = null;
                     setDirty(true);

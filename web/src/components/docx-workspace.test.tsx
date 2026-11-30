@@ -118,6 +118,8 @@ describe("DOCX workspace", () => {
     expect(mocks.highlight).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "修改正文" }));
     expect(mocks.clear).toHaveBeenCalledWith("review-frozen-quote");
+    await user.click(screen.getByRole("button", { name: "修改正文" }));
+    expect(mocks.clear).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/已定位原文引文/)).not.toBeInTheDocument();
     expect(mocks.upload).not.toHaveBeenCalled();
   });
@@ -143,6 +145,19 @@ describe("DOCX workspace", () => {
     expect(mocks.scroll).not.toHaveBeenCalled();
     expect(screen.getByText(quote)).toBeInTheDocument();
   });
+  it("stops scanning paragraphs after the second occurrence", async () => {
+    const user = userEvent.setup();
+    const unread = {
+      get acceptedText(): string {
+        throw new Error("scanned past duplicate");
+      },
+    };
+    mocks.paragraphs.mockReturnValue([{ acceptedText: "合同" }, { acceptedText: "合同" }, unread]);
+    open(true, "合同");
+    await user.click(await screen.findByRole("button", { name: "编辑器就绪" }));
+    expect(screen.getByText(/引文出现多次/)).toBeInTheDocument();
+    expect(mocks.highlight).not.toHaveBeenCalled();
+  });
   it("reports a failed scroll and removes the mark", async () => {
     const user = userEvent.setup();
     mocks.paragraphs.mockReturnValue([
@@ -165,6 +180,8 @@ describe("DOCX workspace", () => {
     await user.click(await screen.findByRole("button", { name: "编辑器就绪" }));
     expect(mocks.paragraphs).not.toHaveBeenCalled();
     expect(screen.queryByText(/原文引文/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "修改正文" }));
+    expect(mocks.clear).not.toHaveBeenCalled();
   });
 
   it("reads the authorized original and saves edits as a new version of the same material", async () => {
