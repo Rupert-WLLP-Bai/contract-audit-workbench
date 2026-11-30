@@ -593,7 +593,7 @@ test(
     const sourceMaterial = (await detail(page.request, caseID)).materials?.find(
       (item) => item.current_document_id === sourceDocumentID,
     );
-    expect(sourceMaterial).toBeDefined();
+    if (!sourceMaterial) throw new Error("Original material not found in case projection");
     const replacement = await body(
       await page.request.post(`${apiURL}/api/cases/${caseID}/documents`, {
         headers: {
@@ -603,7 +603,7 @@ test(
         multipart: {
           role: "draft_contract",
           intent: "replace",
-          material_id: sourceMaterial!.material_id,
+          material_id: sourceMaterial.material_id,
           replaces_document_id: sourceDocumentID,
           file: {
             name: supplementFile,
@@ -615,7 +615,7 @@ test(
       201,
     );
     const supplementID = String(replacement.id);
-    expect(replacement.material_id).toBe(sourceMaterial!.material_id);
+    expect(replacement.material_id).toBe(sourceMaterial.material_id);
     expect(replacement.version).toBe(2);
     const historyBeforeReceipt = rows(
       (
@@ -760,8 +760,11 @@ test(
     const eventTypes = rows(historyRaw.items).map((item) => String(item.type));
     expect(eventTypes).toEqual(["created", "received", "verified"]);
     const events = rows(historyRaw.items);
-    expect(record(events[0].request)).toEqual(requestItem);
-    expect(record(events[1].receipt)).toMatchObject({
+    const [createdEvent, receivedEvent] = events;
+    if (!createdEvent || !receivedEvent)
+      throw new Error("Expected request creation and receipt history");
+    expect(record(createdEvent.request)).toEqual(requestItem);
+    expect(record(receivedEvent.receipt)).toMatchObject({
       id: receiptID,
       request_id: requestID,
       case_id: caseID,

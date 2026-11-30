@@ -89,12 +89,12 @@ test(
       `${new URL(adminURL).origin}/admin/governed-knowledge/${id}/versions/${version.ref.version_id}`,
     );
     await expect(page.getByRole("heading", { name: "治理操作", exact: true })).toBeVisible();
-    for (const [action, button, status] of [
-      ["submit", "提交", "submitted"],
-      ["validate", "校验", "validated"],
-      ["approve", "批准", "approved"],
-      ["publish", "发布", "published"],
-    ]) {
+    for (const [button, status] of [
+      ["提交", "submitted"],
+      ["校验", "validated"],
+      ["批准", "approved"],
+      ["发布", "published"],
+    ] as const) {
       await page.locator("#knowledge-action-reason").fill(`验收${button}`);
       const response = page.waitForResponse(
         (r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${base}/commands`,
@@ -185,7 +185,7 @@ test(
       ["校验", "validated"],
       ["批准", "approved"],
       ["发布", "published"],
-    ]) {
+    ] as const) {
       await page.locator("#knowledge-action-reason").fill(`验收第二版${button}`);
       const command = page.waitForResponse(
         (r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${base2}/commands`,
