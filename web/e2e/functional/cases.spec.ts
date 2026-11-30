@@ -3,12 +3,22 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-30
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
-import { test, expect, operations, apiURL, webURL, body, uiLogin, detail } from "./helpers";
+import {
+  test,
+  expect,
+  operations,
+  apiURL,
+  webURL,
+  body,
+  uiLogin,
+  detail,
+  createCase,
+} from "./helpers";
 import { parseCaseList } from "../../src/api/parse";
 
 test(
@@ -61,20 +71,25 @@ test(
 
 test(
   "material UI uploads TXT and MD, exact originals, reparse and superseded versions",
-  operations("uploadDocument", "getOriginal", "reparseDocument", "getCase"),
+  {
+    tag: ["@core-live", "@core-documents"],
+    ...operations("uploadDocument", "getOriginal", "reparseDocument", "getCase"),
+  },
   async ({ page }) => {
     await uiLogin(page);
-    const created = await body(
-      await page.request.post(`${apiURL}/api/cases`, {
-        data: { title: `原件历史 ${Date.now()}`, contract_type: "procurement_ict" },
-      }),
-      201,
-    );
-    const caseID = String(created.id);
+    const caseID = await createCase(page.request, "原件历史");
     await page.goto(`${webURL}/cases/${caseID}`);
     const originalText = "采购文件要求质保36个月。😀\r\n合同总价100万元。";
-    async function register(role: string, filename: string, text: string) {
-      await page.getByLabel("材料角色", { exact: true }).selectOption(role);
+    async function register(role: string, filename: string, text: string, replace = false) {
+      await page.getByLabel("材料角色", { exact: true }).click();
+      await page
+        .getByTitle(role === "procurement" ? "采购文件" : "拟签合同", { exact: true })
+        .last()
+        .click();
+      if (replace) {
+        await page.getByLabel("材料操作", { exact: true }).click();
+        await page.getByTitle("替换选中的材料", { exact: true }).last().click();
+      }
       await page
         .getByLabel("文件", { exact: true })
         .setInputFiles({ name: filename, mimeType: "text/plain", buffer: Buffer.from(text) });
@@ -83,7 +98,9 @@ test(
           response.request().method() === "POST" &&
           response.url().endsWith(`/cases/${caseID}/documents`),
       );
-      await page.getByRole("button", { name: "上传", exact: true }).click();
+      await page
+        .getByRole("button", { name: replace ? "替换材料" : "新增材料", exact: true })
+        .click();
       expect((await saved).status()).toBe(201);
       await expect(page.getByText(filename, { exact: true })).toBeVisible();
     }
@@ -106,7 +123,7 @@ test(
             ?.parsed_document?.id,
       )
       .not.toBe(parsedID);
-    await register("procurement", "修订采购.txt", "采购文件要求质保48个月。");
+    await register("procurement", "修订采购.txt", "采购文件要求质保48个月。", true);
     const revised = await detail(page.request, caseID);
     expect(revised.documents.find((item) => item.id === doc.id)?.superseded).toBe(true);
     expect(revised.documents.find((item) => item.filename === "修订采购.txt")?.superseded).toBe(

@@ -3,14 +3,16 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-20
-// Revision: r3
+// Updated: 2026-11-30
+// Revision: r4
 // Copyright: See LICENSE
 // End file metadata.
 
 import { test, expect, type APIRequestContext, type APIResponse, type Page } from "playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { browserSessionCommandHeaders } from "../command-context";
 import {
   parseAcceptedReview,
   parseActor,
@@ -62,10 +64,22 @@ export async function login(
   expect(actor.id).toBe(username);
   return { actor, audience: raw.audience };
 }
-export async function uiLogin(page: Page, audience = "client") {
+export async function coreCommandHeaders(
+  api: APIRequestContext,
+  audience: "client" | "admin" = "client",
+  base = apiURL,
+) {
+  return browserSessionCommandHeaders(api, base, audience);
+}
+export async function uiLogin(
+  page: Page,
+  audience = "client",
+  username = "demo-admin",
+  password = "admin-demo",
+) {
   await page.goto(audience === "admin" ? adminURL : `${webURL}/login`);
-  await page.getByLabel("账号", { exact: true }).fill("demo-admin");
-  await page.getByLabel("密码", { exact: true }).fill("admin-demo");
+  await page.getByLabel("账号", { exact: true }).fill(username);
+  await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(
     page.getByRole("button", { name: audience === "admin" ? "退出" : "头像菜单", exact: true }),
@@ -74,6 +88,7 @@ export async function uiLogin(page: Page, audience = "client") {
 export async function createCase(api: APIRequestContext, title = "功能验收", telecom = false) {
   const created = await body(
     await api.post(`${apiURL}/api/cases`, {
+      headers: { ...(await coreCommandHeaders(api)), "Idempotency-Key": randomUUID() },
       data: {
         title: `${title} ${Date.now()}`,
         contract_type: telecom ? "service" : "procurement_ict",
@@ -96,6 +111,7 @@ export async function upload(
 ) {
   const created = await body(
     await api.post(`${apiURL}/api/cases/${caseID}/documents`, {
+      headers: { ...(await coreCommandHeaders(api)), "Idempotency-Key": randomUUID() },
       multipart: {
         role,
         file: {
@@ -117,9 +133,29 @@ export async function fixture(path: string) {
 export async function detail(api: APIRequestContext, caseID: string) {
   return parseCaseDetail(await body(await api.get(`${apiURL}/api/cases/${caseID}`)));
 }
+// OCR uploads are parsed on demand; this public command waits for the real parser.
+export async function parseDocument(api: APIRequestContext, caseID: string, documentID: string) {
+  await body(
+    await api.post(`${apiURL}/api/cases/${caseID}/documents/${documentID}/parse`, {
+      headers: await coreCommandHeaders(api),
+      data: {},
+    }),
+  );
+  const document = (await detail(api, caseID)).documents.find((item) => item.id === documentID);
+  expect(document?.parsed_document?.status, `parse ${documentID}: ${document?.parse_error}`).toBe(
+    "ready",
+  );
+  return document!;
+}
 export async function startReview(api: APIRequestContext, caseID: string) {
   const accepted = parseAcceptedReview(
-    await body(await api.post(`${apiURL}/api/cases/${caseID}/reviews`, { data: {} }), 202),
+    await body(
+      await api.post(`${apiURL}/api/cases/${caseID}/reviews`, {
+        headers: { ...(await coreCommandHeaders(api)), "Idempotency-Key": randomUUID() },
+        data: {},
+      }),
+      202,
+    ),
   );
   expect(accepted.attempt_id).toMatch(/^att_/);
   return accepted;
@@ -129,6 +165,7 @@ export async function waitWorkspace(
   caseID: string,
   runID: string,
   attemptID?: string | null,
+  expectedStates: readonly string[] = ["awaiting_human", "completed"],
 ): Promise<ReviewWorkspace> {
   const load = async () =>
     parseReviewWorkspace(
@@ -143,11 +180,30 @@ export async function waitWorkspace(
     .poll(
       async () => {
         ws = await load();
-        return ws.run.state;
+        const state = ws.run.state;
+        if (
+          test.info().tags.includes("@core-live") &&
+          /^(awaiting_human|completed)$/.test(state) &&
+          ws.review_attempts?.attempt.state !== "completed"
+        )
+          return "running";
+        return state;
       },
       { timeout: 150_000, intervals: [250, 500, 1000] },
     )
     .toMatch(/^(awaiting_human|completed|partial|failed|cancelled)$/);
+  if (test.info().tags.includes("@core-live")) {
+    expect(
+      expectedStates,
+      `unexpected review state ${ws.run.state}: ${JSON.stringify(ws.review_attempts?.attempt)}`,
+    ).toContain(ws.run.state);
+    if (ws.run.state === "awaiting_human" || ws.run.state === "completed") {
+      expect(ws.review_attempts?.attempt.state).toBe("completed");
+      expect(ws.review_attempts?.attempt.history_kind).toBe("frozen");
+    } else {
+      expect(ws.review_attempts?.attempt.state).toBe(ws.run.state);
+    }
+  }
   return ws;
 }
 export function assertAnchors(ws: ReviewWorkspace) {

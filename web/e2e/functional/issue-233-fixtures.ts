@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-05
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -216,6 +216,9 @@ export function mountNestedNavigation(element: HTMLElement): void {
 
 /** Every API request receives a local synthetic response or an explicit 404. */
 export async function installNavigationFixture(page: Page): Promise<NavigationFixture> {
+  const playwrightModule = "playwright/test";
+  const { test } = await import(/* @vite-ignore */ playwrightModule);
+  test.info().annotations.push({ type: "route-fixture", description: "navigation" });
   let release = () => {};
   const legalGate = new Promise<void>((resolve) => {
     release = resolve;

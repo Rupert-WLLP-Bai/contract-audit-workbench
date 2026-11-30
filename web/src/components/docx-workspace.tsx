@@ -3,14 +3,15 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-19
-// Updated: 2026-11-19
-// Revision: r1
+// Updated: 2026-11-30
+// Revision: r2
 // Copyright: See LICENSE
 // End file metadata.
 
 import { useEffect, useRef, useState } from "react";
 import { Button, Modal } from "antd";
 import { DocxEditor, type DocxEditorRef } from "@docx-editor.dev/react";
+import { acceptedTextRanges, type Editor } from "@docx-editor.dev/core";
 import "@docx-editor.dev/core/styles/editor.css";
 import zhCN from "@docx-editor.dev/i18n/zh-CN";
 import {
@@ -24,8 +25,10 @@ import { newIdempotencyKey } from "../api/idempotency";
 import { paths } from "../api/paths";
 import { useUploadDocument } from "../api/queries";
 import type { MaterialProjection } from "../api/types";
-import { verifyOriginalDigest } from "../features/review/original-source";
+import { OriginalReadError, verifyOriginalDigest } from "../features/review/original-source";
 import "./docx-workspace.css";
+
+const QUOTE_HIGHLIGHT = "review-frozen-quote";
 
 export default function DocxWorkspace({
   caseId,
@@ -33,6 +36,7 @@ export default function DocxWorkspace({
   filename,
   digest,
   material,
+  quote,
   canSave,
   onDirty,
   onClose,
@@ -42,6 +46,7 @@ export default function DocxWorkspace({
   filename: string;
   digest: string;
   material: MaterialProjection;
+  quote?: string;
   canSave: boolean;
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
@@ -52,6 +57,9 @@ export default function DocxWorkspace({
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [quoteStatus, setQuoteStatus] = useState("");
+  const quoteAttempted = useRef(false);
+  const quoteHighlighted = useRef(false);
   const context = useRef<ReturnType<typeof captureCommandContext> | null>(null);
   const retry = useRef<{ bytes: ArrayBuffer; key: string } | null>(null);
   const upload = useUploadDocument(caseId);
@@ -71,13 +79,61 @@ export default function DocxWorkspace({
         setBytes(source);
       }
     })().catch((cause: unknown) => {
-      if (!controller.signal.aborted) setError(errorMessage(cause));
+      if (!controller.signal.aborted) {
+        setError(cause instanceof OriginalReadError ? cause.message : errorMessage(cause));
+      }
     });
     return () => {
       controller.abort();
       onDirty(false);
     };
   }, [caseId, documentId, digest, onDirty]);
+
+  function locateQuote(instance: Editor) {
+    if (!quote || quoteAttempted.current) return;
+    quoteAttempted.current = true;
+    let match: { paragraph: ReturnType<Editor["getParagraphs"]>[number]; start: number } | null =
+      null;
+    for (const paragraph of instance.getParagraphs({ fields: "result" })) {
+      const start = paragraph.acceptedText.indexOf(quote);
+      if (start < 0) continue;
+      if (match || paragraph.acceptedText.indexOf(quote, start + 1) >= 0) {
+        setQuoteStatus("引文出现多次，未自动定位。");
+        return;
+      }
+      match = { paragraph, start };
+    }
+    if (!match) {
+      setQuoteStatus("未找到可定位的完整引文，请核对原文。");
+      return;
+    }
+    const { paragraph, start } = match;
+    const ranges = acceptedTextRanges(paragraph, start, start + quote.length);
+    const range = ranges[0];
+    if (
+      !range ||
+      ranges.length !== 1 ||
+      range.length !== quote.length ||
+      paragraph.text.slice(range.start, range.start + range.length) !== quote
+    ) {
+      setQuoteStatus("引文无法完整标记，请核对原文。");
+      return;
+    }
+    const result = instance.setHighlights(QUOTE_HIGHLIGHT, [{ ...range, expectedText: quote }], {
+      activeIndex: 0,
+    });
+    if (
+      result.applied !== 1 ||
+      result.unavailable !== 0 ||
+      !instance.scrollToBlock(range.blockId)
+    ) {
+      instance.clearHighlights(QUOTE_HIGHLIGHT);
+      setQuoteStatus("引文无法显示或跳转，请核对原文。");
+      return;
+    }
+    quoteHighlighted.current = true;
+    setQuoteStatus("已定位原文引文，请核对上下文。");
+  }
 
   async function output(): Promise<ArrayBuffer> {
     if (!context.current) throw new Error("登录上下文不可用，请重新打开文件。");
@@ -163,6 +219,12 @@ export default function DocxWorkspace({
       <div className="docx-workspace">
         <p>保存为新版本。页面可能重排，目录、页码和复杂对象请在 Word 中核对更新。</p>
         {error && <p role="alert">{error}</p>}
+        {quote && quoteStatus && (
+          <div role="status">
+            <p>{quoteStatus}</p>
+            <blockquote>{quote}</blockquote>
+          </div>
+        )}
         {saved ? (
           <p role="status">新版本已保存。请回到案件材料打开新版本。</p>
         ) : (
@@ -209,8 +271,15 @@ export default function DocxWorkspace({
                   locale="zh-CN"
                   i18n={zhCN}
                   menu={false}
+                  onReady={locateQuote}
                   onChange={(change) => {
                     if (change.source) return;
+                    quoteAttempted.current = true;
+                    if (quoteHighlighted.current) {
+                      editor.current?.getEditor()?.clearHighlights(QUOTE_HIGHLIGHT);
+                      quoteHighlighted.current = false;
+                    }
+                    setQuoteStatus("");
                     retry.current = null;
                     setDirty(true);
                     onDirty(true);

@@ -5,8 +5,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-03
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -14,7 +14,12 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -27,7 +32,10 @@ import (
 	"time"
 
 	"contractaudit/internal/accounts"
+	"contractaudit/internal/clmenvelope"
+	"contractaudit/internal/experienceclient"
 	"contractaudit/internal/httpapi"
+	"contractaudit/internal/localocr"
 	"contractaudit/internal/model"
 	"contractaudit/internal/modelgateway"
 	"contractaudit/internal/store"
@@ -39,8 +47,46 @@ import (
 // No test provider or browser route interception participates in this journey.
 func TestBrowserFunctionalLive(t *testing.T) {
 	t.Setenv("APP_ENV", "test")
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicDER, err := x509.MarshalPKIXPublicKey(publicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDir := t.TempDir()
+	privatePath, publicPath := filepath.Join(keyDir, "signing.pem"), filepath.Join(keyDir, "verification.pem")
+	if err := os.WriteFile(privatePath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(publicPath, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: publicDER}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EVIDENCE_SIGNING_KEY_FILE", privatePath)
+	t.Setenv("E2E_EVIDENCE_PUBLIC_KEY_FILE", publicPath)
 	t.Setenv("AGENT_PLANNER_MODE", "live")
 	t.Setenv("AGENT_PLANNER_TIMEOUT", "90s")
+	keyMaterial := func() string {
+		key := make([]byte, 32)
+		if _, err := rand.Read(key); err != nil {
+			t.Fatal(err)
+		}
+		return base64.StdEncoding.EncodeToString(key)
+	}
+	keys, err := json.Marshal(clmenvelope.LocalKeyConfig{Version: 1, Keys: []clmenvelope.LocalKeyEntry{
+		{TenantID: "local-demo", Purpose: "contract.supplier.restricted", Kind: clmenvelope.WrapKey, Ref: clmenvelope.KeyRef{ID: "functional-wrap", Version: 1}, MaterialBase64: keyMaterial(), Active: true},
+		{TenantID: "local-demo", Purpose: "contract.supplier.restricted", Kind: clmenvelope.FingerprintKey, Ref: clmenvelope.KeyRef{ID: "functional-fingerprint", Version: 1}, MaterialBase64: keyMaterial(), Active: true},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLM_ENVELOPE_KEYS", string(keys))
+	t.Setenv("CAW_APPROVAL_CREDENTIAL_KEY", keyMaterial())
 	cfg := model.FromEnv()
 	if strings.TrimSpace(os.Getenv("LLM_MODEL")) == "" || strings.TrimSpace(os.Getenv("OCR_MODEL")) == "" {
 		t.Fatal("functional live acceptance requires explicit LLM_MODEL and OCR_MODEL")
@@ -92,14 +138,53 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	st.UseModels(workerModels)
 	documents.UseModels(documentModels)
 	readOnly.UseModels(workerModels)
+	localConfig, localEnabled, err := localocr.FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ocrProfile := "vision-api"
+	if localEnabled {
+		engine, err := localocr.NewEngine(localConfig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.UseLocalOCR(engine)
+		documents.UseLocalOCR(engine)
+		readOnly.UseLocalOCR(engine)
+		ocrProfile = "mineru"
+	}
 	st.UseDocumentPreparer(documents)
 
 	clientPort, adminPort, portalPort := freePort(t), freePort(t), freePort(t)
 	clientURL, adminURL, portalURL := "http://127.0.0.1:"+clientPort, "http://127.0.0.1:"+adminPort, "http://127.0.0.1:"+portalPort
 	origins := []string{clientURL, adminURL, portalURL}
-	coreHandler := httpapi.Handler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true})
+	coreHandler := httpapi.Handler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true, IntakeUploader: store.NewDirectCaseIntakeUploader(st)})
+	gatewayKey, experienceWorkerKey := keyMaterial(), keyMaterial()
+	privateCoreHandler, err := httpapi.ServiceHandler(st, httpapi.Options{CORSOrigins: origins, Models: workerModels, Durable: true, ExperienceWorkerCredential: experienceWorkerKey}, "core", gatewayKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateCore := httptest.NewServer(privateCoreHandler)
+	t.Cleanup(privateCore.Close)
+	experienceAcceptor, err := experienceclient.New(privateCore.URL, experienceWorkerKey, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.UseExperienceResultAcceptor(experienceAcceptor)
 	documentHandler := httpapi.Handler(documents, httpapi.Options{CORSOrigins: origins, Models: documentModels, Durable: true})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		segments, valid := httpapi.RouteSegments(r.URL.EscapedPath())
+		if valid && len(segments) >= 4 && segments[0] == "api" && segments[1] == "cases" &&
+			(segments[3] == "experience-feedback" || segments[3] == "experience-candidates" || segments[3] == "experience-usage") {
+			request := r.Clone(r.Context())
+			request.Header.Set("X-Contract-Service-Key", gatewayKey)
+			privateCoreHandler.ServeHTTP(w, request)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/internal/") {
+			http.NotFound(w, r)
+			return
+		}
 		if strings.Contains(r.URL.Path, "/documents") || strings.HasSuffix(r.URL.Path, "/generations") {
 			documentHandler.ServeHTTP(w, r)
 			return
@@ -175,16 +260,17 @@ func TestBrowserFunctionalLive(t *testing.T) {
 	if filter := strings.TrimSpace(os.Getenv("E2E_FUNCTIONAL_GREP")); filter != "" {
 		command.Args = append(command.Args, "--grep", filter)
 	}
+	command.Args = append(command.Args, "--grep-invert", "@core-approval-oidc")
 	command.Dir = webRoot
 	command.Env = append(os.Environ(), "E2E_WEB="+clientURL, "E2E_API="+api.URL,
 		"E2E_ADMIN="+adminURL+"/admin/admin.html", "E2E_PORTAL="+portalURL+"/portal/portal.html",
 		"E2E_READONLY_API="+readOnlyHTTP.URL, "E2E_MISSING_API="+missingHTTP.URL,
-		"E2E_MODEL="+cfg.ChatModel, "E2E_PROVIDER="+cfg.BaseURL)
+		"E2E_MODEL="+cfg.ChatModel, "E2E_OCR_MODEL="+cfg.OCRModel, "E2E_OCR_PROFILE="+ocrProfile, "E2E_OCR_PROFILE_ID="+localConfig.ProfileID, "E2E_PROVIDER="+cfg.BaseURL)
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
 		t.Fatal(err)
 	}
-	reportPath := filepath.Join("..", "artifacts", "documents-functional", "feature-outcomes.json")
+	reportPath := functionalReportPath()
 	info, err := os.Stat(reportPath)
 	if err != nil || info.ModTime().Before(started) {
 		t.Fatal("Playwright did not produce a current feature result report")
@@ -194,10 +280,11 @@ func TestBrowserFunctionalLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	var report struct {
+		Status   string            `json:"suite_status"`
 		Features []json.RawMessage `json:"features"`
 		Counts   map[string]int    `json:"counts"`
 	}
-	if err := json.Unmarshal(reportBytes, &report); err != nil || len(report.Features) == 0 || report.Counts["PASS"] != len(report.Features) {
+	if err := json.Unmarshal(reportBytes, &report); err != nil || report.Status != "passed" || len(report.Features) == 0 || report.Counts["PASS"] != len(report.Features) {
 		t.Fatal("Playwright feature outcomes are empty, failed, or unexecuted")
 	}
 	// FromOCR is internal parsed provenance, intentionally absent from the
@@ -244,4 +331,13 @@ func TestBrowserFunctionalLive(t *testing.T) {
 			t.Fatalf("verified %d image artifacts, want %d selected image cases", verifiedImages, expectedImages)
 		}
 	}
+}
+
+// functionalReportPath keeps the legacy report for ordinary callers and isolates core profiles.
+func functionalReportPath() string {
+	root := filepath.Join("..", "artifacts", "documents-functional")
+	if profile := os.Getenv("E2E_REPORT_PROFILE"); profile != "" {
+		return filepath.Join(root, os.Getenv("E2E_RUN_ID"), profile, "feature-outcomes.json")
+	}
+	return filepath.Join(root, "feature-outcomes.json")
 }

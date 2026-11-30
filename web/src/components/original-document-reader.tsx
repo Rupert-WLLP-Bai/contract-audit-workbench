@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-04
-// Updated: 2026-11-20
-// Revision: r7
+// Updated: 2026-11-30
+// Revision: r8
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,7 +18,7 @@ export interface OriginalReadScope {
   contextKey: string;
   digests: ReadonlyMap<string, string>;
   editableDocumentIds?: ReadonlySet<string>;
-  editDocument?: (documentId: string) => void;
+  editDocument?: (documentId: string, range?: { start: number; end: number }) => void;
 }
 
 export const OriginalSourceContext = createContext<OriginalReadScope | null>(null);
@@ -57,6 +57,7 @@ export function OriginalDocumentReader({
     sourceLabel: string;
     quote: string;
     page: number | null;
+    range: { start: number; end: number };
   } | null;
   focusRange?: { start: number; end: number } | null;
   onClearKeyClause?: () => void;
@@ -100,6 +101,20 @@ export function OriginalDocumentReader({
       mark.scrollIntoView({ block: "center" });
     }
   }, [effectiveMode, focusRange?.start, keyClauseId, quoteIdentity]);
+  function editDocument() {
+    let range: { start: number; end: number } | undefined;
+    if (keyClause) {
+      range = keyClause.range;
+    } else if (focusRange) {
+      range = focusRange;
+    } else if (quotes.length > 0) {
+      const first = quotes[0]!;
+      if (quotes.every((quote) => quote.start === first.start && quote.end === first.end)) {
+        range = first;
+      }
+    }
+    scope.editDocument?.(documentId, range && { start: range.start, end: range.end });
+  }
   return (
     <section
       ref={reader}
@@ -108,7 +123,7 @@ export function OriginalDocumentReader({
     >
       <div className="original-reader-modes" role="group" aria-label="原文显示方式">
         {scope.editableDocumentIds?.has(documentId) && (
-          <Button onClick={() => scope.editDocument?.(documentId)}>编辑合同修改稿</Button>
+          <Button onClick={editDocument}>编辑合同修改稿</Button>
         )}
         <Button
           aria-pressed={effectiveMode === "original"}

@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-11-05
-// Updated: 2026-11-20
-// Revision: r4
+// Updated: 2026-11-30
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -81,6 +81,9 @@ export type FixtureMode = "empty" | "editable" | "readonly";
 
 /** Answer only explicitly enumerated read endpoints, and never send writes to the server. */
 export async function installContractFixture(page: Page, mode: FixtureMode, references = false) {
+  const playwrightModule = "playwright/test";
+  const { test } = await import(/* @vite-ignore */ playwrightModule);
+  test.info().annotations.push({ type: "route-fixture", description: "contract" });
   const unmatched: string[] = [];
   const blocked: string[] = [];
   const referenceRequests: string[] = [];

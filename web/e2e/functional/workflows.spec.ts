@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-28
-// Updated: 2026-11-20
-// Revision: r6
+// Updated: 2026-11-30
+// Revision: r7
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -18,6 +18,7 @@ import {
   expect,
   operations,
   apiURL,
+  coreCommandHeaders,
   webURL,
   adminURL,
   body,
@@ -32,281 +33,11 @@ import {
   rows,
   type APIRequestContext,
 } from "./helpers";
-import {
-  parseRulePackDetail,
-  type RulePackDetail,
-  type RulePackManifestInput,
-} from "../../src/api/rulepacks";
 import { parseAcceptedReview, parseReportRecord, parseReviewWorkspace } from "../../src/api/parse";
-import {
-  parseKnowledgeVersion,
-  type KnowledgeContent,
-  type KnowledgeVersion,
-} from "../../src/api/governed-knowledge";
+import { parseKnowledgeVersion } from "../../src/api/governed-knowledge";
+import { publishPack, createPolicy, advancePolicy } from "./governed-policy";
 import { paths } from "../../src/api/paths";
 import type { Locator, Page } from "playwright/test";
-
-const ENT = { business_line: "ENT", scenario: "telecom_dedicated_line", contract_type: "service" };
-const POLICY_STATEMENTS = [
-  { ruleID: "ENT-TECH-BW-001", quote: "带宽不低于100 Mbit/s", suffix: "" },
-  {
-    ruleID: "ENT-TECH-SLA-001",
-    quote: "月可用率不低于99.9%",
-    suffix:
-      "，统计周期为自然月，时区Asia/Shanghai，公历gregorian，故障口径all_service_unavailability，无排除项",
-  },
-  { ruleID: "ENT-COM-ADV-001", quote: "预付款比例不超过1/3", suffix: "，预付款以合同总额为基础" },
-] as const;
-type Rule = RulePackManifestInput["rules"][number];
-
-function rule(
-  ruleID: string,
-  domain: string,
-  capabilityID: string,
-  comparator: Rule["comparator"],
-  threshold: Rule["threshold"],
-  fact: Rule["required_fact"],
-  tenant: string,
-  authorityID: string,
-  authorityVersion: string,
-): Rule {
-  return {
-    rule_id: ruleID,
-    version: "1",
-    domain,
-    capability_id: capabilityID,
-    mandatory: true,
-    business_scope: ENT,
-    tenant_id: tenant,
-    comparator,
-    threshold,
-    required_fact: fact,
-    authority_sources: [{ id: authorityID, version: authorityVersion, kind: "internal_policy" }],
-  };
-}
-
-function manifest(
-  id: string,
-  version: string,
-  tenant: string,
-  authorityID: string,
-  authorityVersion: string,
-): RulePackManifestInput {
-  return {
-    schema_version: "rulepack/v1",
-    id,
-    version,
-    tenant_id: tenant,
-    effective_from: "2020-01-01T00:00:00Z",
-    effective_until: "2100-01-01T00:00:00Z",
-    rules: [
-      rule(
-        "ENT-TECH-BW-001",
-        "technical",
-        "dedicated_line.minimum_bandwidth",
-        "minimum_bandwidth",
-        { value: "100", unit: "Mbit/s" },
-        {
-          dimension: "minimum_bandwidth",
-          source_roles: ["draft_contract"],
-          object_required: true,
-          unit_family: "bandwidth_decimal",
-          exclusions: null,
-        },
-        tenant,
-        authorityID,
-        authorityVersion,
-      ),
-      rule(
-        "ENT-TECH-SLA-001",
-        "technical",
-        "dedicated_line.monthly_availability",
-        "monthly_sla",
-        { value: "99.9", unit: "percent" },
-        {
-          dimension: "monthly_availability",
-          source_roles: ["draft_contract"],
-          object_required: true,
-          unit_family: "percentage",
-          measurement_window: "calendar_month",
-          time_zone: "Asia/Shanghai",
-          calendar: "gregorian",
-          outage_definition: "all_service_unavailability",
-          exclusions: [],
-        },
-        tenant,
-        authorityID,
-        authorityVersion,
-      ),
-      rule(
-        "ENT-COM-ADV-001",
-        "commercial",
-        "payment.advance_ratio.ceiling",
-        "advance_payment_ceiling",
-        { value: "1/3", unit: "ratio", basis: "contract_total" },
-        {
-          dimension: "advance_payment_ratio",
-          source_roles: ["draft_contract"],
-          object_required: true,
-          unit_family: "ratio",
-          basis: "contract_total",
-          exclusions: null,
-        },
-        tenant,
-        authorityID,
-        authorityVersion,
-      ),
-    ],
-  };
-}
-
-function policyContent(pack: RulePackDetail, knowledgeID: string, title: string): KnowledgeContent {
-  let bodyText = "";
-  const spans: { rule_id: string; start: number; end: number; quote: string }[] = [];
-  for (const statement of POLICY_STATEMENTS) {
-    const start = Array.from(bodyText).length;
-    bodyText += statement.quote + statement.suffix + "。";
-    spans.push({
-      rule_id: statement.ruleID,
-      start,
-      end: start + Array.from(statement.quote).length,
-      quote: statement.quote,
-    });
-  }
-  const summary = pack.pack;
-  return {
-    knowledge_id: knowledgeID,
-    version: "1",
-    kind: "policy",
-    title,
-    body: bodyText,
-    summary: "核验带宽、可用率和预付款比例",
-    source_type: "reference",
-    source_reference: "功能验收政策来源",
-    scope: ENT,
-    valid_from: "2020-01-01T00:00:00Z",
-    valid_until: "2100-01-01T00:00:00Z",
-    applicability: null,
-    exclusions: null,
-    binding: {
-      pack_id: summary.id,
-      pack_version: summary.version,
-      pack_content_hash: summary.content_hash,
-      pack_snapshot_digest: summary.snapshot_sha256,
-      compiler_ref: "governed-rulepack/v1",
-      extraction_compiler_ref: "governed-policy-threshold/v1",
-      rule_ids: POLICY_STATEMENTS.map((statement) => statement.ruleID),
-      source_spans: spans,
-      candidate_diff: "规则差异已审阅",
-      validation_evidence: "规则包校验通过",
-    },
-  };
-}
-
-async function publishPack(
-  api: APIRequestContext,
-  packID: string,
-  authorityID: string,
-  tenant: string,
-  stamp: number,
-): Promise<RulePackDetail> {
-  const base = `${apiURL}/api/admin/rulepacks/${encodeURIComponent(packID)}/versions/1`;
-  const created = parseRulePackDetail(
-    await body(
-      await api.post(`${apiURL}/api/admin/rulepacks`, {
-        data: { manifest: manifest(packID, "1", tenant, authorityID, "1") },
-      }),
-      201,
-    ),
-  );
-  const validated = parseRulePackDetail(
-    await body(
-      await api.post(`${base}/validate`, { data: { expected_revision: created.pack.revision } }),
-      200,
-    ),
-  );
-  const approved = parseRulePackDetail(
-    await body(
-      await api.post(`${base}/approve`, {
-        data: {
-          expected_revision: validated.pack.revision,
-          expected_content_hash: validated.pack.content_hash,
-        },
-      }),
-      200,
-    ),
-  );
-  const published = parseRulePackDetail(
-    await body(
-      await api.post(`${base}/publish`, {
-        data: {
-          expected_revision: approved.pack.revision,
-          expected_pointer_revision: approved.pack.active_pointer_revision,
-        },
-        headers: { "Idempotency-Key": `rulepack-publish-${packID}-${stamp}` },
-      }),
-      200,
-    ),
-  );
-  expect(validated.pack.status).toBe("validated");
-  expect(approved.pack.status).toBe("approved");
-  expect(published.pack.status).toBe("published");
-  expect(published.pack.is_active).toBe(true);
-  return published;
-}
-
-async function createPolicy(
-  api: APIRequestContext,
-  pack: RulePackDetail,
-  knowledgeID: string,
-  title: string,
-): Promise<KnowledgeVersion> {
-  const created = parseKnowledgeVersion(
-    await body(
-      await api.post(`${apiURL}/api/admin/governed-knowledge`, {
-        data: { content: policyContent(pack, knowledgeID, title) },
-        headers: { "Idempotency-Key": `knowledge-create-${knowledgeID}` },
-      }),
-      201,
-    ),
-  );
-  expect(created.ref.knowledge_id).toBe(knowledgeID);
-  expect(created.status).toBe("draft");
-  return created;
-}
-
-async function advancePolicy(
-  api: APIRequestContext,
-  created: KnowledgeVersion,
-  actions: readonly string[],
-  prefix: string,
-): Promise<KnowledgeVersion> {
-  const statuses: Record<string, string> = {
-    submit: "submitted",
-    validate: "validated",
-    approve: "approved",
-    publish: "published",
-  };
-  const path = `${apiURL}/api/admin/governed-knowledge/${encodeURIComponent(created.ref.knowledge_id)}/versions/${encodeURIComponent(created.ref.version_id)}/commands`;
-  let current = created;
-  for (const action of actions) {
-    const response = await api.post(path, {
-      data: {
-        action,
-        expected_revision: current.revision,
-        expected_content_sha256: created.ref.content_sha256,
-        expected_pointer_revision: current.pointer_revision,
-        reason: `${prefix} ${action} 依据`,
-      },
-      headers: { "Idempotency-Key": `${prefix}-${action}` },
-    });
-    const raw = await response.text();
-    expect(response.status(), `${response.url()}: ${raw}`).toBe(200);
-    current = parseKnowledgeVersion(JSON.parse(raw));
-    expect(current.status).toBe(statuses[action]);
-  }
-  return current;
-}
 
 async function selectAll(locator: Locator): Promise<void> {
   await locator.evaluate((element) => {
@@ -722,22 +453,25 @@ test(
 
 test(
   "evidence request, receipt, later review and verification",
-  operations(
-    "createSession",
-    "createCase",
-    "uploadDocument",
-    "addCaseMember",
-    "startReview",
-    "getWorkspace",
-    "getCase",
-    "getWorkbench",
-    "createWorkbenchTask",
-    "createEvidenceRequest",
-    "submitEvidenceReceipt",
-    "verifyEvidenceRequest",
-    "listEvidenceRequests",
-    "listEvidenceRequestHistory",
-  ),
+  {
+    tag: ["@core-live", "@core-governance"],
+    ...operations(
+      "createSession",
+      "createCase",
+      "uploadDocument",
+      "addCaseMember",
+      "startReview",
+      "getWorkspace",
+      "getCase",
+      "getWorkbench",
+      "createWorkbenchTask",
+      "createEvidenceRequest",
+      "submitEvidenceReceipt",
+      "verifyEvidenceRequest",
+      "listEvidenceRequests",
+      "listEvidenceRequestHistory",
+    ),
+  },
   async ({ page, request }, testInfo) => {
     test.setTimeout(360_000);
     page.setDefaultTimeout(30_000);
@@ -752,7 +486,7 @@ test(
       `warranty-procurement-${stamp}.txt`,
       "采购文件要求质保36个月。",
     );
-    await upload(
+    const sourceDocumentID = await upload(
       request,
       caseID,
       "draft_contract",
@@ -761,6 +495,7 @@ test(
     );
     for (const actorID of ["demo-reviewer", "demo-clerk"]) {
       const response = await request.post(`${apiURL}/api/cases/${caseID}/members`, {
+        headers: await coreCommandHeaders(request),
         data: { actor_id: actorID },
       });
       const responseText = await response.text();
@@ -770,7 +505,7 @@ test(
     const sourceWorkspace = await waitWorkspace(request, caseID, source.id, source.attempt_id);
     const sourceAttempt = sourceWorkspace.review_attempts?.attempt;
     expect(sourceAttempt?.history_kind).toBe("frozen");
-    expect(["completed", "partial"]).toContain(sourceAttempt?.state);
+    expect(sourceAttempt?.state).toBe("completed");
     const counts = new Map<string, number>();
     for (const item of sourceWorkspace.evaluations ?? [])
       counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
@@ -787,6 +522,7 @@ test(
       `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
     );
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const panel = page.locator('section[aria-label="补充材料请求"]');
     await expect(panel).toBeVisible();
     const missingSelect = panel.getByRole("combobox", { name: "缺失检查" });
@@ -837,16 +573,63 @@ test(
     const requestItem = rows(listRaw.items).find((item) => item.question === question);
     if (!requestItem) throw new Error("The new evidence request was not returned by the API");
     const requestID = String(requestItem.id);
+    expect(requestItem).toMatchObject({
+      case_id: caseID,
+      source_run_id: source.id,
+      source_attempt_id: source.attempt_id,
+      assignee_id: "demo-reviewer",
+      created_by: "demo-admin",
+    });
     expect(requestItem.status).toBe("open");
     expect(requestItem.material_role).toBe("draft_contract");
     expect(requestItem.verification_condition).toBe("conflict");
     expect(record(requestItem.source_evaluation).id).toBe(warranty.id);
     const supplementFile = `warranty-supplement-${stamp}.txt`;
     const supplementText = "拟签合同约定质保24个月。";
-    await upload(request, caseID, "draft_contract", supplementFile, supplementText);
+    await page.goto(webURL);
+    await page.getByRole("button", { name: "头像菜单" }).click();
+    await page.getByRole("button", { name: "退出", exact: true }).click();
+    await uiLogin(page, "client", "demo-clerk", "clerk-demo");
+    const sourceMaterial = (await detail(page.request, caseID)).materials?.find(
+      (item) => item.current_document_id === sourceDocumentID,
+    );
+    if (!sourceMaterial) throw new Error("Original material not found in case projection");
+    const replacement = await body(
+      await page.request.post(`${apiURL}/api/cases/${caseID}/documents`, {
+        headers: {
+          ...(await coreCommandHeaders(page.request)),
+          "Idempotency-Key": `supplement-${stamp}`,
+        },
+        multipart: {
+          role: "draft_contract",
+          intent: "replace",
+          material_id: sourceMaterial.material_id,
+          replaces_document_id: sourceDocumentID,
+          file: {
+            name: supplementFile,
+            mimeType: "text/plain",
+            buffer: Buffer.from(supplementText),
+          },
+        },
+      }),
+      201,
+    );
+    const supplementID = String(replacement.id);
+    expect(replacement.material_id).toBe(sourceMaterial.material_id);
+    expect(replacement.version).toBe(2);
+    const historyBeforeReceipt = rows(
+      (
+        await body(
+          await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests/${requestID}/history`),
+        )
+      ).items,
+    );
 
-    await page.reload();
+    await page.goto(
+      `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
+    );
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const panelAfterUpload = page.locator('section[aria-label="补充材料请求"]');
     const cardAfterUpload = panelAfterUpload.locator("li").filter({ hasText: question }).first();
     await expect(
@@ -871,10 +654,25 @@ test(
     const receiptText = await receiptResponse.text();
     expect(receiptResponse.status(), `${receiptResponse.url()}: ${receiptText}`).toBe(201);
     const receiptID = String(record(record(JSON.parse(receiptText)).receipt).id);
+    const receipt = record(record(JSON.parse(receiptText)).receipt);
+    expect(receipt).toMatchObject({
+      request_id: requestID,
+      case_id: caseID,
+      document_id: supplementID,
+    });
+    expect(receipt.submitted_by).toBe("demo-clerk");
     await expect(cardAfterUpload.getByText("已提交，待复核", { exact: true })).toBeVisible({
       timeout: 30_000,
     });
 
+    await page.goto(webURL);
+    await page.getByRole("button", { name: "头像菜单" }).click();
+    await page.getByRole("button", { name: "退出", exact: true }).click();
+    await uiLogin(page);
+    await page.goto(
+      `${webURL}/cases/${encodeURIComponent(caseID)}/reviews/${encodeURIComponent(source.id)}?attempt_id=${encodeURIComponent(source.attempt_id)}`,
+    );
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     await expect(
       cardAfterUpload.getByRole("heading", { name: "发起后续审查", exact: true }),
     ).toBeVisible();
@@ -887,16 +685,14 @@ test(
     await cardAfterUpload.getByRole("button", { name: "发起后续审查", exact: true }).click();
     const startLaterResponse = await startLaterWait;
     const startLaterText = await startLaterResponse.text();
-    expect([201, 202], `${startLaterResponse.url()}: ${startLaterText}`).toContain(
-      startLaterResponse.status(),
-    );
+    expect(startLaterResponse.status(), `${startLaterResponse.url()}: ${startLaterText}`).toBe(202);
     const later = parseAcceptedReview(JSON.parse(startLaterText));
     await page.waitForURL((url) => url.pathname.includes(`/reviews/${later.id}`), {
       timeout: 30_000,
     });
     const laterWorkspace = await waitWorkspace(request, caseID, later.id, later.attempt_id);
     expect(laterWorkspace.review_attempts?.attempt?.history_kind).toBe("frozen");
-    expect(["completed", "partial"]).toContain(laterWorkspace.review_attempts?.attempt?.state);
+    expect(laterWorkspace.review_attempts?.attempt?.state).toBe("completed");
     const conflict = (laterWorkspace.evaluations ?? []).find(
       (item) => item.domain === "warranty" && item.relation === "conflict",
     );
@@ -904,6 +700,7 @@ test(
 
     await page.reload();
     await expect(page.getByRole("region", { name: "审查工作区" })).toBeVisible();
+    await page.getByRole("button", { name: "补充材料", exact: true }).click();
     const laterPanel = page.locator('section[aria-label="补充材料请求"]');
     const laterCard = laterPanel.locator("li").filter({ hasText: question }).first();
     await expect(laterCard.getByText("已提交，待复核", { exact: true })).toBeVisible({
@@ -918,7 +715,9 @@ test(
     await laterCard.getByRole("combobox", { name: "选择本次审查材料" }).click();
     await expect(visibleOption(page, supplementFile)).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Enter");
-    await selectAll(laterCard.getByLabel("本次审查使用的原文", { exact: true }));
+    const originalText = laterCard.getByLabel("本次审查使用的原文", { exact: true });
+    await originalText.click();
+    await originalText.press("Control+A");
     await expect(laterCard.getByText(/已选引用：/)).toBeVisible();
     await expect(laterCard.locator("blockquote").filter({ hasText: supplementText })).toBeVisible();
     await laterCard.getByLabel("核验理由", { exact: true }).fill(`核对回执材料与送审原文 ${stamp}`);
@@ -945,25 +744,66 @@ test(
     const finalPanel = page.locator('section[aria-label="补充材料请求"]');
     const finalCard = finalPanel.locator("li").filter({ hasText: question }).first();
     await expect(finalCard.getByText("已核验", { exact: true })).toBeVisible({ timeout: 60_000 });
-    const historyHeader = page.getByText("处理记录", { exact: true }).first();
-    if (await historyHeader.count()) await historyHeader.click({ force: true });
-    await page.waitForTimeout(500);
-    const finalText = await page.locator("body").innerText();
-    expect(finalText).toContain("创建请求");
-    expect(finalText).toContain("提交回执");
-    expect(finalText).toContain("完成核验");
     const historyRaw = await body(
       await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests/${requestID}/history`),
     );
+    expect(rows(historyRaw.items).slice(0, historyBeforeReceipt.length)).toEqual(
+      historyBeforeReceipt,
+    );
+    const sourceAgain = await waitWorkspace(request, caseID, source.id, source.attempt_id);
+    expect(sourceAgain.execution?.attempt?.input_hash).toBe(
+      sourceWorkspace.execution?.attempt?.input_hash,
+    );
+    expect(sourceAgain.execution?.attempt?.output_hash).toBe(
+      sourceWorkspace.execution?.attempt?.output_hash,
+    );
     const eventTypes = rows(historyRaw.items).map((item) => String(item.type));
-    expect(eventTypes).toEqual(expect.arrayContaining(["created", "received", "verified"]));
+    expect(eventTypes).toEqual(["created", "received", "verified"]);
+    const events = rows(historyRaw.items);
+    const [createdEvent, receivedEvent] = events;
+    if (!createdEvent || !receivedEvent)
+      throw new Error("Expected request creation and receipt history");
+    expect(record(createdEvent.request)).toEqual(requestItem);
+    expect(record(receivedEvent.receipt)).toMatchObject({
+      id: receiptID,
+      request_id: requestID,
+      case_id: caseID,
+      document_id: supplementID,
+      submitted_by: "demo-clerk",
+    });
+    expect(events.map((event) => event.actor_id)).toEqual([
+      "demo-admin",
+      "demo-clerk",
+      "demo-admin",
+    ]);
     const finalListRaw = await body(
       await request.get(`${apiURL}/api/cases/${caseID}/evidence-requests`),
     );
     const finalItem = rows(finalListRaw.items).find((item) => item.id === requestID);
     expect(finalItem?.status).toBe("verified");
     const verification = record(finalItem?.verification);
-    expect(verification.relation).toBe("conflict");
+    expect(finalItem).toMatchObject({
+      case_id: caseID,
+      source_run_id: source.id,
+      source_attempt_id: source.attempt_id,
+      source_evaluation: requestItem.source_evaluation,
+    });
+    expect(verification).toMatchObject({
+      run_id: later.id,
+      attempt_id: later.attempt_id,
+      evaluation_id: conflict.id,
+      receipt_id: receiptID,
+      relation: "conflict",
+      verified_by: "demo-admin",
+    });
+    expect(rows(verification.evidence)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ document_id: supplementID, quote: supplementText }),
+      ]),
+    );
+    expect(sourceAgain.documents.map((document) => document.id)).toContain(sourceDocumentID);
+    expect(sourceAgain.documents.map((document) => document.id)).not.toContain(supplementID);
+    expect(laterWorkspace.documents.map((document) => document.id)).toContain(supplementID);
     const panelText = await finalPanel.innerText();
     expect(panelText).not.toMatch(/parsed_/i);
     expect(panelText).not.toMatch(/normalized/i);

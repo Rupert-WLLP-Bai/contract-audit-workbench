@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-15
-// Revision: r2
+// Updated: 2026-11-30
+// Revision: r3
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -28,10 +28,15 @@ function record(value: unknown): Record<string, unknown> {
 export default class FunctionalReporter implements Reporter {
   private suite!: Suite;
   private outcomes = new Map<string, string>();
+  private routeFixtures = new Map<string, string[]>();
   onBegin(_config: FullConfig, suite: Suite) {
     this.suite = suite;
   }
   onTestEnd(test: TestCase, result: TestResult) {
+    const fixtures = result.annotations
+      .filter((annotation) => annotation.type === "route-fixture")
+      .map((annotation) => annotation.description || "unspecified");
+    if (fixtures.length) this.routeFixtures.set(test.id, fixtures);
     this.outcomes.set(
       test.id,
       result.status === "passed" ? "PASS" : result.status === "skipped" ? "NOT_RUN" : "FAIL",
@@ -45,6 +50,13 @@ export default class FunctionalReporter implements Reporter {
     const tests = this.suite.allTests().map((test) => ({
       feature: test.titlePath().slice(1).join(" > "),
       location: `${test.location.file.replace(root + "/", "")}:${test.location.line}`,
+      classification: this.routeFixtures.has(test.id)
+        ? "fixture"
+        : test.tags.includes("@core-live")
+          ? "core-live"
+          : "functional",
+      route_fixtures: this.routeFixtures.get(test.id) || [],
+      tags: test.tags,
       operations: test.annotations.filter((a) => a.type === "operation").map((a) => a.description!),
       requirements: /pdf/i.test(test.title)
         ? ["DOC-02", "DOC-03", "NX-PARSE-001", "NX-PARSE-002", "AC-17", "AC-18"]
@@ -53,7 +65,11 @@ export default class FunctionalReporter implements Reporter {
           : /^Standalone (PNG|JPEG)/.test(test.title)
             ? ["DOC-03", "CA-002", "CA-004"]
             : [],
-      outcome: this.outcomes.get(test.id) || "NOT_RUN",
+      test_outcome: this.outcomes.get(test.id) || "NOT_RUN",
+      outcome:
+        this.routeFixtures.has(test.id) && test.tags.includes("@core-live")
+          ? "FAIL"
+          : this.outcomes.get(test.id) || "NOT_RUN",
     }));
     const operations = Object.entries(record(spec.paths)).flatMap(([path, value]) =>
       Object.entries(record(value))
@@ -68,6 +84,9 @@ export default class FunctionalReporter implements Reporter {
             path,
             operation_id: operationID,
             tests: mapped.map((test) => test.feature),
+            live_tests: mapped
+              .filter((test) => test.classification === "core-live" && test.outcome === "PASS")
+              .map((test) => test.feature),
             outcome:
               mapped.length === 0 || mapped.every((test) => test.outcome === "NOT_RUN")
                 ? "NOT_RUN"
@@ -77,21 +96,45 @@ export default class FunctionalReporter implements Reporter {
           };
         }),
     );
+    const rejected =
+      tests.length === 0 ||
+      tests.some((test) => test.outcome !== "PASS") ||
+      tests.some(
+        (test) => test.tags.includes("@core-live") && test.classification !== "core-live",
+      ) ||
+      (!process.env.E2E_FUNCTIONAL_GREP &&
+        operations.some((operation) => operation.outcome === "NOT_RUN"));
     const target = resolve(root, "artifacts/documents-functional");
     mkdirSync(target, { recursive: true });
     const report =
       JSON.stringify(
         {
           generated_at: new Date().toISOString(),
-          suite_status: result.status,
+          suite_status: rejected ? "failed" : result.status,
+          profile: process.env.E2E_REPORT_PROFILE || "functional",
           run_id: process.env.E2E_RUN_ID,
           selected_filter: process.env.E2E_FUNCTIONAL_GREP || null,
-          model: process.env.E2E_MODEL,
-          provider: process.env.E2E_PROVIDER,
+          chat_model: process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_MODEL,
+          ocr_profile:
+            process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_OCR_PROFILE,
+          ocr_profile_id:
+            process.env.E2E_REPORT_PROFILE === "oidc"
+              ? null
+              : process.env.E2E_OCR_PROFILE_ID || null,
+          ocr_model:
+            process.env.E2E_REPORT_PROFILE !== "oidc" &&
+            process.env.E2E_OCR_PROFILE === "vision-api"
+              ? process.env.E2E_OCR_MODEL
+              : null,
+          provider: process.env.E2E_REPORT_PROFILE === "oidc" ? null : process.env.E2E_PROVIDER,
           data_class: "synthetic",
-          runtime: "real HTTP/PostgreSQL/durable worker/Model Gateway/live model/Chromium",
+          runtime:
+            process.env.E2E_REPORT_PROFILE === "oidc"
+              ? "real HTTP/PostgreSQL/loopback OIDC/authenticated sessions/Chromium; no model or OCR"
+              : "real HTTP/PostgreSQL/durable worker/Model Gateway/configured model/Chromium; fixture features are classified separately",
           features: tests,
           operations,
+          operation_mapping: "Declared test annotations, not observed HTTP requests",
           counts: Object.fromEntries(
             ["PASS", "FAIL", "NOT_RUN"].map((status) => [
               status,
@@ -99,21 +142,22 @@ export default class FunctionalReporter implements Reporter {
             ]),
           ),
           limitations: [
-            "Positive real OIDC browser results are recorded separately in oidc-browser/results.json",
+            "OIDC ledger and ordinary functional profiles have separate evidence",
             "Business UAT and future planned use cases are outside functional implementation coverage",
           ],
         },
         null,
         2,
       ) + "\n";
-    writeFileSync(resolve(target, "feature-outcomes.json"), report);
-    const runTarget = resolve(target, process.env.E2E_RUN_ID!);
+    if (!process.env.E2E_REPORT_PROFILE || process.env.E2E_REPORT_PROFILE === "ordinary")
+      writeFileSync(resolve(target, "feature-outcomes.json"), report);
+    const runTarget = resolve(
+      target,
+      process.env.E2E_RUN_ID!,
+      ...(process.env.E2E_REPORT_PROFILE ? [process.env.E2E_REPORT_PROFILE] : []),
+    );
     mkdirSync(runTarget, { recursive: true });
     writeFileSync(resolve(runTarget, "feature-outcomes.json"), report);
-    if (
-      !process.env.E2E_FUNCTIONAL_GREP &&
-      operations.some((operation) => operation.outcome === "NOT_RUN")
-    )
-      return { status: "failed" as const };
+    if (rejected) return { status: "failed" as const };
   }
 }

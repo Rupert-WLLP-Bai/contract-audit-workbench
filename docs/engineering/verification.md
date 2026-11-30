@@ -3,8 +3,8 @@
 <!-- Author: Bai Junhao <baijunhao@cq.chinamobile.com> -->
 <!-- Contact: +86 13617696321 -->
 <!-- Created: 2026-11-01 -->
-<!-- Updated: 2026-11-28 -->
-<!-- Revision: r7 -->
+<!-- Updated: 2026-11-30 -->
+<!-- Revision: r8 -->
 <!-- Copyright: See LICENSE -->
 <!-- End file metadata. -->
 
@@ -85,6 +85,20 @@ go test -tags browser -run '^TestBrowserTelecomC1BFullJourney$' -count=1 -v ./e2
 此旅程使用确定性模型夹具与本地测试服务，覆盖登录、材料、冻结审查、人工决定、报告、整改和复审；它验证业务与界面衔接，不证明真实模型质量。需要已安装的 Chromium 和 Web 依赖，产物由 `CAW_DELIVERY_DIR` 指向仓外。真实模型复用相同源码与配置的已有实测，只有相关修复或未覆盖输入才追加定点调用。
 
 合同审批、交付验收、付款资格和提醒按本批变动补必要的授权/数据库定点证据及页面操作。付款资格通过或读取回执不等于实际付款。保留每次源码、配置、模型身份和原始结果，避免把不同范围的局部结果合为整体验收。
+
+### 核心真实浏览器流程
+
+准备隔离 PostgreSQL 测试库及上述数据库角色、Web 依赖、Node、Bun 和 Chromium（`make browser-install`）。普通流程还需要本机 OpenAI 兼容模型 API：在私有环境设置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 和 `OCR_MODEL`，并确保实际模型可用；不要把凭据写入仓库。签名证据导出用例还需要通过 `EVIDENCE_PDF_FONT_FILE` 指向包含中英文的 CJK TrueType 字体；测试自动生成临时签名密钥和独立公钥，无需生产密钥。其他定点用例不需要字体。默认图片 OCR 使用配置的视觉模型。可选本机官方 MinerU 时，按[文档处理指南](../operations/document-processing.md#可选本机-mineru-ocr)准备服务、资产和 `DOCUMENT_OCR_ENGINE` / `DOCUMENT_MINERU_*` 环境变量；文本模型仍需配置。
+
+```bash
+make test-core-e2e
+# 定点普通功能流程，例如：
+make test-functional E2E_FUNCTIONAL_GREP='@core-live.*intake'
+# 单独执行审批台账 OIDC 流程：
+go test -tags 'browser live' -count=1 -timeout=1800s -v ./e2e -run '^TestBrowserCoreLedgerOIDC$'
+```
+
+完整核心入口先执行普通 `@core-live` 流程，再执行专用 OIDC 流程；即使普通流程失败也会执行 OIDC，任一流程失败时整体失败。后者使用回环 OIDC 身份提供者和真实认证会话，不使用模型或 OCR。每次运行的证据在 `artifacts/documents-functional/<run-id>/ordinary/feature-outcomes.json` 和 `artifacts/documents-functional/<run-id>/oidc/feature-outcomes.json`，同目录包含 Playwright 结果；普通功能入口仍保留 `artifacts/documents-functional/feature-outcomes.json`。单独运行 OIDC 时查看其生成的 run ID 目录。空选择、跳过、缺失报告或失败不能记为 PASS。定点运行只证明所选范围，不代替完整入口。
 
 ## 固定候选完整检查
 

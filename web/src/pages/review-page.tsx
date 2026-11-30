@@ -3,11 +3,12 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-28
-// Revision: r22
+// Updated: 2026-11-30
+// Revision: r23
 // Copyright: See LICENSE
 // End file metadata.
 
+import { sliceByCodePoints } from "../domain/text";
 import { useProfessionalMode } from "../components/app-shell-preferences";
 import { Button, Drawer, Tabs } from "antd";
 import {
@@ -451,6 +452,7 @@ export function ReviewPage() {
     document: ReviewDocument;
     material: MaterialProjection;
     actorScope: string;
+    quote?: string;
   } | null>(null);
   const [docxDirty, setDocxDirty] = useState(false);
   const onDocxDirty = useCallback((dirty: boolean) => setDocxDirty(dirty), []);
@@ -2133,9 +2135,18 @@ export function ReviewPage() {
                   ? {
                       caseId,
                       editDocument: !hasRequestedSourceDocument
-                        ? (id: string) => {
+                        ? (id: string, range?: { start: number; end: number }) => {
                             const target = editorTarget(id);
-                            if (target) setDocxSession(target);
+                            if (target) {
+                              const quote = range
+                                ? sliceByCodePoints(
+                                    target.document.text ?? "",
+                                    range.start,
+                                    range.end,
+                                  )
+                                : null;
+                              setDocxSession({ ...target, quote: quote ?? undefined });
+                            }
                           }
                         : undefined,
                       editableDocumentIds: !hasRequestedSourceDocument
@@ -2193,6 +2204,7 @@ export function ReviewPage() {
                 filename={docxSession.document.filename}
                 digest={docxSession.document.digest}
                 material={docxSession.material}
+                quote={docxSession.quote}
                 canSave={Boolean(
                   retainedEditorTarget &&
                   retainedEditorTarget.document.digest === docxSession.document.digest &&

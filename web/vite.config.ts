@@ -3,8 +3,8 @@
 // Author: Bai Junhao <baijunhao@cq.chinamobile.com>
 // Contact: +86 13617696321
 // Created: 2026-10-25
-// Updated: 2026-11-14
-// Revision: r4
+// Updated: 2026-11-30
+// Revision: r5
 // Copyright: See LICENSE
 // End file metadata.
 
@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
       },
     ],
     base,
+    // Each dev server owns its optimized dependency cache.
+    cacheDir: `node_modules/.vite-${mode}`,
     resolve: {
       dedupe: ["react", "react-dom"],
     },
@@ -59,6 +61,7 @@ export default defineConfig(({ mode }) => {
         "antd/locale/zh_CN",
         "@ant-design/cssinjs",
         "@ant-design/icons",
+        "@logicflow/core",
         "@tanstack/react-query",
         "react-router",
       ],
