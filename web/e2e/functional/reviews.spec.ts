@@ -250,7 +250,7 @@ test(
       for (const [role, text] of [
         ["procurement", "采购文件要求质保36个月。"],
         ["draft_contract", "拟签合同约定质保24个月。"],
-      ])
+      ] as const)
         await body(
           await api.post(`${base}/api/cases/${c}/documents`, {
             multipart: {

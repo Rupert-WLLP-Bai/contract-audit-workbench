@@ -42,14 +42,26 @@ test(
     expect(receipt.state).toBe("completed");
     expect(receipt.operation_id).toMatch(/^intake_/);
     expect(receipt.material_version).toBe(1);
+    for (const id of [
+      receipt.operation_id,
+      receipt.case_id,
+      receipt.document_id,
+      receipt.material_id,
+    ]) {
+      if (typeof id !== "string" || !id.trim()) throw new Error("Intake receipt is missing an ID");
+    }
     const command = response.request();
     const headers = await command.allHeaders();
-    expect(headers["idempotency-key"]).toBeTruthy();
+    const idempotencyKey = headers["idempotency-key"];
+    const contextVersion = headers["x-context-version"];
+    const csrfToken = headers["x-csrf-token"];
+    if (!idempotencyKey || !contextVersion || !csrfToken)
+      throw new Error("Intake command is missing required headers");
     const replay = await page.request.post(`${apiURL}/api/intakes`, {
       headers: {
-        "idempotency-key": headers["idempotency-key"],
-        "x-context-version": headers["x-context-version"],
-        "x-csrf-token": headers["x-csrf-token"],
+        "idempotency-key": idempotencyKey,
+        "x-context-version": contextVersion,
+        "x-csrf-token": csrfToken,
       },
       multipart: {
         title,
@@ -63,7 +75,7 @@ test(
     expect(await replay.body()).toEqual(receiptBytes);
     for (const path of [
       `/api/intakes/${receipt.operation_id}`,
-      `/api/intakes?key=${encodeURIComponent(headers["idempotency-key"])}`,
+      `/api/intakes?key=${encodeURIComponent(idempotencyKey)}`,
     ]) {
       const fetched = await page.request.get(`${apiURL}${path}`);
       expect(fetched.status()).toBe(200);
@@ -77,8 +89,12 @@ test(
         .map((item) => item.id),
     ).toEqual([receipt.case_id]);
     const current = await detail(page.request, receipt.case_id);
+    if (!current.materials || !current.material_versions)
+      throw new Error("Case detail is missing materials or material versions");
     expect(current.documents).toHaveLength(1);
-    expect(current.documents[0].id).toBe(receipt.document_id);
+    const document = current.documents[0];
+    if (!document) throw new Error("Case detail is missing its document");
+    expect(document.id).toBe(receipt.document_id);
     expect(current.materials).toHaveLength(1);
     expect(current.materials[0]).toMatchObject({
       material_id: receipt.material_id,
@@ -93,7 +109,7 @@ test(
       document_id: receipt.document_id,
       version: 1,
     });
-    expect(current.documents[0].role).toBe("draft_contract");
+    expect(document.role).toBe("draft_contract");
     const file = await page.request.get(
       `${apiURL}/api/cases/${receipt.case_id}/documents/${receipt.document_id}/original`,
     );

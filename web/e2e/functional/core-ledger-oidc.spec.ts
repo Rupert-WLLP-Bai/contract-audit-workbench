@@ -13,6 +13,11 @@ import {
   operations,
 } from "./helpers";
 
+function requiredID(value: unknown, name: string): string {
+  if (typeof value !== "string" || !value.trim()) throw new Error(`Missing ${name}`);
+  return value;
+}
+
 test(
   "OIDC approval, signing and reminder delivery preserve the contract revision",
   {
@@ -105,6 +110,8 @@ test(
         "Idempotency-Key": randomUUID(),
       });
       const name = `会签合同 ${randomUUID()}`;
+      const itemID = randomUUID();
+      const plannedDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
       const draft = {
         contract: {
           name,
@@ -115,7 +122,7 @@ test(
         },
         items: [
           {
-            item_id: randomUUID(),
+            item_id: itemID,
             name: "交换机",
             quantity: "10.000000",
             unit: "台",
@@ -129,7 +136,7 @@ test(
             sequence: 1,
             is_advance: false,
             condition: { type: "all_goods_accepted", due_rule: { trigger: "acceptance_passed" } },
-            planned_date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+            planned_date: plannedDate,
             amount: "100000.00",
             advance_amount: "0.00",
             unit_amount: "100000.00",
@@ -144,7 +151,7 @@ test(
         }),
         201,
       );
-      const id = String(record(created.summary).contract_id);
+      const id = requiredID(record(created.summary).contract_id, "contract ID");
       const base = `${apiURL}/api/contracts/${id}`;
       const caseID = await createCase(page.request, "会签来源");
       const frozen = await body(
@@ -154,7 +161,7 @@ test(
         }),
         201,
       );
-      const revisionID = String(record(frozen.version).contract_revision_id);
+      const revisionID = requiredID(record(frozen.version).contract_revision_id, "revision ID");
       const submitted = await body(
         await page.request.post(`${base}/submissions`, {
           headers: await headers(),
@@ -164,9 +171,13 @@ test(
       );
       const round = record(submitted.round);
       expect(round.contract_revision_id).toBe(revisionID);
-      const task = rows(submitted.tasks)[0];
+      const roundID = requiredID(round.approval_round_id, "approval round ID");
+      const tasks = rows(submitted.tasks);
+      expect(tasks).toHaveLength(nodes.length);
+      const task = tasks[0];
+      if (!task) throw new Error("Submitted approval has no tasks");
       expect(task.assignee_user_ids).toEqual(["ledger-reviewer"]);
-      const taskID = String(task.approval_task_id);
+      const taskID = requiredID(task.approval_task_id, "approval task ID");
       const inbox = await body(
         await reviewer.request.get(`${apiURL}/api/approval-tasks?view=todo`),
       );
@@ -175,7 +186,7 @@ test(
           task_id: taskID,
           contract_id: id,
           contract_revision_id: revisionID,
-          approval_round_id: round.approval_round_id,
+          approval_round_id: roundID,
           assignee_subject_id: "ledger-reviewer",
         }),
       );
@@ -205,9 +216,7 @@ test(
       expect((await issued).status()).toBe(201);
       const decision = await body(await decisionResponse, 201);
       expect(decision.decision).toBe("approve");
-      const history = await body(
-        await page.request.get(`${base}/approval-rounds/${round.approval_round_id}`),
-      );
+      const history = await body(await page.request.get(`${base}/approval-rounds/${roundID}`));
       expect(record(history.round)).toMatchObject({
         contract_revision_id: revisionID,
         initiated_by: "ledger-initiator",
@@ -231,8 +240,8 @@ test(
         }),
       );
       let lastDecision = decision;
-      for (const next of rows(submitted.tasks).slice(1)) {
-        const nextID = String(next.approval_task_id);
+      for (const next of tasks.slice(1)) {
+        const nextID = requiredID(next.approval_task_id, "approval task ID");
         const currentRound = record(lastDecision.round);
         const reviewerHeaders = async () => ({
           ...(await coreCommandHeaders(reviewer.request)),
@@ -322,7 +331,7 @@ test(
         expect.objectContaining({
           kind: "payment",
           sequence: 1,
-          planned_date: draft.payments[0].planned_date,
+          planned_date: plannedDate,
         }),
       );
       const reminder = await body(
@@ -428,7 +437,7 @@ test(
             data: {
               expected_row_version: blocked.contract_row_version,
               contract_revision_id: revisionID,
-              item_id: draft.items[0].item_id,
+              item_id: itemID,
               batch_reference: "synthetic-batch-10",
               quantity: "10.000000",
               actual_at: new Date().toISOString(),
@@ -441,7 +450,7 @@ test(
         expect(delivery).toMatchObject({
           contract_id: id,
           contract_revision_id: revisionID,
-          item_id: draft.items[0].item_id,
+          item_id: itemID,
           quantity: "10.000000",
           recorded_by: "ledger-initiator",
         });
@@ -481,7 +490,7 @@ test(
           contract_id: id,
           contract_revision_id: revisionID,
           delivery_id: delivery.delivery_id,
-          item_id: draft.items[0].item_id,
+          item_id: itemID,
           accepted_quantity: "10.000000",
           failed_quantity: "0.000000",
           result: "passed",
@@ -498,7 +507,7 @@ test(
         expect(rows(acceptances.summary)).toContainEqual(
           expect.objectContaining({
             contract_revision_id: revisionID,
-            item_id: draft.items[0].item_id,
+            item_id: itemID,
             delivered_quantity: "10.000000",
             qualified_quantity: "10.000000",
           }),
