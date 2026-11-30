@@ -190,11 +190,47 @@ test(
       bytes,
     );
     await upload(api, caseID, "draft_contract", "拟签合同.txt", "拟签合同约定质保24个月。");
+    page.context().setDefaultTimeout(150_000);
+    const parsed = await parseDocument(api, caseID, id);
+    page.context().setDefaultTimeout(25_000);
+    const artifact = parsed.parsed_document!;
+    const profile =
+      process.env.E2E_OCR_PROFILE === "mineru"
+        ? process.env.E2E_OCR_PROFILE_ID
+        : process.env.E2E_OCR_MODEL;
+    expect(artifact).toMatchObject({
+      status: "ready",
+      parser_id: "ocr",
+      parser_version: profile,
+      original_digest: createHash("sha256").update(bytes).digest("hex"),
+    });
+    const version = (await detail(api, caseID)).material_versions?.find(
+      (item) => item.document_id === id,
+    );
+    if (!version) throw new Error(`Missing material version ${id}`);
+    const parsedText = await body(
+      await api.get(
+        `${apiURL}/api/cases/${caseID}/materials/${version.material_id}/versions/${version.version}/parsed-documents/${artifact.id}?offset=0&limit=32768`,
+      ),
+    );
+    expect(parsedText).toMatchObject({
+      document_id: id,
+      parsed_document_id: artifact.id,
+      original_digest: artifact.original_digest,
+      next_offset: null,
+    });
+    expect(typeof parsedText.text).toBe("string");
+    expect(
+      createHash("sha256")
+        .update(parsedText.text as string)
+        .digest("hex"),
+    ).toBe(artifact.normalized_digest);
     const run = await review(page, api, caseID);
     const source = await frozen(api, caseID, run.ws, id);
-    const parsed = (await detail(api, caseID)).documents.find((document) => document.id === id)!;
-    expect(parsed.parsed_document?.status).toBe("ready");
-    expect(parsed.parsed_document?.id).toBe(source.doc.parsed_document_id);
+    expect(artifact.id).toBe(source.doc.parsed_document_id);
+    expect(source.doc.text).toBe(parsedText.text);
+    expect(source.artifact.normalized_digest).toBe(artifact.normalized_digest);
+    expect(source.artifact.original_digest).toBe(artifact.original_digest);
     expect(source.artifact).toMatchObject({
       parser_id: "ocr",
       parser_version:
